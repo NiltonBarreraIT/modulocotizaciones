@@ -423,24 +423,26 @@ tbody tr:hover td {
   text-transform: uppercase;
 }
 
-.admin-module-grid {
+.admin-module-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 0;
+  border: 1px solid var(--its-border);
+  border-radius: var(--radius-panel);
+  background: var(--its-surface);
 }
 
 .admin-module-card {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 16px 18px;
-  min-height: 255px;
-  padding: 24px;
-  border: 1px solid var(--its-border);
-  border-radius: 12px;
-  background: var(--its-surface);
-  box-shadow: var(--its-shadow);
+  align-items: center;
+  min-height: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--its-border);
+  background: transparent;
 }
+
+.admin-module-card:last-child {border-bottom:0}
 
 .admin-module-card:hover {
   border-color: var(--its-border-strong);
@@ -466,8 +468,7 @@ tbody tr:hover td {
 }
 
 .admin-module-copy p {
-  min-height: 3em;
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   color: var(--its-muted);
 }
 
@@ -479,9 +480,8 @@ tbody tr:hover td {
 }
 
 .admin-module-card > .btn {
-  grid-column: 1 / -1;
-  align-self: end;
-  justify-self: start;
+  justify-self: end;
+  white-space: nowrap;
 }
 
 .seller-picker {
@@ -971,16 +971,14 @@ tbody tr:hover td {
     padding: 20px;
   }
 
-  .admin-module-grid {
-    grid-template-columns: 1fr;
-  }
-
   .admin-module-card {
+    grid-template-columns: auto 1fr;
     min-height: 0;
     padding: 20px;
   }
 
   .admin-module-card > .btn {
+    grid-column: 1 / -1;
     width: 100%;
     text-align: center;
   }
