@@ -16,7 +16,11 @@ __pycache__/
 # Skills y artefactos locales de agentes
 .agents/
 skills-lock.json
-docs/superpowers/
+docs/superpowers/*
+!docs/superpowers/specs/
+!docs/superpowers/specs/**
+!docs/superpowers/plans/
+!docs/superpowers/plans/**
 
 # Datos y artefactos locales
 backups/
