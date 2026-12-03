@@ -138,7 +138,10 @@ def login():
         key = _login_key(username)
         lock_minutes = current_app.config["LOGIN_LOCK_MINUTES"]
         if _login_locked(key):
-            flash(f"Demasiados intentos. Intente nuevamente en {lock_minutes} minutos.")
+            flash(
+                f"Demasiados intentos. Intente nuevamente en {lock_minutes} minutos.",
+                "error",
+            )
             return (
                 render_template("login.html"),
                 429,
@@ -164,7 +167,8 @@ def login():
         flash(
             f"Demasiados intentos. Intente nuevamente en {lock_minutes} minutos."
             if locked_until
-            else "Credenciales incorrectas"
+            else "Credenciales incorrectas",
+            "error",
         )
         if locked_until:
             return (
@@ -207,7 +211,7 @@ def change_password():
                         (generate_password_hash(password), user["id"]),
                     )
         if error:
-            flash(error)
+            flash(error, "error")
             return render_template("change_password.html"), 400
 
         session["csrf"] = secrets.token_urlsafe(32)

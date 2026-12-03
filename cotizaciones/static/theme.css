@@ -344,11 +344,20 @@ tbody tr:hover td {
 }
 
 .flash {
+  display:flex;
+  align-items:flex-start;
+  gap:var(--space-2);
+  padding:12px 14px;
   border: 1px solid #addfce;
+  border-radius:var(--radius-control);
   background: var(--its-success-soft);
   color: #105c43;
   box-shadow: 0 3px 10px rgba(20, 117, 79, 0.07);
 }
+
+.flash::before {content:"✓";font-weight:800}
+.flash-error,.flash-danger {border-color:#e6a8ae;background:var(--its-danger-soft);color:var(--its-danger)}
+.flash-error::before,.flash-danger::before {content:"!"}
 
 .open {
   background: var(--its-success-soft);
@@ -798,12 +807,23 @@ tbody tr:hover td {
 }
 
 .home-empty-state p {
-  margin: 0;
+  margin: 0 0 var(--space-3);
 }
+
+.home-empty-state p:last-child {margin-bottom:0}
 
 .home-empty-state.compact {
   padding: 22px;
 }
+
+.setup-empty-state {display:grid;grid-template-columns:minmax(16rem,.6fr) minmax(0,1.4fr);gap:var(--space-6);align-items:start;padding:var(--space-6)}
+.setup-empty-state h2,.setup-empty-state p {margin:0}
+.setup-empty-state p {margin-top:var(--space-2);color:var(--color-muted)}
+.setup-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;padding:0;list-style:none;border:1px solid var(--color-border);background:var(--color-border)}
+.setup-steps a {display:grid;grid-template-columns:auto 1fr;gap:3px 10px;height:100%;padding:16px;background:var(--color-surface)}
+.setup-steps span {grid-row:1/3;display:grid;width:28px;height:28px;place-items:center;border-radius:50%;background:var(--its-surface-active);color:var(--color-action);font-weight:800}
+.setup-steps strong {color:var(--color-ink)}
+.setup-steps small {color:var(--color-muted);line-height:1.35}
 
 .home-breakdown {
   display: grid;
@@ -1437,6 +1457,7 @@ tbody tr:hover td {
 .correction-form p {margin:0}
 
 @media(max-width:800px){
+  .setup-empty-state,.setup-steps {grid-template-columns:1fr}
   .quote-record-heading {grid-template-columns:1fr;padding:var(--space-5)}
   .quote-record-status {justify-content:flex-start;text-align:left}
   .quote-record-actions {align-items:stretch;flex-direction:column;padding:var(--space-4) var(--space-5)}

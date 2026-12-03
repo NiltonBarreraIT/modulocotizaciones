@@ -18,7 +18,7 @@
         {% for seller in sellers %}
           <label><input type="checkbox" name="seller_ids" value="{{seller.id}}" {{'checked' if seller.id in assigned}}> <span>{{seller.display_name}}{% if seller.email %} <small>{{seller.email}}</small>{% endif %}</span></label>
         {% else %}
-          <p class="muted">No hay usuarios con rol vendedor disponibles.</p>
+          <p class="muted">Primero crea un usuario con rol vendedor en <a href="{{url_for('admin.users')}}">Usuarios</a>.</p>
         {% endfor %}
       </fieldset>
     </div>

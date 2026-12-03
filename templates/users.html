@@ -24,13 +24,13 @@
           <td><a class="btn secondary" href="{{url_for('admin.edit_user',user_id=u.id)}}">Editar</a></td>
         </tr>
       {% else %}
-        <tr><td colspan="6" class="muted">No hay usuarios registrados.</td></tr>
+        <tr><td colspan="6"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p><a href="#create-user">Crear usuario</a></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </section>
-<section class="surface form-section">
+<section class="surface form-section" id="create-user">
   <h2>Crear usuario</h2>
   <p class="muted">La contraseña será temporal y deberá cambiarse en el primer ingreso.</p>
   <form method="post">

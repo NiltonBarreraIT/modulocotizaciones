@@ -180,7 +180,7 @@ def clients():
             flash("Cliente creado y cartera asignada")
             return redirect(url_for("admin.clients"))
         except INTEGRITY_ERRORS:
-            flash("Ya existe un cliente con esa razón social o RUT")
+            flash("Ya existe un cliente con esa razón social o RUT", "error")
 
     with connection() as database:
         rows = database.execute(
@@ -240,7 +240,7 @@ def edit_client(client_id):
             flash("Cliente y vendedores asociados actualizados")
             return redirect(url_for("admin.clients"))
         except INTEGRITY_ERRORS:
-            flash("Ya existe un cliente con esa razón social o RUT")
+            flash("Ya existe un cliente con esa razón social o RUT", "error")
 
     with connection() as database:
         client = database.execute(
@@ -585,7 +585,7 @@ def users():
                     )
             flash("Usuario creado")
         except INTEGRITY_ERRORS:
-            flash("Ya existe un usuario con ese correo")
+            flash("Ya existe un usuario con ese correo", "error")
     with connection() as database:
         rows = database.execute(
             """SELECT users.id,users.username,users.first_name,users.last_name,
@@ -643,7 +643,7 @@ def update_user_profile(user_id):
             )
         flash("Perfil actualizado")
     except INTEGRITY_ERRORS:
-        flash("Ya existe un usuario con ese correo")
+        flash("Ya existe un usuario con ese correo", "error")
     return redirect(url_for("admin.users"))
 
 
@@ -697,7 +697,7 @@ def catalogs():
                 )
             flash(f"{CATALOG_TYPES[kind][:-1]} agregada")
         except INTEGRITY_ERRORS:
-            flash("Esa opción ya existe en el catálogo")
+            flash("Esa opción ya existe en el catálogo", "error")
         return redirect(url_for("admin.catalogs"))
 
     with connection() as database:
@@ -746,7 +746,7 @@ def update_catalog(entry_id):
             )
         flash("Catálogo actualizado")
     except INTEGRITY_ERRORS:
-        flash("Esa opción ya existe en el catálogo")
+        flash("Esa opción ya existe en el catálogo", "error")
     return redirect(url_for("admin.catalogs"))
 
 

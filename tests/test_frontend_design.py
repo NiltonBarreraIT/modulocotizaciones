@@ -125,6 +125,39 @@ class FrontendDesignTests(unittest.TestCase):
             page = client.get(path).get_data(as_text=True)
             self.assertIn('class="data-table', page, path)
 
+    def test_empty_installation_explains_the_setup_sequence(self):
+        page = self.login().get("/dashboard").get_data(as_text=True)
+
+        self.assertIn("data-empty-setup", page)
+        steps = [
+            page.index("Crear cliente"),
+            page.index("Asignar vendedor"),
+            page.index("Registrar solicitud"),
+        ]
+        self.assertEqual(steps, sorted(steps))
+
+    def test_quote_empty_states_distinguish_filters_from_missing_data(self):
+        client = self.login()
+        filtered = client.get("/?cliente=Cliente+inexistente").get_data(as_text=True)
+        empty = client.get("/").get_data(as_text=True)
+
+        self.assertIn('data-empty-state="filtered"', filtered)
+        self.assertIn("Limpiar filtros", filtered)
+        self.assertIn('data-empty-state="quotes"', empty)
+        self.assertIn("Nueva solicitud", empty)
+
+    def test_flash_messages_distinguish_errors_from_success(self):
+        client = self.app.test_client()
+        with client.session_transaction() as session:
+            session["_flashes"] = [
+                ("error", "No se pudo guardar"),
+                ("message", "Cambios guardados"),
+            ]
+
+        page = client.get("/login").get_data(as_text=True)
+        self.assertIn('class="flash flash-error" role="alert"', page)
+        self.assertIn('class="flash flash-message" role="status"', page)
+
 
 if __name__ == "__main__":
     unittest.main()
