@@ -1,0 +1,89 @@
+import os
+import tempfile
+import unittest
+
+from cotizaciones import create_app
+
+
+class FrontendDesignTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.app = create_app(
+            {
+                "TESTING": True,
+                "DATABASE_PATH": os.path.join(cls.tmp.name, "test.db"),
+                "UPLOAD_FOLDER": os.path.join(cls.tmp.name, "attachments"),
+                "ADMIN_PASSWORD": "AdminPassword123!",
+                "SECRET_KEY": "frontend-design-test-secret",
+            }
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def login(self):
+        client = self.app.test_client()
+        client.get("/login")
+        with client.session_transaction() as session:
+            csrf = session["csrf"]
+        response = client.post(
+            "/login",
+            data={
+                "csrf": csrf,
+                "username": "admin",
+                "password": "AdminPassword123!",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        return client
+
+    def test_shell_has_compact_semantic_navigation(self):
+        page = self.login().get("/dashboard").get_data(as_text=True)
+
+        self.assertIn('class="app-header"', page)
+        self.assertIn("data-nav-toggle", page)
+        self.assertIn('aria-controls="primary-navigation"', page)
+        self.assertIn('aria-expanded="false"', page)
+        self.assertIn('id="primary-navigation"', page)
+        self.assertIn('aria-current="page"', page)
+
+    def test_dashboard_puts_operational_summary_before_commercial_summary(self):
+        page = self.login().get("/dashboard").get_data(as_text=True)
+
+        self.assertIn("data-dashboard-today", page)
+        self.assertIn("data-commercial-summary", page)
+        operational = page.index("data-dashboard-today")
+        commercial = page.index("data-commercial-summary")
+        self.assertLess(operational, commercial)
+
+    def test_quote_filters_have_progressive_controls_and_removal_links(self):
+        page = (
+            self.login()
+            .get("/?cliente=Acme&vendedor=Mar%C3%ADa")
+            .get_data(as_text=True)
+        )
+
+        self.assertIn("data-filter-toggle", page)
+        self.assertIn("data-filter-panel", page)
+        self.assertIn('class="filter-chip"', page)
+        self.assertIn("vendedor=Mar", page)
+
+    def test_request_form_has_three_named_sections(self):
+        page = self.login().get("/new").get_data(as_text=True)
+
+        self.assertIn('data-form-section="request"', page)
+        self.assertIn('data-form-section="contact"', page)
+        self.assertIn('data-form-section="requirement"', page)
+        self.assertIn("Persona de contacto", page)
+
+    def test_admin_panel_uses_module_list(self):
+        page = self.login().get("/admin").get_data(as_text=True)
+
+        self.assertIn('class="admin-module-list"', page)
+        self.assertNotIn('class="admin-module-grid"', page)
+
+
+if __name__ == "__main__":
+    unittest.main()
