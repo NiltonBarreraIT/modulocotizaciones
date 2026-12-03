@@ -181,7 +181,8 @@ class PhaseSixTests(unittest.TestCase):
         )
 
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn("Descargar última oferta Word", seller_detail)
+        self.assertNotIn("Descargar última oferta Word", seller_detail)
+        self.assertIn("oferta_cliente.docx", seller_detail)
         download = seller.get(
             f"/quote/{quote_id}/attachments/{first_delivery['attachment_id']}"
         )
