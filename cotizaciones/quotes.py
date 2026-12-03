@@ -58,6 +58,8 @@ def live_revision():
 
 
 def editable(quote, user):
+    if quote["request_status"] == "entregada":
+        return False
     if user["role"] == "admin":
         return True
     if quote["workflow_status"] not in ("borrador", "rechazada"):
@@ -85,6 +87,24 @@ def belongs_to_seller(quote, user):
     return assigned_seller in identities
 
 
+def delivery_review_deadline(quote):
+    delivered_at = dict(quote).get("latest_delivery_at")
+    if not delivered_at:
+        return None
+    return datetime.fromisoformat(delivered_at) + timedelta(hours=24)
+
+
+def can_request_correction(quote, user, at=None):
+    review_deadline = delivery_review_deadline(quote)
+    return bool(
+        user["role"] == "usuario"
+        and quote["request_status"] == "entregada"
+        and belongs_to_seller(quote, user)
+        and review_deadline
+        and (at or datetime.now(review_deadline.tzinfo)) <= review_deadline
+    )
+
+
 def seller_scope_sql(user, table="quotes"):
     """Return a portable SQL predicate for a salesperson's visible quotes."""
     seller_field = f"json_extract({table}.data,'$.vendedor')"
@@ -108,6 +128,7 @@ def deadline(quote):
 
 def load_quote(quote):
     quote_data = dict(quote)
+    review_deadline = delivery_review_deadline(quote)
     loaded = quote_data | {
         "d": json.loads(quote["data"]),
         "deadline": deadline(quote),
@@ -115,6 +136,9 @@ def load_quote(quote):
         "request_status_label": REQUEST_STATUS_LABELS.get(
             quote["request_status"], quote["request_status"].replace("_", " ").title()
         ),
+        "review_deadline": review_deadline.isoformat(timespec="seconds")
+        if review_deadline
+        else None,
     }
     return loaded | quote_timing(loaded)
 
@@ -130,6 +154,9 @@ def get_quote(quote_id):
                 owner.username) AS owner_name,
             COALESCE(NULLIF(owner.email, ''), owner.username) AS owner_email,
             COALESCE(owner.phone, '') AS owner_phone
+            ,(SELECT delivered_at FROM quote_deliveries
+              WHERE quote_deliveries.quote_id=quotes.id
+              ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at
             FROM quotes
             JOIN users AS owner ON owner.id=quotes.owner_id
             LEFT JOIN users AS estimator ON estimator.id=quotes.estimator_id
@@ -811,6 +838,7 @@ def detail(quote_id):
         q=load_quote(quote),
         audit_events=build_audit_events(audit_rows),
         can_edit=editable(quote, user),
+        can_request_correction=can_request_correction(quote, user),
         commercial=commercial,
         items=items,
         comments=comments,

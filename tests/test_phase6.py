@@ -3,13 +3,14 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
 from cotizaciones import create_app
-from cotizaciones.db import connection
+from cotizaciones.db import connection, iso, now
 from cotizaciones.deadlines import local_today
 
 
@@ -172,17 +173,18 @@ class PhaseSixTests(unittest.TestCase):
         self.assertGreaterEqual(comment_count, 3)
 
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn("Datos generales", estimator_detail)
-        self.assertIn("Detalle comercial", estimator_detail)
-        self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 200)
+        self.assertNotIn("Datos generales", estimator_detail)
+        self.assertNotIn("Detalle comercial", estimator_detail)
+        self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 403)
         self.assertEqual(
             estimator.get(f"/quote/{quote_id}/commercial").status_code,
-            200,
+            403,
         )
 
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
+        self.assertIn("Solicitar corrección", seller_detail)
         download = seller.get(
             f"/quote/{quote_id}/attachments/{first_delivery['attachment_id']}"
         )
@@ -190,15 +192,23 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(download.data, self.template_content)
         download.close()
 
-        correction = admin.post(
+        correction = seller.post(
             f"/quote/{quote_id}/request-workflow",
             data={
-                "csrf": admin_token,
+                "csrf": seller_token,
                 "action": "correction",
                 "body": "Corregir plazo de entrega a seis semanas.",
             },
         )
         self.assertEqual(correction.status_code, 302)
+        estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Datos generales", estimator_detail)
+        self.assertIn("Detalle comercial", estimator_detail)
+        self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 200)
+        self.assertEqual(
+            estimator.get(f"/quote/{quote_id}/commercial").status_code,
+            200,
+        )
         corrected = estimator.post(
             f"/quote/{quote_id}/deliver",
             data={
@@ -220,6 +230,25 @@ class PhaseSixTests(unittest.TestCase):
             ).fetchone()[0]
         self.assertEqual(status, "entregada")
         self.assertEqual(deliveries, 2)
+
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """UPDATE quote_deliveries SET delivered_at=?
+                WHERE id=(SELECT MAX(id) FROM quote_deliveries WHERE quote_id=?)""",
+                (iso(now() - timedelta(hours=25)), quote_id),
+            )
+        expired_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn("Solicitar corrección", expired_detail)
+        self.assertIn("plazo de 24 horas", expired_detail)
+        expired = seller.post(
+            f"/quote/{quote_id}/request-workflow",
+            data={
+                "csrf": seller_token,
+                "action": "correction",
+                "body": "Este cambio llegó fuera de plazo.",
+            },
+        )
+        self.assertEqual(expired.status_code, 403)
 
 
 if __name__ == "__main__":

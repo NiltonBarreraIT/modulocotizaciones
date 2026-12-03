@@ -30,6 +30,7 @@ from .deadlines import local_today
 from .offer_docx import build_offer_docx
 from .quotes import (
     can_access_quote,
+    can_request_correction,
     editable,
     get_quote,
     load_quote,
@@ -232,7 +233,7 @@ def request_workflow(quote_id):
         new_status = "en_cotizacion"
         audit_action = "informacion_enviada"
     elif action == "correction":
-        if user["role"] != "admin" or quote["request_status"] != "entregada":
+        if not can_request_correction(quote, user):
             abort(403)
         new_status = "en_correccion"
         audit_action = "solicitar_correccion"
@@ -243,14 +244,28 @@ def request_workflow(quote_id):
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
-            "SELECT request_status,estimator_id,owner_id FROM quotes WHERE id=?",
+            """SELECT quotes.request_status,quotes.estimator_id,quotes.owner_id,
+            quotes.data,(SELECT delivered_at FROM quote_deliveries
+            WHERE quote_deliveries.quote_id=quotes.id
+            ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at
+            FROM quotes WHERE quotes.id=?""",
             (quote_id,),
         ).fetchone()
         if not fresh or fresh["request_status"] != quote["request_status"]:
             abort(409, "La solicitud cambió antes de guardar")
-        database.execute(
-            "UPDATE quotes SET request_status=? WHERE id=?", (new_status, quote_id)
-        )
+        if action == "correction" and not can_request_correction(fresh, user):
+            abort(403, "El plazo de 24 horas para solicitar correcciones venció")
+        if action == "correction":
+            database.execute(
+                """UPDATE quotes SET request_status=?,workflow_status='borrador',
+                approved_by=NULL,approved_at=NULL,approved_version=NULL,sent_at=NULL
+                WHERE id=?""",
+                (new_status, quote_id),
+            )
+        else:
+            database.execute(
+                "UPDATE quotes SET request_status=? WHERE id=?", (new_status, quote_id)
+            )
         database.execute(
             """INSERT INTO quote_comments(quote_id,user_id,body,created_at)
             VALUES(?,?,?,?)""",
