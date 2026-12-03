@@ -59,8 +59,7 @@ class ErrorHandlingTests(unittest.TestCase):
             409: "La solicitud entra en conflicto con el estado actual del recurso.",
             413: "El archivo enviado excede el tamaño permitido.",
             429: (
-                "Se realizaron demasiadas solicitudes. "
-                "Intente nuevamente más tarde."
+                "Se realizaron demasiadas solicitudes. Intente nuevamente más tarde."
             ),
             500: "Ocurrió un error interno en el servidor.",
             503: (

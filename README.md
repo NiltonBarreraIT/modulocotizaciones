@@ -91,6 +91,38 @@ El segundo comando mantiene el servidor disponible en `http://127.0.0.1:5055`
 hasta presionar `Ctrl+C`. En ambos modos la base y los adjuntos se crean en un
 directorio temporal y se eliminan al cerrar el proceso.
 
+### Sistema visual y revisión de interfaz
+
+La interfaz usa los tokens, componentes y estados definidos en
+`cotizaciones/static/theme.css`. La tipografía principal es `Segoe UI` con
+`system-ui` y `sans-serif` como alternativas locales; no depende de fuentes
+remotas. Los controles mantienen foco visible para teclado, objetivos táctiles
+de al menos 44 px en navegación móvil y una variante sin animaciones cuando el
+sistema solicita movimiento reducido.
+
+Antes de entregar cambios visuales, revisar como mínimo:
+
+- escritorio a 1440 × 900 px;
+- móvil a 390 × 844 px;
+- zoom del navegador al 200 %;
+- navegación completa usando solo teclado;
+- preferencia `prefers-reduced-motion: reduce`;
+- tablas y formularios sin desbordamiento horizontal fuera de sus contenedores.
+
+Para esta revisión se recomienda levantar una instancia aislada en el puerto
+5055. El comando imprime las credenciales temporales y no toca los datos reales:
+
+```bash
+python scripts/run_validation_server.py --port 5055
+```
+
+El modo rápido valida además que login, estilos, JavaScript y favicon respondan
+correctamente:
+
+```bash
+python scripts/run_validation_server.py --smoke-test
+```
+
 En servidores Ubuntu, la conversión de la plantilla corporativa a PDF requiere
 LibreOffice Writer instalado en el sistema:
 

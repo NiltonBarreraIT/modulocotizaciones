@@ -14,14 +14,10 @@ DEFAULT_HTTP_MESSAGES = {
     405: "El método utilizado no está permitido para este recurso.",
     409: "La solicitud entra en conflicto con el estado actual del recurso.",
     413: "El archivo enviado excede el tamaño permitido.",
-    429: (
-        "Se realizaron demasiadas solicitudes. "
-        "Intente nuevamente más tarde."
-    ),
+    429: ("Se realizaron demasiadas solicitudes. Intente nuevamente más tarde."),
     500: "Ocurrió un error interno en el servidor.",
     503: (
-        "El servicio no está disponible temporalmente. "
-        "Intente nuevamente más tarde."
+        "El servicio no está disponible temporalmente. Intente nuevamente más tarde."
     ),
 }
 

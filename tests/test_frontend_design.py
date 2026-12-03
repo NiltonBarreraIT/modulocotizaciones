@@ -158,6 +158,25 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('class="flash flash-error" role="alert"', page)
         self.assertIn('class="flash flash-message" role="status"', page)
 
+    def test_responsive_and_accessibility_contracts_are_preserved(self):
+        response = self.app.test_client().get("/static/theme.css")
+        css = response.get_data(as_text=True)
+        response.close()
+
+        self.assertIn(":focus-visible", css)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn(".mobile-scroll-hint", css)
+        self.assertIn("overflow-x: auto", css)
+        self.assertIn("@media (max-width:700px)", css)
+        self.assertIn(".nav-toggle {display:inline-flex;min-height:44px}", css)
+
+    def test_shell_exposes_keyboard_skip_navigation(self):
+        page = self.login().get("/dashboard").get_data(as_text=True)
+
+        self.assertIn('class="skip-link"', page)
+        self.assertIn('href="#main-content"', page)
+        self.assertIn('id="main-content"', page)
+
 
 if __name__ == "__main__":
     unittest.main()

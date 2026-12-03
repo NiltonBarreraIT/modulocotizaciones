@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -15,7 +16,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-ASSET_VERSION = "20261202-performance"
 DEFAULT_ADMIN_PASSWORD = "Validation!2026"
 
 
@@ -37,17 +37,21 @@ def smoke_check(base_url: str) -> None:
         html = response.read().decode("utf-8")
         if response.status != 200:
             raise RuntimeError(f"Login respondió HTTP {response.status}")
-    expected_assets = (
-        f"favicon.svg?v={ASSET_VERSION}",
-        f"theme.css?v={ASSET_VERSION}",
-        f"app.js?v={ASSET_VERSION}",
-    )
-    for asset in expected_assets:
-        if asset not in html:
-            raise RuntimeError(f"No se encontró {asset} en la página de login")
-        with urlopen(f"{base_url}/static/{asset}", timeout=5) as response:
+    static_assets = re.findall(r'(?:href|src)="(/static/[^"]+)"', html)
+    for filename in ("favicon.svg", "theme.css", "app.js"):
+        asset = next(
+            (
+                path
+                for path in static_assets
+                if path.split("?", 1)[0].endswith(filename)
+            ),
+            None,
+        )
+        if not asset:
+            raise RuntimeError(f"No se encontró {filename} en la página de login")
+        with urlopen(f"{base_url}{asset}", timeout=5) as response:
             if response.status != 200:
-                raise RuntimeError(f"{asset} respondió HTTP {response.status}")
+                raise RuntimeError(f"{filename} respondió HTTP {response.status}")
 
 
 def run_server(port: int, smoke_test: bool, admin_password: str) -> Path:
