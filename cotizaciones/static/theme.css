@@ -1351,6 +1351,11 @@ tbody tr:hover td {
 .record-description {display:grid;grid-template-columns:minmax(10rem,.25fr) minmax(0,1.75fr);gap:var(--space-5);padding:var(--space-4) var(--space-5);background:var(--its-surface-active)}
 .record-description h3 {margin:0;color:var(--color-ink);font-size:.9375rem}
 .record-description .request-description {font-size:.875rem}
+.quote-record>.record-data-section {padding:28px 32px 32px}
+.quote-record .record-section-heading {margin-bottom:22px}
+.quote-record .record-facts {overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-panel)}
+.quote-record .record-facts>.record-fact-group {padding:20px 22px}
+.quote-record .record-description {margin-top:16px;padding:18px 22px;border:1px solid #c6e2ed;border-radius:var(--radius-panel)}
 .workflow-version {color:var(--color-muted);font-size:.875rem;font-weight:650}
 .collaboration-summary {margin-top:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--color-border)}
 .mobile-scroll-hint {display:none;margin:0 0 var(--space-3);color:var(--color-muted);font-size:.8125rem}
@@ -1399,6 +1404,9 @@ tbody tr:hover td {
   .record-fact-group,.record-fact-group:first-child {padding:var(--space-4) 0;border-top:1px solid var(--color-border);border-left:0}
   .record-fact-group:first-child {border-top:0}
   .record-description {grid-template-columns:1fr;gap:var(--space-2);margin:0 calc(-1 * var(--space-5));padding:var(--space-4) var(--space-5)}
+  .quote-record>.record-data-section {padding:22px 20px 24px}
+  .quote-record .record-facts>.record-fact-group {padding:18px}
+  .quote-record .record-description {margin:14px 0 0;padding:16px 18px}
   .correction-form {grid-template-columns:1fr}
   .correction-form label {grid-column:1}
   .correction-form button {width:100%}
