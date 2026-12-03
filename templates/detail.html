@@ -67,34 +67,22 @@
   {% endif %}
   </div>{% endif %}
   <section class="record-data-section" aria-labelledby="record-data-heading">
-  <div class="record-section-heading"><h2 id="record-data-heading">Información de la cotización</h2><p>Datos técnicos y comerciales registrados en el expediente.</p></div>
+  <div class="record-section-heading"><h2 id="record-data-heading">Ficha técnica</h2><p>Resumen de la solicitud, responsables y condiciones comerciales.</p></div>
   {% if is_pending_request %}
-  <div class="grid record-data-grid">
-    <div><label>Fecha de solicitud</label><div>{{q.d.solicitud|local_date if q.d.solicitud else '—'}}</div></div>
-    <div><label>Vendedor</label><div>{{q.d.vendedor or '—'}}</div></div>
-    <div><label>Cliente</label><div>{{q.d.cliente or '—'}}</div></div>
-    <div><label>Nombre del cliente</label><div>{{q.client_contact_name or '—'}}</div></div>
-    <div><label>Correo del cliente</label><div>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</div></div>
-    <div><label>Teléfono del cliente</label><div>{{q.client_phone or '—'}}</div></div>
-    <div class="wide"><label>Requerimiento o comentarios</label><div class="request-description">{{q.d.descripcion or '—'}}</div></div>
+  <div class="record-facts">
+    <section class="record-fact-group" data-record-group="request"><h3>Solicitud</h3><dl><div><dt>Fecha</dt><dd>{{q.d.solicitud|local_date if q.d.solicitud else '—'}}</dd></div><div><dt>Vendedor</dt><dd>{{q.d.vendedor or '—'}}</dd></div><div><dt>Cliente</dt><dd>{{q.d.cliente or '—'}}</dd></div></dl></section>
+    <section class="record-fact-group" data-record-group="contact"><h3>Contacto</h3><dl><div><dt>Persona de contacto</dt><dd>{{q.client_contact_name or '—'}}</dd></div><div><dt>Correo</dt><dd>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</dd></div><div><dt>Teléfono</dt><dd>{{q.client_phone or '—'}}</dd></div></dl></section>
   </div>
+  <div class="record-description" data-record-description><h3>Requerimiento</h3><div class="request-description">{{q.d.descripcion or '—'}}</div></div>
   {% else %}
   {% set selected_currency = commercial.currency|lower %}
-  <div class="grid record-data-grid">
-    {% for key,label,kind in fields %}
-    {% if (key not in ['clp','usd','eur'] or key==selected_currency) and (key!='utilidad_usd' or selected_currency=='usd') %}
-    <div><label>{{label}}</label><div>{% if key in ['solicitud','fecha'] and q.d.get(key) %}{{q.d.get(key)|local_date}}{% elif key in ['clp','usd','eur'] and q.d.get(key) %}{{format_amount(q.d.get(key),key.upper())}}{% elif key=='utilidad_usd' and q.d.get(key) %}{{format_amount(q.d.get(key),'USD')}}{% elif key=='margen' and q.d.get(key) %}{{q.d.get(key)}}%{% else %}{{q.d.get(key,'—') or '—'}}{% endif %}</div></div>
-    {% endif %}
-    {% endfor %}
-    <div><label>Nombre del cliente</label><div>{{q.client_contact_name or '—'}}</div></div>
-    <div><label>Correo del cliente</label><div>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</div></div>
-    <div><label>Teléfono del cliente</label><div>{{q.client_phone or '—'}}</div></div>
+  <div class="record-facts">
+    <section class="record-fact-group" data-record-group="request"><h3>Solicitud</h3><dl><div><dt>Fecha de solicitud</dt><dd>{{q.d.solicitud|local_date if q.d.solicitud else '—'}}</dd></div><div><dt>Fecha de cotización</dt><dd>{{q.d.fecha|local_date if q.d.fecha else '—'}}</dd></div><div><dt>Vendedor</dt><dd>{{q.d.vendedor or '—'}}</dd></div><div><dt>Cliente final</dt><dd>{{q.d.cliente or '—'}}</dd></div><div><dt>RFQ</dt><dd>{{q.d.rfq or '—'}}</dd></div></dl></section>
+    <section class="record-fact-group" data-record-group="technical"><h3>Gestión técnica</h3><dl><div><dt>Detección de oportunidad</dt><dd>{{q.d.deteccion or '—'}}</dd></div><div><dt>Levantamiento en terreno</dt><dd>{{q.d.levantamiento or '—'}}</dd></div><div><dt>Elaboró propuesta técnica</dt><dd>{{q.d.propuesta or '—'}}</dd></div><div><dt>Marca</dt><dd>{{q.d.fabrica or '—'}}</dd></div><div><dt>Área</dt><dd>{{q.d.area or '—'}}</dd></div></dl></section>
+    <section class="record-fact-group" data-record-group="commercial"><h3>Comercial</h3><dl><div><dt>Monto {{selected_currency|upper}}</dt><dd class="money-value">{% if q.d.get(selected_currency) %}{{format_amount(q.d.get(selected_currency),selected_currency|upper)}}{% else %}—{% endif %}</dd></div><div><dt>% utilidad</dt><dd>{{q.d.margen ~ '%' if q.d.margen else '—'}}</dd></div>{% if selected_currency=='usd' %}<div><dt>Utilidad US$</dt><dd>{% if q.d.utilidad_usd %}{{format_amount(q.d.utilidad_usd,'USD')}}{% else %}—{% endif %}</dd></div>{% endif %}<div><dt>Estado</dt><dd>{{q.d.estado or '—'}}</dd></div></dl></section>
+    <section class="record-fact-group" data-record-group="contact"><h3>Contacto y colaboración</h3><dl><div><dt>Persona de contacto</dt><dd>{{q.client_contact_name or '—'}}</dd></div><div><dt>Correo</dt><dd>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</dd></div><div><dt>Teléfono</dt><dd>{{q.client_phone or '—'}}</dd></div><div><dt>Negocio compartido con</dt><dd>{{commercial.shared_user_name or '—'}}</dd></div><div><dt>Porcentaje compartido</dt><dd>{{commercial.shared_percent + '%' if commercial.shared_percent else '—'}}</dd></div><div><dt>Apoyo Técnico PM</dt><dd>{{commercial.technical_support_user_name or '—'}}</dd></div></dl></section>
   </div>
-  <div class="grid collaboration-summary">
-    <div><label>Negocio compartido con</label><div>{{commercial.shared_user_name or '—'}}</div></div>
-    <div><label>Porcentaje compartido</label><div>{{commercial.shared_percent + '%' if commercial.shared_percent else '—'}}</div></div>
-    <div><label>Apoyo Técnico PM</label><div>{{commercial.technical_support_user_name or '—'}}</div></div>
-  </div>
+  <div class="record-description" data-record-description><h3>Descripción</h3><div class="request-description">{{q.d.descripcion or '—'}}</div></div>
   {% endif %}
   </section>
 </section>

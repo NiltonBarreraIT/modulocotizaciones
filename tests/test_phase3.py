@@ -199,6 +199,9 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(versions, 2)
         detail = client.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn("data-quote-header", detail)
+        for group in ("request", "technical", "commercial", "contact"):
+            self.assertIn(f'data-record-group="{group}"', detail)
+        self.assertIn("data-record-description", detail)
         self.assertIn('data-action-group="content"', detail)
         self.assertIn('data-action-group="workflow"', detail)
         self.assertIn('data-action-group="document"', detail)
