@@ -103,6 +103,28 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('class="admin-module-list"', page)
         self.assertNotIn('class="admin-module-grid"', page)
 
+    def test_admin_modules_are_grouped_and_ordered_by_workflow(self):
+        page = self.login().get("/admin").get_data(as_text=True)
+
+        self.assertIn('data-admin-group="configuration"', page)
+        self.assertIn('data-admin-group="data"', page)
+        self.assertNotIn("admin-module-icon", page)
+        labels = ("Catálogos", "Clientes", "Usuarios", "Importar", "Exportar")
+        positions = [page.index(label) for label in labels]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_secondary_admin_pages_use_shared_document_structure(self):
+        client = self.login()
+
+        for path in ("/clients", "/users", "/catalogs", "/import", "/approvals"):
+            page = client.get(path).get_data(as_text=True)
+            self.assertIn('class="page-heading', page, path)
+            self.assertIn('class="surface', page, path)
+
+        for path in ("/clients", "/users", "/catalogs", "/approvals"):
+            page = client.get(path).get_data(as_text=True)
+            self.assertIn('class="data-table', page, path)
+
 
 if __name__ == "__main__":
     unittest.main()

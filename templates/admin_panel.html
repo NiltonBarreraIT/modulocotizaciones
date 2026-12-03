@@ -1,17 +1,17 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="panel admin-panel-heading">
+<section class="page-heading admin-panel-heading">
   <div>
-    <span class="admin-eyebrow">Acceso restringido</span>
     <h1>Panel de administración</h1>
     <p class="muted">Gestiona la configuración, los accesos y los datos de la plataforma desde un solo lugar.</p>
   </div>
-  <span class="pill">Administrador</span>
+  <span class="pill">Acceso de administrador</span>
 </section>
 
 <section class="admin-module-list" aria-label="Módulos de administración">
+  <div class="admin-module-group" data-admin-group="configuration">
+  <div class="admin-module-group-heading"><h2>Configuración</h2><p>Opciones, clientes y accesos que determinan cómo opera la plataforma.</p></div>
   <article class="admin-module-card">
-    <div class="admin-module-icon" aria-hidden="true">CA</div>
     <div class="admin-module-copy">
       <h2>Catálogos</h2>
       <p>Define las marcas y áreas disponibles en los datos generales de las cotizaciones.</p>
@@ -21,7 +21,6 @@
   </article>
 
   <article class="admin-module-card">
-    <div class="admin-module-icon" aria-hidden="true">CL</div>
     <div class="admin-module-copy">
       <h2>Clientes</h2>
       <p>Registra clientes y define qué vendedores pueden generar solicitudes para cada uno.</p>
@@ -31,7 +30,6 @@
   </article>
 
   <article class="admin-module-card">
-    <div class="admin-module-icon" aria-hidden="true">US</div>
     <div class="admin-module-copy">
       <h2>Usuarios</h2>
       <p>Crea perfiles, asigna roles y gestiona las credenciales de acceso.</p>
@@ -39,9 +37,11 @@
     </div>
     <a class="btn" href="{{url_for('admin.users')}}">Gestionar usuarios</a>
   </article>
+  </div>
 
+  <div class="admin-module-group" data-admin-group="data">
+  <div class="admin-module-group-heading"><h2>Datos</h2><p>Herramientas para incorporar, respaldar y analizar registros históricos.</p></div>
   <article class="admin-module-card">
-    <div class="admin-module-icon" aria-hidden="true">IM</div>
     <div class="admin-module-copy">
       <h2>Importar</h2>
       <p>Incorpora cotizaciones históricas desde un archivo Excel y revisa los datos antes de guardarlos.</p>
@@ -51,7 +51,6 @@
   </article>
 
   <article class="admin-module-card">
-    <div class="admin-module-icon" aria-hidden="true">EX</div>
     <div class="admin-module-copy">
       <h2>Exportar</h2>
       <p>Descarga el registro completo de cotizaciones para análisis o respaldo.</p>
@@ -59,5 +58,6 @@
     </div>
     <a class="btn" href="{{url_for('quotes.export')}}">Exportar a Excel</a>
   </article>
+  </div>
 </section>
 {% endblock %}

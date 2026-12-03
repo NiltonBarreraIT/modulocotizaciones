@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="panel">
+<section class="page-heading">
   <div class="toolbar"><div><h1>Ofertas pendientes de aprobación</h1><p class="muted">Ofertas enviadas a revisión por el equipo cotizador.</p></div><span class="pill {{'overdue' if pending else 'open'}}">{{pending|length}} pendiente(s)</span></div>
 </section>
-<section class="panel">
+<section class="surface">
   <div class="scroll">
-    <table>
+    <table class="data-table">
       <thead><tr><th>Solicitud</th><th>Cliente</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Total neto</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for q in pending %}
@@ -20,7 +20,7 @@
           <td><div class="item-actions"><form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button>Aprobar</button></form><form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" maxlength="1000" placeholder="Motivo del rechazo" required><button class="secondary">Rechazar</button></form></div></td>
         </tr>
       {% else %}
-        <tr><td colspan="8">No hay ofertas pendientes de aprobación.</td></tr>
+        <tr><td colspan="8"><div class="empty-state"><strong>Sin revisiones pendientes</strong><p>Las ofertas enviadas por los cotizadores aparecerán aquí.</p></div></td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -1,15 +1,17 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="panel">
-  <div class="toolbar users-heading">
+<section class="page-heading users-heading">
+  <div class="toolbar">
     <div>
       <h1>Usuarios y perfiles</h1>
       <p class="muted">El correo se utiliza para iniciar sesión. Edite un usuario para actualizar sus datos, rol o contraseña.</p>
     </div>
     <span class="pill">{{users|length}} usuarios</span>
   </div>
+</section>
+<section class="surface">
   <div class="scroll users-table-wrap">
-    <table class="users-table">
+    <table class="data-table users-table mobile-card-table">
       <thead><tr><th>Usuario</th><th>Correo</th><th>Teléfono</th><th>Rol</th><th>Contraseña</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for u in users %}
@@ -28,7 +30,7 @@
     </table>
   </div>
 </section>
-<section class="panel">
+<section class="surface form-section">
   <h2>Crear usuario</h2>
   <p class="muted">La contraseña será temporal y deberá cambiarse en el primer ingreso.</p>
   <form method="post">
@@ -41,7 +43,7 @@
       <div><label>Contraseña temporal (mín. 12 caracteres)</label><input name="password" type="password" minlength="12" autocomplete="new-password" required></div>
       <div><label>Rol</label><select name="role"><option value="usuario">Usuario</option><option value="cotizador">Cotizador</option><option value="admin">Administrador</option></select></div>
     </div>
-    <p><button>Crear usuario</button></p>
+    <div class="form-actions"><button>Crear usuario</button></div>
   </form>
 </section>
 {% endblock %}

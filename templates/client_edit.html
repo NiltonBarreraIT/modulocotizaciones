@@ -1,10 +1,12 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="panel">
-  <div class="toolbar users-heading">
+<section class="page-heading users-heading">
+  <div class="toolbar">
     <div><h1>Editar cliente</h1><p class="muted">Actualice los datos, el estado y la cartera autorizada.</p></div>
     <span class="pill {{'open' if client.active else 'lock'}}">{{'Activo' if client.active else 'Inactivo'}}</span>
   </div>
+</section>
+<section class="surface form-section">
   <form method="post">
     <input type="hidden" name="csrf" value="{{csrf}}">
     <div class="grid">
@@ -20,7 +22,7 @@
         {% endfor %}
       </fieldset>
     </div>
-    <p><button>Guardar cambios</button> <a class="btn secondary" href="{{url_for('admin.clients')}}">Cancelar</a></p>
+    <div class="form-actions"><a class="btn secondary" href="{{url_for('admin.clients')}}">Cancelar</a><button>Guardar cambios</button></div>
   </form>
 </section>
 {% endblock %}

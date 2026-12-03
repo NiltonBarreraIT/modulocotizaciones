@@ -1,15 +1,17 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="panel">
-  <div class="toolbar users-heading">
+<section class="page-heading users-heading">
+  <div class="toolbar">
     <div>
       <h1>Clientes y carteras</h1>
       <p class="muted">Solo los vendedores asociados podrán generar solicitudes para cada cliente.</p>
     </div>
     <span class="pill">{{clients|length}} clientes</span>
   </div>
+</section>
+<section class="surface">
   <div class="scroll users-table-wrap">
-    <table class="users-table mobile-card-table">
+    <table class="data-table users-table mobile-card-table">
       <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for client in clients %}
@@ -28,7 +30,7 @@
   </div>
 </section>
 
-<section class="panel">
+<section class="surface form-section">
   <h2>Agregar cliente</h2>
   <p class="muted">Puede asignar uno o varios vendedores ahora y modificar la cartera más adelante.</p>
   <form method="post">
@@ -45,7 +47,7 @@
         {% endfor %}
       </fieldset>
     </div>
-    <p><button>Crear cliente</button> <a class="btn secondary" href="{{url_for('admin.panel')}}">Volver</a></p>
+    <div class="form-actions"><a class="btn secondary" href="{{url_for('admin.panel')}}">Volver</a><button>Crear cliente</button></div>
   </form>
 </section>
 {% endblock %}

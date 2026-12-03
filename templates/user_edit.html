@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="toolbar user-edit-heading">
+<div class="page-heading toolbar user-edit-heading">
   <div>
     <a href="{{url_for('admin.users')}}">← Volver a usuarios</a>
     <h1>Editar usuario</h1>
@@ -9,7 +9,7 @@
   {% if edited_user.must_change_password %}<span class="pill lock">Cambio de contraseña pendiente</span>{% else %}<span class="pill open">Contraseña configurada</span>{% endif %}
 </div>
 
-<section class="panel">
+<section class="surface form-section">
   <h2>Perfil y permisos</h2>
   <form method="post" action="{{url_for('admin.update_user_profile',user_id=edited_user.id)}}">
     <input type="hidden" name="csrf" value="{{csrf}}">
@@ -20,11 +20,11 @@
       <div><label for="phone">Número de teléfono</label><input id="phone" name="phone" type="tel" value="{{edited_user.phone}}" maxlength="30" required></div>
       <div><label for="role">Rol</label><select id="role" name="role"><option value="usuario" {{'selected' if edited_user.role=='usuario' else ''}}>Usuario</option><option value="cotizador" {{'selected' if edited_user.role=='cotizador' else ''}}>Cotizador</option><option value="admin" {{'selected' if edited_user.role=='admin' else ''}}>Administrador</option></select></div>
     </div>
-    <p><button>Guardar perfil</button></p>
+    <div class="form-actions"><button>Guardar perfil</button></div>
   </form>
 </section>
 
-<section class="panel password-admin-panel">
+<section class="surface form-section password-admin-panel">
   <h2>Restablecer contraseña</h2>
   <p class="muted">Defina una contraseña temporal. En su próximo ingreso, el usuario deberá crear una contraseña personal distinta.</p>
   <form method="post" action="{{url_for('admin.update_user_password',user_id=edited_user.id)}}">
@@ -33,7 +33,7 @@
       <div><label for="password">Contraseña temporal</label><input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required></div>
       <div><label for="password-confirmation">Confirmar contraseña</label><input id="password-confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" required></div>
     </div>
-    <p><button>Restablecer contraseña</button></p>
+    <div class="form-actions"><button>Restablecer contraseña</button></div>
   </form>
 </section>
 {% endblock %}

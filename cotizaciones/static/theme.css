@@ -130,6 +130,33 @@ main {
   border-radius: var(--radius-panel);
 }
 
+.page-heading,
+.surface {
+  margin-bottom: 18px;
+  border: 1px solid var(--its-border);
+  border-radius: var(--radius-panel);
+  background: var(--its-surface);
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-top: 3px solid var(--color-action);
+}
+
+.page-heading h1 {margin:0 0 var(--space-2)}
+.page-heading p {max-width:70ch;margin:0;color:var(--color-muted)}
+.surface {padding:var(--space-6)}
+.data-table {width:100%;border:1px solid var(--color-border);font-size:.875rem}
+.data-table th {background:var(--its-surface-active);color:var(--color-ink);font-weight:700}
+.data-table th,.data-table td {padding:12px 14px}
+.empty-state {padding:var(--space-6);text-align:center;color:var(--color-muted)}
+.empty-state strong {display:block;margin-bottom:var(--space-1);color:var(--color-ink)}
+.empty-state p {margin:0}
+
 .card {
   border-radius: var(--radius-panel);
   box-shadow: none;
@@ -431,9 +458,15 @@ tbody tr:hover td {
   background: var(--its-surface);
 }
 
+.admin-module-group + .admin-module-group {border-top:1px solid var(--its-border)}
+.admin-module-group-heading {display:grid;grid-template-columns:minmax(10rem,.35fr) minmax(0,1fr);gap:var(--space-5);padding:18px 24px;border-bottom:1px solid var(--its-border);background:var(--its-surface-soft)}
+.admin-module-group-heading h2,.admin-module-group-heading p {margin:0}
+.admin-module-group-heading h2 {font-size:1rem}
+.admin-module-group-heading p {color:var(--color-muted);font-size:.875rem}
+
 .admin-module-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px 18px;
   align-items: center;
   min-height: 0;
@@ -442,7 +475,7 @@ tbody tr:hover td {
   background: transparent;
 }
 
-.admin-module-card:last-child {border-bottom:0}
+.admin-module-group .admin-module-card:last-child {border-bottom:0}
 
 .admin-module-card:hover {
   border-color: var(--its-border-strong);
@@ -972,7 +1005,7 @@ tbody tr:hover td {
   }
 
   .admin-module-card {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 1fr;
     min-height: 0;
     padding: 20px;
   }
@@ -982,6 +1015,10 @@ tbody tr:hover td {
     width: 100%;
     text-align: center;
   }
+
+  .page-heading {flex-direction:column;padding:var(--space-5)}
+  .surface {padding:var(--space-5)}
+  .admin-module-group-heading {grid-template-columns:1fr;gap:var(--space-1);padding:16px 20px}
 
   .home-hero {
     padding: 22px;
