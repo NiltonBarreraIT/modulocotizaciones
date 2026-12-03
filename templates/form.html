@@ -90,13 +90,19 @@
           <textarea id="{{key}}" name="{{key}}" rows="3" {{'required' if key in ['cliente','descripcion'] else ''}}>{{values.get(key,'')}}</textarea>
         {% elif kind=='select' %}
           <select id="{{key}}" name="{{key}}"><option value="">Seleccionar</option>{% for status in allowed_statuses %}<option value="{{status}}" {{'selected' if values.get(key)==status else ''}}>{{status}}</option>{% endfor %}</select>
+        {% elif key in ['area','fabrica'] %}
+          <select id="{{key}}" name="{{key}}">
+            <option value="">Seleccionar {{label|lower}}</option>
+            {% if values.get(key) and values.get(key) not in catalogs[key] %}<option value="{{values.get(key)}}" selected>{{values.get(key)}} (valor histórico)</option>{% endif %}
+            {% for option in catalogs[key] %}<option value="{{option}}" {{'selected' if values.get(key)==option else ''}}>{{option}}</option>{% endfor %}
+          </select>
+          <p class="muted field-help">Opciones definidas por el administrador en Catálogos.</p>
         {% else %}
-          <input id="{{key}}" name="{{key}}" type="{{kind}}" {% if kind=='number' %}step="any" min="0"{% endif %}{% if key in ['area','fabrica'] %} list="catalog-{{key}}"{% endif %} value="{{values.get(key,'')}}" {{'required' if key=='cliente' else ''}}>
+          <input id="{{key}}" name="{{key}}" type="{{kind}}" {% if kind=='number' %}step="any" min="0"{% endif %} value="{{values.get(key,'')}}" {{'required' if key=='cliente' else ''}}>
         {% endif %}
       </div>
       {% endfor %}
     </div>
-    {% for kind,options in catalogs.items() %}<datalist id="catalog-{{kind}}">{% for option in options %}<option value="{{option}}"></option>{% endfor %}</datalist>{% endfor %}
     <div class="grid" style="margin-top:17px">
       <div>
         <label for="due-date">Fecha límite de entrega (opcional)</label>

@@ -7,6 +7,7 @@ from datetime import timedelta
 from werkzeug.security import generate_password_hash
 
 from cotizaciones import create_app
+from cotizaciones.catalog_service import validate_catalog_selections
 from cotizaciones.db import connection, iso, now
 from cotizaciones.deadlines import local_today
 
@@ -67,7 +68,7 @@ class PhaseSevenTests(unittest.TestCase):
         page = admin.get("/catalogs").get_data(as_text=True)
         self.assertIn("Catálogos maestros", page)
         self.assertIn("Áreas", page)
-        self.assertIn("Fábricas", page)
+        self.assertIn("Marcas", page)
 
         area = admin.post(
             "/catalogs",
@@ -94,7 +95,9 @@ class PhaseSevenTests(unittest.TestCase):
             ).fetchone()[0]
 
         form = admin.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
-        self.assertIn('list="catalog-area"', form)
+        self.assertIn('<select id="area" name="area">', form)
+        self.assertIn('<select id="fabrica" name="fabrica">', form)
+        self.assertIn('<label for="fabrica">Marca</label>', form)
         self.assertIn("Instrumentación", form)
         self.assertIn("ABB", form)
 
@@ -104,7 +107,25 @@ class PhaseSevenTests(unittest.TestCase):
         )
         self.assertEqual(deactivated.status_code, 302)
         form = admin.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
-        self.assertNotIn('<option value="Instrumentación">', form)
+        self.assertNotIn('<option value="Instrumentación"', form)
+
+    def test_master_catalogs_reject_unknown_values_but_preserve_history(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """INSERT INTO catalog_entries(
+                kind,value,active,created_at,updated_at
+                ) VALUES(?,?,1,?,?)""",
+                ("fabrica", "ABB", iso(), iso()),
+            )
+
+        with self.app.app_context():
+            validate_catalog_selections({"fabrica": "ABB", "area": ""})
+            validate_catalog_selections(
+                {"fabrica": "Marca histórica", "area": ""},
+                {"fabrica": "Marca histórica", "area": ""},
+            )
+            with self.assertRaisesRegex(ValueError, "Marca inválida"):
+                validate_catalog_selections({"fabrica": "No registrada", "area": ""})
 
     def test_admin_panel_groups_restricted_management_tools(self):
         seller, _ = self.login("vendedor")

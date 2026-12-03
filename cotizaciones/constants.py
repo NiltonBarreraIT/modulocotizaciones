@@ -5,7 +5,7 @@ FIELDS = [
     ("deteccion", "Detección de oportunidad", "text"),
     ("levantamiento", "Levantamiento en terreno", "text"),
     ("propuesta", "Elaboró propuesta técnica", "text"),
-    ("fabrica", "Fábrica", "text"),
+    ("fabrica", "Marca", "text"),
     ("area", "Área", "text"),
     ("rfq", "RFQ", "text"),
     ("cliente", "Cliente final", "text"),

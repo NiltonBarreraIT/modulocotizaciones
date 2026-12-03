@@ -20,7 +20,7 @@ from flask import (
 
 from .attachments import insert_attachment, remove_attachment, store_attachment
 from .auth import current_user, login_required
-from .catalog_service import active_catalog_options
+from .catalog_service import active_catalog_options, validate_catalog_selections
 from .commercial_service import format_amount, get_commercial, get_items, snapshot_quote
 from .constants import (
     FIELDS,
@@ -1052,6 +1052,10 @@ def edit(quote_id):
                 "descripcion": data["descripcion"],
             }
             validate_quote_data(data)
+        try:
+            validate_catalog_selections(data, current_data)
+        except ValueError as error:
+            abort(400, str(error))
         due_date = (
             _validated_due_date(
                 request.form.get("due_date", "").strip(), data["solicitud"]
