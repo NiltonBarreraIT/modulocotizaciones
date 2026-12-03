@@ -186,7 +186,7 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("Cotización atrasada", dashboard)
         self.assertIn("Pendiente de tomar fuera de plazo", dashboard)
         self.assertIn("Fecha límite vencida", dashboard)
-        self.assertIn("Centro de gestión", dashboard)
+        self.assertIn("Trabajo de hoy", dashboard)
         self.assertIn("Prioridades", dashboard)
         self.assertIn("Operación interna", dashboard)
 
