@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
+{% set show_record_management = me.role == 'admin' or (me.role == 'cotizador' and (is_pending_request or (q.estimator_id == me.id and q.workflow_status in ['borrador','rechazada']) or q.workflow_status == 'aprobada')) %}
 <section class="panel quote-record" data-quote-header>
   <div class="quote-record-heading">
     <div class="quote-record-identity">
@@ -18,12 +19,14 @@
       <p class="muted">Antigüedad: <b>{{q.age_label}}</b>{% if q.due_date %} · Fecha límite: <b>{{q.due_date|local_date}}</b>{% elif q.target_at %} · Objetivo para tomar: <b>{{q.target_at|local_datetime}}</b>{% endif %}</p>
     </div>
   </div>
-  <div class="quote-record-actions">
+  {% if can_edit or (not is_pending_request and items) %}<div class="quote-record-actions">
     <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
       {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_pending_request else 'Datos generales'}}</a>{% if not is_pending_request %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
     </div>
     <div class="item-actions" data-action-group="document" aria-label="Documentos">{% if not is_pending_request and items %}<a class="btn secondary" href="{{url_for('commercial.quote_pdf',quote_id=q.id)}}">Descargar oferta PDF</a>{% endif %}</div>
-  </div>
+  </div>{% endif %}
+  {% if show_record_management %}<div class="record-admin-zone" data-action-group="secondary">
+  <div class="record-admin-heading"><h2>Gestión del expediente</h2><p>Asignación, estado y acciones de la versión actual.</p></div>
   {% if me.role=='cotizador' and is_pending_request %}
   <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Tomar solicitud</button></form>
   {% endif %}
@@ -62,8 +65,11 @@
   </div>
   {% endif %}
   {% endif %}
+  </div>{% endif %}
+  <section class="record-data-section" aria-labelledby="record-data-heading">
+  <div class="record-section-heading"><h2 id="record-data-heading">Información de la cotización</h2><p>Datos técnicos y comerciales registrados en el expediente.</p></div>
   {% if is_pending_request %}
-  <div class="grid">
+  <div class="grid record-data-grid">
     <div><label>Fecha de solicitud</label><div>{{q.d.solicitud|local_date if q.d.solicitud else '—'}}</div></div>
     <div><label>Vendedor</label><div>{{q.d.vendedor or '—'}}</div></div>
     <div><label>Cliente</label><div>{{q.d.cliente or '—'}}</div></div>
@@ -74,7 +80,7 @@
   </div>
   {% else %}
   {% set selected_currency = commercial.currency|lower %}
-  <div class="grid">
+  <div class="grid record-data-grid">
     {% for key,label,kind in fields %}
     {% if (key not in ['clp','usd','eur'] or key==selected_currency) and (key!='utilidad_usd' or selected_currency=='usd') %}
     <div><label>{{label}}</label><div>{% if key in ['solicitud','fecha'] and q.d.get(key) %}{{q.d.get(key)|local_date}}{% elif key in ['clp','usd','eur'] and q.d.get(key) %}{{format_amount(q.d.get(key),key.upper())}}{% elif key=='utilidad_usd' and q.d.get(key) %}{{format_amount(q.d.get(key),'USD')}}{% elif key=='margen' and q.d.get(key) %}{{q.d.get(key)}}%{% else %}{{q.d.get(key,'—') or '—'}}{% endif %}</div></div>
@@ -90,11 +96,12 @@
     <div><label>Apoyo Técnico PM</label><div>{{commercial.technical_support_user_name or '—'}}</div></div>
   </div>
   {% endif %}
+  </section>
 </section>
 
 {% if q.request_status in ['en_cotizacion','requiere_informacion','entregada','en_correccion'] %}
-<section class="panel">
-  <h2>Flujo de oferta comercial</h2>
+<section class="panel offer-flow-panel">
+  <div class="record-section-heading"><h2>Flujo de oferta comercial</h2><p>Entrega, descarga y solicitudes de corrección de la oferta.</p></div>
   {% if me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
   <div class="compare">
     <form method="post" enctype="multipart/form-data" action="{{url_for('commercial.deliver_offer',quote_id=q.id)}}">
@@ -124,10 +131,10 @@
   <p><b>La oferta está disponible para descarga.</b></p>
   {% if deliveries %}<p><a class="btn" href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=deliveries[0].attachment_id)}}">Descargar última oferta Word</a></p>{% endif %}
   {% if me.role=='admin' %}
-  <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}">
+  <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}" class="correction-form">
     <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="correction">
     <label for="correction-request">Corrección solicitada</label>
-    <textarea id="correction-request" name="body" rows="4" maxlength="2000" required></textarea>
+    <textarea id="correction-request" name="body" rows="2" maxlength="2000" required placeholder="Indica el ajuste que debe realizar el cotizador"></textarea>
     <p><button class="secondary">Solicitar corrección</button></p>
   </form>
   {% endif %}
