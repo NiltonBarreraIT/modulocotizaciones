@@ -80,6 +80,17 @@ python -m unittest discover -s tests -v
 python -m pip_audit -r requirements.txt
 ```
 
+Para una validación aislada que no utiliza la base ni los adjuntos reales:
+
+```bash
+python scripts/run_validation_server.py --smoke-test
+python scripts/run_validation_server.py
+```
+
+El segundo comando mantiene el servidor disponible en `http://127.0.0.1:5055`
+hasta presionar `Ctrl+C`. En ambos modos la base y los adjuntos se crean en un
+directorio temporal y se eliminan al cerrar el proceso.
+
 En servidores Ubuntu, la conversión de la plantilla corporativa a PDF requiere
 LibreOffice Writer instalado en el sistema:
 

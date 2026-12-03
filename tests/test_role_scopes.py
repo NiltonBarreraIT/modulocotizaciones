@@ -132,17 +132,15 @@ class RoleScopeTests(unittest.TestCase):
         seller, _ = self.login("hector@its.cl")
 
         dashboard = seller.get("/dashboard?year=2026").get_data(as_text=True)
-        quote_card = dashboard.split("Cotizaciones del año", 1)[1].split(
-            "</div>", 1
-        )[0]
+        quote_card = dashboard.split("Cotizaciones del año", 1)[1].split("</div>", 1)[0]
         won_card = dashboard.split("Adjudicadas", 1)[1].split("</div>", 1)[0]
         self.assertIn("<strong>1</strong>", quote_card)
         self.assertIn("<strong>1</strong>", won_card)
         self.assertIn("Cliente Hector", dashboard)
         self.assertNotIn("Cliente Ana", dashboard)
-        ranking = dashboard.split("Top vendedores · 2026", 1)[1].split(
-            "</section>", 1
-        )[0]
+        ranking = dashboard.split("Top vendedores · 2026", 1)[1].split("</section>", 1)[
+            0
+        ]
         self.assertIn("Hector Martinez", ranking)
         self.assertIn("Ana Comercial", ranking)
 
@@ -204,9 +202,7 @@ class RoleScopeTests(unittest.TestCase):
     def test_estimator_sees_all_quotes_but_only_edits_assigned_work(self):
         estimator, _ = self.login("cotizador")
         dashboard = estimator.get("/dashboard?year=2026").get_data(as_text=True)
-        quote_card = dashboard.split("Cotizaciones del año", 1)[1].split(
-            "</div>", 1
-        )[0]
+        quote_card = dashboard.split("Cotizaciones del año", 1)[1].split("</div>", 1)[0]
         self.assertIn("<strong>2</strong>", quote_card)
         listing = estimator.get("/").get_data(as_text=True)
         self.assertIn("Cliente Hector", listing)

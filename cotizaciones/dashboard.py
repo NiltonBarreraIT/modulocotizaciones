@@ -209,15 +209,11 @@ def dashboard():
         seller_key = seller.casefold()
         seller_wins[seller_key] += 1
         if row["display_currency"] and row["display_total"] is not None:
-            seller_totals[seller_key][row["display_currency"]] += row[
-                "display_total"
-            ]
+            seller_totals[seller_key][row["display_currency"]] += row["display_total"]
         current_label = seller_labels.get(seller_key, "")
         if seller_key not in seller_labels or sum(
             character.isupper() for character in seller
-        ) > sum(
-            character.isupper() for character in current_label
-        ):
+        ) > sum(character.isupper() for character in current_label):
             seller_labels[seller_key] = seller
     ranked_sellers = sorted(
         seller_wins.items(),

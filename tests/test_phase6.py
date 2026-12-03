@@ -151,6 +151,8 @@ class PhaseSixTests(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(delivered.status_code, 302)
+        delivered.request.environ["wsgi.input"].close()
+        delivered.close()
 
         with self.app.app_context(), connection() as database:
             quote = database.execute(
@@ -206,6 +208,8 @@ class PhaseSixTests(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(corrected.status_code, 302)
+        corrected.request.environ["wsgi.input"].close()
+        corrected.close()
         with self.app.app_context(), connection() as database:
             status = database.execute(
                 "SELECT request_status FROM quotes WHERE id=?", (quote_id,)

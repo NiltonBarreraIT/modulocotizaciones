@@ -380,13 +380,9 @@ class PhaseSevenTests(unittest.TestCase):
                 )
 
         dashboard = seller.get("/dashboard?year=2026").get_data(as_text=True)
-        rate_card = dashboard.split("Tasa de adjudicación", 1)[1].split(
-            "</div>", 1
-        )[0]
+        rate_card = dashboard.split("Tasa de adjudicación", 1)[1].split("</div>", 1)[0]
         self.assertIn("67%", rate_card)
-        self.assertIn(
-            "Sobre todas las cotizaciones menos referenciales", rate_card
-        )
+        self.assertIn("Sobre todas las cotizaciones menos referenciales", rate_card)
 
     def test_dashboard_open_businesses_excludes_reference_quotes(self):
         seller, csrf = self.login("vendedor")

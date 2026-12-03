@@ -162,9 +162,7 @@ class PhaseFourTests(unittest.TestCase):
             },
         )
         missing = client.post("/new", data=base)
-        invalid = client.post(
-            "/new", data=base | {"client_email": "correo-invalido"}
-        )
+        invalid = client.post("/new", data=base | {"client_email": "correo-invalido"})
 
         self.assertEqual(missing_name.status_code, 400)
         self.assertEqual(missing.status_code, 400)
