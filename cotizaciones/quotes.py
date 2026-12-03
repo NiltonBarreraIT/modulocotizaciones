@@ -608,6 +608,31 @@ def index():
         ).fetchall()
 
     active_filters = {key: value for key, value in filters.items() if value}
+    filter_labels = {
+        "q": "Búsqueda",
+        "cliente": "Cliente",
+        "vendedor": "Vendedor",
+        "cotizador": "Cotizador",
+        "estado": "Estado comercial",
+        "request_status": "Estado solicitud",
+        "timing": "Situación",
+        "desde": "Desde",
+        "hasta": "Hasta",
+    }
+    filter_display_values = {
+        "request_status": REQUEST_STATUS_LABELS.get(filters["request_status"], ""),
+        "timing": "Atrasadas" if filters["timing"] == "atrasadas" else "",
+    }
+    active_filter_chips = []
+    for key, value in active_filters.items():
+        remaining = {name: item for name, item in active_filters.items() if name != key}
+        active_filter_chips.append(
+            {
+                "label": filter_labels[key],
+                "value": filter_display_values.get(key) or value,
+                "remove_url": url_for("quotes.index", **remaining),
+            }
+        )
     previous_url = (
         url_for("quotes.index", page=page - 1, **active_filters) if page > 1 else None
     )
@@ -626,6 +651,10 @@ def index():
         total_pages=total_pages,
         previous_url=previous_url,
         next_url=next_url,
+        active_filter_chips=active_filter_chips,
+        has_secondary_filters=any(
+            value for key, value in filters.items() if key != "q"
+        ),
     )
 
 

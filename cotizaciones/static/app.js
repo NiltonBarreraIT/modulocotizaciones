@@ -28,6 +28,21 @@
 })();
 
 (() => {
+  const toggle = document.querySelector("[data-filter-toggle]");
+  const panel = document.querySelector("[data-filter-panel]");
+  if (!toggle || !panel) return;
+
+  const sync = (open) => {
+    toggle.setAttribute("aria-expanded", String(open));
+    panel.classList.toggle("is-open", open);
+  };
+  sync(toggle.getAttribute("aria-expanded") === "true");
+  toggle.addEventListener("click", () => {
+    sync(toggle.getAttribute("aria-expanded") !== "true");
+  });
+})();
+
+(() => {
   document.querySelectorAll("table").forEach((table) => {
     if (table.classList.contains("commercial-lines-table")) {
       table.classList.add("mobile-scroll-table");
