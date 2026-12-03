@@ -5,15 +5,31 @@
 
 :root {
   color-scheme: light;
-  --its-cyan: #079dcb;
-  --its-cyan-bright: #00a6d4;
-  --its-blue: #0789bd;
-  --its-blue-strong: #0079ad;
-  --its-navy: #00557d;
-  --its-ink: #07334d;
+  --color-ink: #07334d;
+  --color-action: #0079ad;
+  --color-canvas: #edf3f6;
+  --color-warning: #a86400;
+  --color-danger: #b4232d;
+  --color-success: #14754f;
+  --radius-control: 4px;
+  --radius-panel: 6px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --its-cyan: var(--color-action);
+  --its-cyan-bright: #0789bd;
+  --its-blue: var(--color-action);
+  --its-blue-strong: var(--color-action);
+  --its-navy: var(--color-ink);
+  --its-ink: var(--color-ink);
   --its-text: #173e55;
   --its-muted: #5b7587;
-  --its-page: #edf7fc;
+  --its-page: var(--color-canvas);
   --its-surface: #ffffff;
   --its-surface-soft: #f5fafc;
   --its-surface-active: #dff2fa;
@@ -23,11 +39,11 @@
   --its-shadow: 0 8px 24px rgba(0, 85, 125, 0.09);
   --its-success: #14754f;
   --its-success-soft: #e3f6ee;
-  --its-warning: #855b00;
+  --its-warning: var(--color-warning);
   --its-warning-soft: #fff3cf;
-  --its-danger: #a33a42;
+  --its-danger: var(--color-danger);
   --its-danger-soft: #fdebee;
-  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Segoe UI", system-ui, sans-serif;
   color: var(--its-text);
   background: var(--its-page);
 }
@@ -40,9 +56,7 @@ html {
 body {
   min-height: 100vh;
   color: var(--its-text);
-  background:
-    radial-gradient(circle at 100% 0, rgba(0, 166, 212, 0.1), transparent 32rem),
-    linear-gradient(180deg, #f5fbfe 0, var(--its-page) 100%);
+  background: var(--its-page);
   font-size: 16px;
   line-height: 1.45;
 }
@@ -109,16 +123,16 @@ main {
 .card {
   background: var(--its-surface);
   border-color: var(--its-border);
-  box-shadow: var(--its-shadow);
+  box-shadow: none;
 }
 
 .panel {
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
 }
 
 .card {
-  border-radius: 11px;
-  box-shadow: 0 3px 12px rgba(0, 85, 125, 0.07);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
 }
 
 .card:hover {
@@ -148,25 +162,20 @@ a:hover {
 
 button,
 .btn {
+  border-radius: var(--radius-control);
   border: 1px solid transparent;
   background: var(--its-cyan);
   color: #ffffff;
   font-weight: 650;
-  box-shadow: 0 3px 9px rgba(0, 121, 173, 0.14);
-  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 button:hover:not(:disabled),
 .btn:hover {
   background: var(--its-blue-strong);
   color: #ffffff;
-  box-shadow: 0 5px 14px rgba(0, 85, 125, 0.2);
-  transform: translateY(-1px);
-}
-
-button:active:not(:disabled),
-.btn:active {
-  transform: translateY(0);
+  box-shadow: none;
 }
 
 button.secondary,
@@ -210,6 +219,7 @@ summary:focus-visible {
 input,
 select,
 textarea {
+  border-radius: var(--radius-control);
   border-color: var(--its-border-strong);
   background-color: var(--its-surface);
   color: var(--its-ink);

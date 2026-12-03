@@ -49,6 +49,25 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('id="primary-navigation"', page)
         self.assertIn('aria-current="page"', page)
 
+    def test_design_tokens_and_font_fallback(self):
+        response = self.app.test_client().get("/static/theme.css")
+        css = response.get_data(as_text=True)
+        response.close()
+
+        for token in (
+            "--color-ink: #07334d",
+            "--color-action: #0079ad",
+            "--color-canvas: #edf3f6",
+            "--color-warning: #a86400",
+            "--color-danger: #b4232d",
+            "--radius-control: 4px",
+            "--radius-panel: 6px",
+            "--space-6: 24px",
+        ):
+            self.assertIn(token, css.lower())
+        self.assertIn('font-family: "Segoe UI", system-ui, sans-serif', css)
+        self.assertNotIn("fonts.googleapis.com", css)
+
     def test_dashboard_puts_operational_summary_before_commercial_summary(self):
         page = self.login().get("/dashboard").get_data(as_text=True)
 
