@@ -148,6 +148,14 @@ class PhaseThreeTests(unittest.TestCase):
         quote_id = self.create_quote(owner, owner_token)
         self.assign_estimator(quote_id)
         client, token = self.login("estimator")
+        commercial_form = client.get(f"/quote/{quote_id}/commercial").get_data(
+            as_text=True
+        )
+        self.assertIn("data-commercial-record", commercial_form)
+        self.assertIn(
+            'class="commercial-lines-table mobile-scroll-table"', commercial_form
+        )
+        self.assertIn("Desplaza horizontalmente", commercial_form)
         response = self.save_commercial(client, token, quote_id)
         self.assertEqual(response.status_code, 302)
 
@@ -190,6 +198,14 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(items, 2)
         self.assertEqual(versions, 2)
         detail = client.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("data-quote-header", detail)
+        self.assertIn('data-action-group="content"', detail)
+        self.assertIn('data-action-group="workflow"', detail)
+        self.assertIn('data-action-group="document"', detail)
+        self.assertIn('data-action-group="secondary"', detail)
+        self.assertIn("data-activity-timeline", detail)
+        self.assertIn('class="commercial-lines-table mobile-scroll-table"', detail)
+        self.assertIn('data-workflow-version="2"', detail)
         self.assertIn("207,00", detail)
         self.assertIn("18.50%", detail)
         self.assertIn("38,30", detail)
@@ -213,7 +229,12 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(client.get(f"/quote/{quote_id}/version/1").status_code, 200)
         version_two = client.get(f"/quote/{quote_id}/version/2")
         self.assertEqual(version_two.status_code, 200)
-        self.assertIn("Segundo Vendedor", version_two.get_data(as_text=True))
+        version_page = version_two.get_data(as_text=True)
+        self.assertIn("data-quote-header", version_page)
+        self.assertIn(
+            'class="commercial-lines-table mobile-scroll-table"', version_page
+        )
+        self.assertIn("Segundo Vendedor", version_page)
 
         exported = client.get("/export")
         export_workbook = load_workbook(BytesIO(exported.data), data_only=True)

@@ -1,11 +1,15 @@
 {% extends 'base.html' %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
-<section class="panel">
-  <div class="toolbar">
-    <div>
+<section class="panel quote-record" data-quote-header>
+  <div class="quote-record-heading">
+    <div class="quote-record-identity">
+      <a class="quote-record-back" href="{{url_for('quotes.index')}}">Solicitudes</a>
       <h1>{{q.number}}</h1>
+      <p class="quote-record-client">{{q.d.cliente or 'Cliente sin identificar'}}</p>
       <p class="muted">Creada: {{q.created_at|local_datetime}} | Versión: {{q.version}}{% if me.role=='cotizador' and q.estimator_id==me.id %} | Edición asignada al cotizador{% elif me.role=='admin' %} | Acceso administrativo{% elif me.role=='usuario' %} | Acceso de solo lectura{% endif %}</p>
+    </div>
+    <div class="quote-record-status" aria-label="Estado de la cotización">
       <span class="pill {{'open' if can_edit else 'lock'}}">{{'Edición habilitada' if can_edit else 'Solo lectura' if me.role=='usuario' else 'Edición bloqueada'}}</span>
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
@@ -13,10 +17,12 @@
       <p class="muted">Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>{% if q.taken_at %} · Tomada: {{q.taken_at|local_datetime}}{% endif %}</p>
       <p class="muted">Antigüedad: <b>{{q.age_label}}</b>{% if q.due_date %} · Fecha límite: <b>{{q.due_date|local_date}}</b>{% elif q.target_at %} · Objetivo para tomar: <b>{{q.target_at|local_datetime}}</b>{% endif %}</p>
     </div>
-    <div class="item-actions">
+  </div>
+  <div class="quote-record-actions">
+    <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
       {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_pending_request else 'Datos generales'}}</a>{% if not is_pending_request %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
-      {% if not is_pending_request and items %}<a class="btn secondary" href="{{url_for('commercial.quote_pdf',quote_id=q.id)}}">Descargar oferta PDF</a>{% endif %}
     </div>
+    <div class="item-actions" data-action-group="document" aria-label="Documentos">{% if not is_pending_request and items %}<a class="btn secondary" href="{{url_for('commercial.quote_pdf',quote_id=q.id)}}">Descargar oferta PDF</a>{% endif %}</div>
   </div>
   {% if me.role=='cotizador' and is_pending_request %}
   <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Tomar solicitud</button></form>
@@ -37,8 +43,8 @@
   {% endif %}
   {% if not is_pending_request %}
   {% if me.role=='admin' and q.workflow_status=='en_revision' %}
-  <div class="approval-panel">
-    <div class="approval-copy"><b>Revisión administrativa</b><span>Aprueba la oferta o devuélvela al cotizador indicando el motivo.</span></div>
+  <div class="approval-panel" data-action-group="workflow" data-workflow-version="{{q.version}}">
+    <div class="approval-copy"><b>Revisión administrativa · Versión {{q.version}}</b><span>Aprueba esta versión o devuélvela al cotizador indicando el motivo.</span></div>
     <div class="approval-actions">
       <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
       <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}" class="reject-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" placeholder="Escribe el motivo del rechazo" aria-label="Motivo del rechazo" required><button class="reject-button">Rechazar</button></form>
@@ -46,7 +52,8 @@
     </div>
   </div>
   {% else %}
-  <div class="toolbar workflow-actions">
+  <div class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
+    <span class="workflow-version">Acciones sobre la versión {{q.version}}</span>
     <div class="item-actions">
       {% if me.role=='cotizador' and q.estimator_id==me.id and q.workflow_status in ['borrador','rechazada'] %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>{% endif %}
       {% if me.role!='usuario' and q.workflow_status=='aprobada' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>{% endif %}
@@ -77,7 +84,7 @@
     <div><label>Correo del cliente</label><div>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</div></div>
     <div><label>Teléfono del cliente</label><div>{{q.client_phone or '—'}}</div></div>
   </div>
-  <div class="grid collaboration-summary" style="margin-top:22px">
+  <div class="grid collaboration-summary">
     <div><label>Negocio compartido con</label><div>{{commercial.shared_user_name or '—'}}</div></div>
     <div><label>Porcentaje compartido</label><div>{{commercial.shared_percent + '%' if commercial.shared_percent else '—'}}</div></div>
     <div><label>Apoyo Técnico PM</label><div>{{commercial.technical_support_user_name or '—'}}</div></div>
@@ -137,7 +144,8 @@
 {% if not is_pending_request %}
 <section class="panel">
   <div class="toolbar"><h2>Productos y servicios</h2><b>{{commercial.currency}}</b></div>
-  <div class="scroll"><table><thead><tr><th>#</th><th>Tipo</th><th>Descripción y detalle</th><th class="money">Cantidad</th><th class="money">Precio unitario</th><th class="money">Desc.</th><th class="money">Total</th></tr></thead><tbody>
+  <p class="mobile-scroll-hint">Desplaza horizontalmente para comparar columnas.</p>
+  <div class="scroll"><table class="commercial-lines-table mobile-scroll-table"><thead><tr><th>#</th><th>Tipo</th><th>Descripción y detalle</th><th class="money">Cantidad</th><th class="money">Precio unitario</th><th class="money">Desc.</th><th class="money">Total</th></tr></thead><tbody>
   {% for item in items %}<tr><td>{{item.position}}</td><td>{{item.kind}}</td><td><strong>{{item.description}}</strong>{% if item.details %}<div class="item-detail-text">{% for line in item.details.splitlines() if line.strip() %}• {{line.strip()}}<br>{% endfor %}</div>{% endif %}</td><td class="money">{{item.quantity}}</td><td class="money">{{format_amount(item.unit_price,commercial.currency)}}</td><td class="money">{{item.discount_percent}}%</td><td class="money">{{format_amount(item.line_total,commercial.currency)}}</td></tr>{% else %}<tr><td colspan="7">Aún no se agregan líneas comerciales.</td></tr>{% endfor %}
   </tbody></table></div>
   <div class="grid">
@@ -151,7 +159,7 @@
 </section>
 {% endif %}
 
-<div class="compare">
+<div class="compare" data-action-group="secondary">
   <section class="panel">
     <h2>Comentarios internos</h2>
     {% if me.role!='usuario' %}<form method="post" action="{{url_for('commercial.add_comment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><textarea name="body" rows="3" maxlength="2000" required placeholder="Agregar comentario"></textarea><p><button>Comentar</button></p></form>{% endif %}
@@ -172,7 +180,7 @@
 <section class="panel">
   <h2>Actividad reciente</h2>
   {% macro activity(event) %}<article class="activity"><div class="activity-time">{{event.at|local_datetime}}</div><div class="activity-content"><b>{{event.username or 'Sistema'}}</b> {{event.summary|lower}}{% if event.changes %}<details><summary>Ver detalles{% if event.change_count > 1 %} ({{event.change_count}} cambios){% endif %}</summary><ul class="changes">{% for change in event.changes %}<li><b>{{change.label}}:</b> <span class="value-old">{{change.before or '—'}}</span> → <span class="value-new">{{change.after or '—'}}</span></li>{% endfor %}</ul></details>{% endif %}</div></article>{% endmacro %}
-  <div class="activity-list">{% for event in audit_events[:5] %}{{activity(event)}}{% else %}<p class="muted">Sin actividad registrada.</p>{% endfor %}</div>
+  <div class="activity-list" data-activity-timeline>{% for event in audit_events[:5] %}{{activity(event)}}{% else %}<p class="muted">Sin actividad registrada.</p>{% endfor %}</div>
   {% if audit_events|length > 5 %}<details class="full-history"><summary>Ver historial completo ({{audit_events|length}} actividades)</summary><div class="activity-list">{% for event in audit_events[5:] %}{{activity(event)}}{% endfor %}</div></details>{% endif %}
 </section>
 {% endblock %}
