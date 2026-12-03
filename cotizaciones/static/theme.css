@@ -1363,6 +1363,7 @@ tbody tr:hover td {
 .record-key-facts strong {display:block;overflow-wrap:anywhere;color:var(--color-ink);font-size:1.125rem;font-variant-numeric:tabular-nums;line-height:1.25}
 .record-key-facts small {display:block;margin-top:5px;color:var(--color-muted);font-size:.75rem;line-height:1.35}
 .record-detail-layout {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.record-detail-primary {display:contents}
 .record-detail-group {min-width:0;overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-panel);background:var(--color-surface)}
 .record-detail-group h3 {margin:0;padding:13px 16px;border-bottom:1px solid var(--color-border);background:var(--its-surface-active);color:var(--color-action);font-size:.9375rem}
 .record-detail-group dl {margin:0}
