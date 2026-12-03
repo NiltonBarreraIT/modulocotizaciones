@@ -4,6 +4,26 @@ from flask import current_app, g
 from werkzeug.exceptions import HTTPException, InternalServerError
 
 UNEXPECTED_ERROR_MESSAGE = "Ocurrió un error inesperado. Intente nuevamente."
+DEFAULT_HTTP_MESSAGES = {
+    400: "La solicitud no es válida o está incompleta.",
+    403: "No tiene permisos para acceder a este recurso.",
+    404: (
+        "No se encontró la página solicitada. "
+        "Verifique la dirección e intente nuevamente."
+    ),
+    405: "El método utilizado no está permitido para este recurso.",
+    409: "La solicitud entra en conflicto con el estado actual del recurso.",
+    413: "El archivo enviado excede el tamaño permitido.",
+    429: (
+        "Se realizaron demasiadas solicitudes. "
+        "Intente nuevamente más tarde."
+    ),
+    500: "Ocurrió un error interno en el servidor.",
+    503: (
+        "El servicio no está disponible temporalmente. "
+        "Intente nuevamente más tarde."
+    ),
+}
 
 
 def _render_error_page(*, status_code, message, incident_id=None):
@@ -32,6 +52,8 @@ def register_error_handlers(app):
         response = error.get_response()
         incident_id = None
         message = error.description
+        if error.description == getattr(type(error), "description", None):
+            message = DEFAULT_HTTP_MESSAGES.get(error.code, error.description)
         if (
             isinstance(error, InternalServerError)
             and error.original_exception is not None

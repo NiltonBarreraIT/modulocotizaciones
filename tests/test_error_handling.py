@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
-from flask import Flask, request
+from flask import Flask, abort, request
 from werkzeug.exceptions import InternalServerError, TooManyRequests
 
 from cotizaciones.attachments import remove_attachment, store_attachment
@@ -40,6 +40,41 @@ class ErrorHandlingTests(unittest.TestCase):
         self.assertEqual(response.headers["Retry-After"], "120")
         self.assertIn("Espere antes de volver a intentar.", response.text)
         self.assertIn("429", response.text)
+
+    def test_default_http_error_descriptions_are_localized_to_spanish(self):
+        app = self.make_app()
+
+        @app.get("/default-error/<int:status_code>")
+        def default_error(status_code):
+            abort(status_code)
+
+        expected_messages = {
+            400: "La solicitud no es válida o está incompleta.",
+            403: "No tiene permisos para acceder a este recurso.",
+            404: (
+                "No se encontró la página solicitada. "
+                "Verifique la dirección e intente nuevamente."
+            ),
+            405: "El método utilizado no está permitido para este recurso.",
+            409: "La solicitud entra en conflicto con el estado actual del recurso.",
+            413: "El archivo enviado excede el tamaño permitido.",
+            429: (
+                "Se realizaron demasiadas solicitudes. "
+                "Intente nuevamente más tarde."
+            ),
+            500: "Ocurrió un error interno en el servidor.",
+            503: (
+                "El servicio no está disponible temporalmente. "
+                "Intente nuevamente más tarde."
+            ),
+        }
+
+        client = app.test_client()
+        for status_code, message in expected_messages.items():
+            with self.subTest(status_code=status_code):
+                response = client.get(f"/default-error/{status_code}")
+                self.assertEqual(response.status_code, status_code)
+                self.assertIn(message, response.text)
 
     def test_explicit_internal_http_error_keeps_safe_description(self):
         app = self.make_app()
