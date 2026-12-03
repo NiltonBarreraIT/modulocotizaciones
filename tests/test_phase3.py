@@ -13,6 +13,7 @@ from werkzeug.security import generate_password_hash
 from cotizaciones import create_app
 from cotizaciones.db import connection
 from cotizaciones.deadlines import local_today
+from cotizaciones.word_pdf import PdfConversionError
 
 
 class PhaseThreeTests(unittest.TestCase):
@@ -472,6 +473,31 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("respaldo.pdf", detail)
         dashboard = owner.get("/dashboard").get_data(as_text=True)
         self.assertIn("Cliente tablero", dashboard)
+
+    def test_pdf_conversion_failure_logs_detail_without_exposing_it(self):
+        owner, owner_token = self.login()
+        quote_id = self.create_quote(owner, owner_token, "Cliente PDF fallido")
+        self.assign_estimator(quote_id)
+        estimator, estimator_token = self.login("estimator")
+        response = self.save_commercial(estimator, estimator_token, quote_id)
+        self.assertEqual(response.status_code, 302)
+        technical_detail = (
+            "LibreOffice falló en C:\\servidor\\privado con salida técnica única"
+        )
+
+        with (
+            patch(
+                "cotizaciones.commercial.convert_docx_to_pdf",
+                side_effect=PdfConversionError(technical_detail),
+            ),
+            self.assertLogs(self.app.logger, level="ERROR") as captured,
+        ):
+            pdf = estimator.get(f"/quote/{quote_id}/pdf")
+
+        self.assertEqual(pdf.status_code, 503)
+        self.assertIn("No fue posible generar el PDF. Intente nuevamente.", pdf.text)
+        self.assertNotIn(technical_detail, pdf.text)
+        self.assertIn(technical_detail, "\n".join(captured.output))
 
 
 if __name__ == "__main__":

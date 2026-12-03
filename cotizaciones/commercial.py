@@ -592,8 +592,12 @@ def quote_pdf(quote_id):
     try:
         content = convert_docx_to_pdf(offer_docx)
     except PdfConversionError as error:
-        current_app.logger.exception("No fue posible convertir la oferta a PDF")
-        abort(503, str(error))
+        current_app.logger.exception(
+            "No fue posible convertir la oferta %s a PDF: %s",
+            quote_id,
+            error,
+        )
+        abort(503, "No fue posible generar el PDF. Intente nuevamente.")
     return send_file(
         content,
         as_attachment=True,

@@ -38,7 +38,7 @@ def store_attachment(upload, *, required=False, allowed_extensions=None):
     upload.save(target)
     size = target.stat().st_size
     if size == 0 or size > current_app.config["ATTACHMENT_MAX_BYTES"]:
-        target.unlink(missing_ok=True)
+        remove_attachment({"stored_name": stored_name})
         abort(413, "El adjunto está vacío o excede el límite permitido")
 
     return {
@@ -69,6 +69,17 @@ def insert_attachment(database, quote_id, user_id, attachment):
 
 
 def remove_attachment(attachment):
-    if attachment:
-        target = Path(current_app.config["UPLOAD_FOLDER"]) / attachment["stored_name"]
+    if not attachment:
+        return True
+
+    target = Path(current_app.config["UPLOAD_FOLDER"]) / attachment["stored_name"]
+    try:
         target.unlink(missing_ok=True)
+    except OSError:
+        current_app.logger.warning(
+            "No fue posible eliminar el adjunto %s",
+            attachment["stored_name"],
+            exc_info=True,
+        )
+        return False
+    return True

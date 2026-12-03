@@ -13,6 +13,11 @@ __pycache__/
 !.env.example
 *.log
 
+# Skills y artefactos locales de agentes
+.agents/
+skills-lock.json
+docs/superpowers/
+
 # Datos y artefactos locales
 backups/
 data/attachments/
