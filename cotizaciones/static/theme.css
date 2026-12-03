@@ -1356,6 +1356,22 @@ tbody tr:hover td {
 .quote-record .record-section-heading {margin-bottom:22px}
 .quote-record .record-facts {overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-panel)}
 .quote-record .record-facts>.record-fact-group {padding:20px 22px}
+.record-key-facts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-panel);background:var(--its-surface-active)}
+.record-key-facts>div {min-width:0;padding:18px 22px;border-left:1px solid var(--color-border)}
+.record-key-facts>div:first-child {border-left:0}
+.record-key-facts span {display:block;margin-bottom:6px;color:var(--color-muted);font-size:.75rem;font-weight:650;letter-spacing:.01em}
+.record-key-facts strong {display:block;overflow-wrap:anywhere;color:var(--color-ink);font-size:1.125rem;font-variant-numeric:tabular-nums;line-height:1.25}
+.record-key-facts small {display:block;margin-top:5px;color:var(--color-muted);font-size:.75rem;line-height:1.35}
+.record-detail-layout {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(18rem,.75fr);gap:30px;margin-top:26px}
+.record-detail-primary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+.record-detail-group {min-width:0}
+.record-detail-group h3 {margin:0 0 12px;color:var(--color-action);font-size:.9375rem}
+.record-detail-group dl {margin:0}
+.record-detail-group dl>div {display:grid;grid-template-columns:minmax(8rem,.85fr) minmax(0,1.15fr);gap:12px;padding:8px 0;border-top:1px solid #e7eef2}
+.record-detail-group dl>div:first-child {border-top:0}
+.record-detail-group dt {color:var(--color-muted);font-size:.8125rem;font-weight:600;line-height:1.4}
+.record-detail-group dd {min-width:0;margin:0;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4}
+.record-detail-contact {padding-left:30px;border-left:1px solid var(--color-border)}
 .quote-record .record-description {margin-top:16px;padding:18px 22px;border:1px solid #c6e2ed;border-radius:var(--radius-panel)}
 .workflow-version {color:var(--color-muted);font-size:.875rem;font-weight:650}
 .collaboration-summary {margin-top:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--color-border)}
@@ -1408,10 +1424,24 @@ tbody tr:hover td {
   .record-description {grid-template-columns:1fr;gap:var(--space-2);margin:0 calc(-1 * var(--space-5));padding:var(--space-4) var(--space-5)}
   .quote-record>.record-data-section {padding:22px 20px 24px}
   .quote-record .record-facts>.record-fact-group {padding:18px}
+  .record-key-facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .record-key-facts>div:nth-child(3) {border-top:1px solid var(--color-border);border-left:0}
+  .record-key-facts>div:nth-child(4) {border-top:1px solid var(--color-border)}
+  .record-detail-layout {grid-template-columns:1fr;gap:22px;margin-top:22px}
+  .record-detail-primary {gap:22px}
+  .record-detail-contact {padding:20px 0 0;border-top:1px solid var(--color-border);border-left:0}
   .quote-record .record-description {margin:14px 0 0;padding:16px 18px}
   .correction-form {grid-template-columns:1fr}
   .correction-form label {grid-column:1}
   .correction-form button {width:100%}
+}
+
+@media(max-width:560px){
+  .record-key-facts {grid-template-columns:1fr}
+  .record-key-facts>div,.record-key-facts>div:first-child,.record-key-facts>div:nth-child(4) {border-top:1px solid var(--color-border);border-left:0}
+  .record-key-facts>div:first-child {border-top:0}
+  .record-detail-primary {grid-template-columns:1fr}
+  .record-detail-group dl>div {grid-template-columns:1fr;gap:3px}
 }
 
 @media (max-width:700px) {
