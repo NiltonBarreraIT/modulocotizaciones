@@ -1,4 +1,33 @@
 (() => {
+  const toggle = document.querySelector("[data-nav-toggle]");
+  const panel = document.querySelector("[data-nav-panel]");
+  if (!toggle || !panel) return;
+
+  document.documentElement.classList.add("js");
+  const close = (restoreFocus = false) => {
+    toggle.setAttribute("aria-expanded", "false");
+    panel.classList.remove("is-open");
+    if (restoreFocus) toggle.focus();
+  };
+  toggle.addEventListener("click", () => {
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+    panel.classList.toggle("is-open", open);
+  });
+  panel.addEventListener("click", (event) => {
+    if (event.target.closest("a")) close();
+  });
+  document.addEventListener("click", (event) => {
+    if (!panel.contains(event.target) && !toggle.contains(event.target)) close();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel.classList.contains("is-open")) {
+      close(true);
+    }
+  });
+})();
+
+(() => {
   document.querySelectorAll("table").forEach((table) => {
     if (table.classList.contains("commercial-lines-table")) {
       table.classList.add("mobile-scroll-table");

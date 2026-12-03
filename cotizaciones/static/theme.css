@@ -1239,3 +1239,37 @@ tbody tr:hover td {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Application shell */
+.skip-link {position:fixed;z-index:100;top:8px;left:8px;padding:8px 12px;background:#fff;color:var(--color-ink);transform:translateY(-160%)}
+.skip-link:focus {transform:translateY(0)}
+.app-header {min-height:64px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);background:var(--color-ink);border-bottom:1px solid #174f6a;box-shadow:none}
+.brand-link {display:inline-flex;align-items:baseline;gap:var(--space-2);padding:0;color:#fff}
+.brand-link span {color:#cde0e8;font-size:15px}
+.app-navigation a[aria-current="page"] {box-shadow:inset 0 -3px 0 #fff}
+.nav-toggle {display:none}
+.profile-menu {position:relative;color:#fff}
+.profile-menu summary {min-height:44px;padding:10px 12px;cursor:pointer;font-weight:600}
+.profile-menu-panel {position:absolute;z-index:20;right:0;display:grid;gap:var(--space-3);min-width:210px;padding:var(--space-4);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;color:var(--color-ink);box-shadow:0 12px 28px rgba(7,51,77,.18)}
+.profile-menu-panel form,.profile-menu-panel button {width:100%;margin:0}
+.login-layout {display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);align-items:center;gap:clamp(32px,8vw,120px);min-height:calc(100vh - 116px);max-width:1180px;margin:0 auto}
+.login-context {max-width:640px}
+.login-context h1 {max-width:18ch;margin:var(--space-4) 0;font-size:clamp(34px,5vw,58px);line-height:1.05}
+.login-context p {max-width:56ch;color:var(--its-muted);font-size:18px}
+.login-mark {color:var(--color-action);font-size:20px;font-weight:700}
+.login-panel {margin:0}
+
+@media (max-width:700px) {
+  .app-header {position:relative;min-height:60px;padding:0 16px}
+  .nav-toggle {display:inline-flex;min-height:44px}
+  .js .app-navigation {display:none}
+  .js .app-navigation.is-open {display:grid}
+  .app-navigation {position:absolute;z-index:30;top:60px;right:8px;left:8px;justify-items:stretch;padding:var(--space-3);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;box-shadow:0 14px 30px rgba(7,51,77,.2)}
+  .app-navigation a,.profile-menu {color:var(--color-ink)}
+  .app-navigation a[aria-current="page"] {background:var(--its-surface-active);box-shadow:inset 3px 0 0 var(--color-action)}
+  .profile-menu-panel {position:static;margin-top:var(--space-2);box-shadow:none}
+  .login-layout {grid-template-columns:1fr;align-content:center;gap:var(--space-6);min-height:calc(100vh - 92px)}
+  .login-context h1 {font-size:30px}
+  .login-context p {font-size:16px}
+  .login-panel button {width:100%}
+}

@@ -1,1 +1,48 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ITS | Cotizaciones</title><link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml"><link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261202-performance')}}"></head><body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}><header><div><a class="brand-link" href="{{url_for('dashboard.dashboard') if me and not me.must_change_password else url_for('auth.login')}}"><strong>ITS <span style="font-weight:400">/ Gestión de Cotizaciones</span></strong></a></div>{% if me %}<nav>{% if not me.must_change_password %}<a href="{{url_for('dashboard.dashboard')}}">Inicio</a><a href="{{url_for('quotes.index')}}">Solicitudes</a>{% if me.role=='admin' %}<a href="{{url_for('dashboard.approvals')}}">Aprobaciones {% if pending_approval_count %}<span class="nav-badge">{{pending_approval_count}}</span>{% endif %}</a><a href="{{url_for('admin.panel')}}">Administración</a>{% else %}<a href="{{url_for('quotes.export')}}">Exportar</a>{% endif %}{% endif %}<form action="{{url_for('auth.logout')}}" method="post" style="display:inline"><input type="hidden" name="csrf" value="{{csrf}}"><button class="secondary">Salir ({{me.display_name}})</button></form></nav>{% endif %}</header><main>{% for msg in get_flashed_messages() %}<div class="flash">{{msg}}</div>{% endfor %}{% block content %}{% endblock %}</main><script src="{{url_for('static',filename='app.js',v='20261202-performance')}}" defer></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ITS | Cotizaciones</title>
+  <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261202-performance')}}">
+</head>
+<body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+  <header class="app-header">
+    <a class="brand-link" href="{{url_for('dashboard.dashboard') if me and not me.must_change_password else url_for('auth.login')}}">
+      <strong>ITS</strong><span>Cotizaciones</span>
+    </a>
+    {% if me %}
+      <button class="nav-toggle secondary" type="button" data-nav-toggle aria-controls="primary-navigation" aria-expanded="false">Menú</button>
+      <nav id="primary-navigation" class="app-navigation" data-nav-panel aria-label="Navegación principal">
+        {% if not me.must_change_password %}
+          <a href="{{url_for('dashboard.dashboard')}}"{% if request.endpoint=='dashboard.dashboard' %} aria-current="page"{% endif %}>Inicio</a>
+          <a href="{{url_for('quotes.index')}}"{% if request.endpoint in ['quotes.index','quotes.create','quotes.detail','quotes.edit'] %} aria-current="page"{% endif %}>Solicitudes</a>
+          {% if me.role=='admin' %}
+            <a href="{{url_for('dashboard.approvals')}}"{% if request.endpoint=='dashboard.approvals' %} aria-current="page"{% endif %}>Aprobaciones{% if pending_approval_count %}<span class="nav-badge">{{pending_approval_count}}</span>{% endif %}</a>
+            <a href="{{url_for('admin.panel')}}"{% if request.endpoint and request.endpoint.startswith('admin.') %} aria-current="page"{% endif %}>Administración</a>
+          {% else %}
+            <a href="{{url_for('quotes.export')}}">Exportar</a>
+          {% endif %}
+        {% endif %}
+        <details class="profile-menu">
+          <summary>{{me.display_name}}</summary>
+          <div class="profile-menu-panel">
+            <span>{{'Administrador' if me.role=='admin' else 'Cotizador' if me.role=='cotizador' else 'Vendedor'}}</span>
+            <form action="{{url_for('auth.logout')}}" method="post">
+              <input type="hidden" name="csrf" value="{{csrf}}">
+              <button class="secondary">Cerrar sesión</button>
+            </form>
+          </div>
+        </details>
+      </nav>
+    {% endif %}
+  </header>
+  <main id="main-content">
+    {% for msg in get_flashed_messages() %}<div class="flash" role="status">{{msg}}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{{url_for('static',filename='app.js',v='20261202-performance')}}" defer></script>
+</body>
+</html>
