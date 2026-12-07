@@ -121,6 +121,169 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(breakdown["profit_clp"], Decimal("2500"))
         self.assertEqual(breakdown["final_clp"], Decimal("12500"))
 
+    def test_only_responsible_seller_manages_five_statuses_after_approval(self):
+        owner, owner_token = self.login()
+        quote_id = self.create_quote(owner, owner_token, "Cliente estados")
+        with self.app.app_context(), connection() as database:
+            row = database.execute(
+                "SELECT data FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+            data = json.loads(row["data"])
+            data["estado"] = "Activa"
+            database.execute(
+                "UPDATE quotes SET workflow_status='aprobada',data=? WHERE id=?",
+                (json.dumps(data, ensure_ascii=False), quote_id),
+            )
+
+        detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
+        status_form = detail.split('data-commercial-status-form', 1)[1].split(
+            "</form>", 1
+        )[0]
+        for status in ("Referencial", "Activa", "Perdida", "Ganada", "Anulada"):
+            self.assertIn(f'value="{status}"', status_form)
+        for legacy_status in (
+            "Elaborando cotización",
+            "Abierta",
+            "Enviada",
+            "Adjudicada",
+            "Postergada",
+        ):
+            self.assertNotIn(f'value="{legacy_status}"', status_form)
+
+        missing_annulment_reason = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={"csrf": owner_token, "estado": "Anulada", "justificacion": ""},
+        )
+        self.assertEqual(missing_annulment_reason.status_code, 400)
+
+        annulled = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": owner_token,
+                "estado": "Anulada",
+                "justificacion": "El cliente canceló el requerimiento",
+            },
+        )
+        self.assertEqual(annulled.status_code, 302)
+        filtered = owner.get("/?estado=Anulada").get_data(as_text=True)
+        self.assertIn("Cliente estados", filtered)
+        with self.app.app_context(), connection() as database:
+            saved = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+            audit_after = json.loads(
+                database.execute(
+                    """SELECT after FROM audit
+                    WHERE quote_id=? AND action='cambiar_estado_comercial'
+                    ORDER BY id DESC LIMIT 1""",
+                    (quote_id,),
+                ).fetchone()["after"]
+            )
+        self.assertEqual(saved["estado"], "Anulada")
+        self.assertNotIn("orden_compra", saved)
+        self.assertEqual(
+            audit_after,
+            {
+                "estado": "Anulada",
+                "justificacion": "El cliente canceló el requerimiento",
+            },
+        )
+
+        missing_order = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={"csrf": owner_token, "estado": "Ganada", "justificacion": ""},
+        )
+        self.assertEqual(missing_order.status_code, 400)
+
+        invalid = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": owner_token,
+                "estado": "Abierta",
+                "justificacion": "Estado antiguo",
+            },
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        won = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": owner_token,
+                "estado": "Ganada",
+                "justificacion": "OC-2026-001",
+            },
+        )
+        self.assertEqual(won.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            saved = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+        self.assertEqual(saved["estado"], "Ganada")
+        self.assertEqual(saved["orden_compra"], "OC-2026-001")
+
+        other, other_token = self.login("user2")
+        self.assertEqual(
+            other.post(
+                f"/quote/{quote_id}/commercial-status",
+                data={
+                    "csrf": other_token,
+                    "estado": "Perdida",
+                    "justificacion": "Intento ajeno",
+                },
+            ).status_code,
+            403,
+        )
+        estimator, estimator_token = self.login("estimator")
+        self.assertEqual(
+            estimator.post(
+                f"/quote/{quote_id}/commercial-status",
+                data={
+                    "csrf": estimator_token,
+                    "estado": "Perdida",
+                    "justificacion": "Intento del cotizador",
+                },
+            ).status_code,
+            403,
+        )
+        admin, admin_token = self.login("admin", "AdminPassword123!")
+        self.assertEqual(
+            admin.post(
+                f"/quote/{quote_id}/commercial-status",
+                data={
+                    "csrf": admin_token,
+                    "estado": "Perdida",
+                    "justificacion": "Intento administrativo",
+                },
+            ).status_code,
+            403,
+        )
+
+    def test_seller_cannot_change_commercial_status_before_approval(self):
+        owner, token = self.login()
+        quote_id = self.create_quote(owner, token, "Cliente sin aprobar")
+
+        response = owner.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": token,
+                "estado": "Activa",
+                "justificacion": "Aún no corresponde",
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+        with self.app.app_context(), connection() as database:
+            data = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+        self.assertEqual(data["estado"], "")
+
     def save_commercial(
         self, client, token, quote_id, version=1, currency="USD", profit_usd="38,30"
     ):
@@ -465,12 +628,13 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(approved.status_code, 302)
         with self.app.app_context(), connection() as database:
             quote = database.execute(
-                """SELECT workflow_status,version,approved_version
+                """SELECT workflow_status,version,approved_version,data
                 FROM quotes WHERE id=?""",
                 (quote_id,),
             ).fetchone()
         self.assertEqual(quote["workflow_status"], "aprobada")
         self.assertEqual(quote["approved_version"], quote["version"])
+        self.assertEqual(json.loads(quote["data"])["estado"], "Activa")
         approvals = admin.get("/approvals").get_data(as_text=True)
         self.assertIn("0 pendiente(s)", approvals)
         self.assertNotIn("Cliente comercial", approvals)
@@ -490,7 +654,36 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(status["workflow_status"], "enviada")
         self.assertEqual(status["request_status"], "entregada")
         self.assertEqual(json.loads(status["data"])["fecha"], expected_quote_date)
-        self.assertEqual(json.loads(status["data"])["estado"], "Abierta")
+        self.assertEqual(json.loads(status["data"])["estado"], "Activa")
+
+    def test_approval_initializes_referential_quote_as_referential(self):
+        owner, token = self.login()
+        quote_id = self.create_quote(owner, token, "Cliente referencial")
+        with self.app.app_context(), connection() as database:
+            row = database.execute(
+                "SELECT data FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+            data = json.loads(row["data"])
+            data["tipo_cotizacion"] = "Referencial"
+            database.execute(
+                "UPDATE quotes SET workflow_status='en_revision',data=? WHERE id=?",
+                (json.dumps(data, ensure_ascii=False), quote_id),
+            )
+        admin, admin_token = self.login("admin", "AdminPassword123!")
+
+        approved = admin.post(
+            f"/quote/{quote_id}/workflow",
+            data={"csrf": admin_token, "action": "approve"},
+        )
+
+        self.assertEqual(approved.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            saved = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+        self.assertEqual(saved["estado"], "Referencial")
 
     def test_comments_attachments_permissions_and_dashboard(self):
         owner, owner_token = self.login()

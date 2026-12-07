@@ -268,15 +268,15 @@ class PhaseTwoTests(unittest.TestCase):
                 "SELECT data FROM quotes WHERE id=?", (adjudicated_id,)
             ).fetchone()
             data = json.loads(row["data"])
-            data["estado"] = "Adjudicada"
+            data["estado"] = "Ganada"
             database.execute(
                 "UPDATE quotes SET data=? WHERE id=?",
                 (json.dumps(data, ensure_ascii=False), adjudicated_id),
             )
-        adjudicated = client.get("/?estado=Adjudicada").get_data(as_text=True)
+        adjudicated = client.get("/?estado=Ganada").get_data(as_text=True)
         self.assertIn("1 resultado(s)", adjudicated)
         self.assertIn("Acme Norte", adjudicated)
-        self.assertIn("Adjudicada", adjudicated)
+        self.assertIn("Ganada", adjudicated)
         self.assertNotIn("Acme Sur", adjudicated)
 
     def test_import_preview_skips_duplicates(self):

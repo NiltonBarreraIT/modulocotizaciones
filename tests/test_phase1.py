@@ -1,7 +1,10 @@
 import os
+import json
+import sqlite3
 import tempfile
 import unittest
 from datetime import timedelta
+from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
@@ -89,6 +92,7 @@ class PhaseOneTests(unittest.TestCase):
                 "023_quote_client_contact",
                 "024_quote_client_contact_name",
                 "025_quote_types_catalog",
+                "026_seller_commercial_statuses",
             ],
         )
 
@@ -96,6 +100,40 @@ class PhaseOneTests(unittest.TestCase):
         with second_app.app_context(), connection() as database:
             users_after = database.execute("SELECT count(*) FROM users").fetchone()[0]
         self.assertEqual(users_after, users_before)
+
+    def test_commercial_status_migration_normalizes_legacy_values(self):
+        database = sqlite3.connect(":memory:")
+        database.row_factory = sqlite3.Row
+        database.execute("CREATE TABLE quotes(id INTEGER PRIMARY KEY,data TEXT NOT NULL)")
+        legacy_statuses = {
+            "Referencial": "Referencial",
+            "Elaborando cotización": "Activa",
+            "Abierta": "Activa",
+            "Enviada": "Activa",
+            "Postergada": "Activa",
+            "Adjudicada": "Ganada",
+            "Perdida": "Perdida",
+            "Anulada": "Anulada",
+        }
+        for status in legacy_statuses:
+            database.execute(
+                "INSERT INTO quotes(data) VALUES(?)",
+                (json.dumps({"estado": status}, ensure_ascii=False),),
+            )
+        migration = (
+            Path(__file__).resolve().parents[1]
+            / "migrations"
+            / "026_seller_commercial_statuses.sql"
+        )
+
+        database.executescript(migration.read_text(encoding="utf-8"))
+
+        migrated = [
+            json.loads(row["data"])["estado"]
+            for row in database.execute("SELECT data FROM quotes ORDER BY id")
+        ]
+        self.assertEqual(migrated, list(legacy_statuses.values()))
+        database.close()
 
     def test_users_cannot_access_each_others_quotes(self):
         owner, owner_csrf = self.login("user1", "UserPassword123!")

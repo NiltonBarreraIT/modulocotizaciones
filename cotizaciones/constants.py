@@ -20,35 +20,19 @@ FIELDS = [
 
 STATUSES = [
     "Referencial",
-    "Elaborando cotización",
-    "Abierta",
-    "Enviada",
-    "Adjudicada",
+    "Activa",
     "Perdida",
-    "Postergada",
+    "Ganada",
     "Anulada",
 ]
 
-INITIAL_STATUSES = ["Referencial", "Elaborando cotización", "Abierta"]
+INITIAL_STATUSES = []
 
-SELLER_COMMERCIAL_STATUSES = [
-    "Abierta",
-    "Referencial",
-    "Postergada",
-    "Adjudicada",
-    "Perdida",
-]
+SELLER_COMMERCIAL_STATUSES = STATUSES
 
 STATUS_TRANSITIONS = {
-    "": INITIAL_STATUSES,
-    "Referencial": ["Elaborando cotización", "Anulada"],
-    "Elaborando cotización": ["Abierta", "Anulada"],
-    "Abierta": ["Enviada", "Anulada"],
-    "Enviada": ["Adjudicada", "Perdida", "Postergada", "Anulada"],
-    "Postergada": ["Abierta", "Enviada", "Anulada"],
-    "Adjudicada": [],
-    "Perdida": [],
-    "Anulada": [],
+    status: [candidate for candidate in STATUSES if candidate != status]
+    for status in STATUSES
 }
 
 REQUEST_STATUS_LABELS = {

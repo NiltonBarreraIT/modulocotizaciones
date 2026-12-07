@@ -31,6 +31,7 @@ from .constants import (
     FIELDS,
     INITIAL_STATUSES,
     REQUEST_STATUS_LABELS,
+    SELLER_COMMERCIAL_STATUSES,
     STATUS_TRANSITIONS,
     STATUSES,
 )
@@ -717,6 +718,9 @@ def create():
     if request.method == "POST":
         data = form_data(validate=False)
         data["solicitud"] = local_today().isoformat()
+        if data["estado"] and data["estado"] not in STATUSES:
+            abort(400, "Estado de cotización inválido")
+        data["estado"] = ""
         submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = data["tipo_cotizacion"] or "Comercial"
         client_contact_name, client_email, client_phone = request_contact_data()
@@ -737,7 +741,6 @@ def create():
         )
         if data["estado"] and data["estado"] not in available_statuses:
             abort(400, "Estado inicial no permitido")
-        data["estado"] = ""
         timestamp = iso()
         serialized = json.dumps(data, ensure_ascii=False)
         initial_uploads = request.files.getlist("files")
@@ -884,6 +887,11 @@ def detail(quote_id):
         versions=versions,
         deliveries=deliveries,
         estimators=estimators,
+        can_manage_commercial_status=(
+            user["role"] == "usuario"
+            and belongs_to_seller(quote, user)
+            and quote["workflow_status"] in ("aprobada", "enviada")
+        ),
     )
 
 
@@ -939,41 +947,42 @@ def take_request(quote_id):
 @bp.route("/quote/<int:quote_id>/commercial-status", methods=["POST"])
 @login_required
 def update_commercial_status(quote_id):
-    get_quote(quote_id)
+    quote = get_quote(quote_id)
     user = current_user()
-    if user["role"] != "admin":
+    if (
+        user["role"] != "usuario"
+        or not belongs_to_seller(quote, user)
+        or quote["workflow_status"] not in ("aprobada", "enviada")
+    ):
         abort(403)
 
     new_status = request.form.get("estado", "").strip()
-    if new_status not in STATUSES:
+    if new_status not in SELLER_COMMERCIAL_STATUSES:
         abort(400, "Estado comercial inválido")
     justification = request.form.get("justificacion", "").strip()
 
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
-            "SELECT data,request_status FROM quotes WHERE id=?", (quote_id,)
+            "SELECT data,workflow_status FROM quotes WHERE id=?", (quote_id,)
         ).fetchone()
         if not fresh:
             abort(404)
         data = json.loads(fresh["data"])
         old_status = data.get("estado", "")
-        if not old_status:
-            abort(
-                409,
-                "El estado comercial se habilita cuando el cotizador entrega la oferta",
-            )
+        if fresh["workflow_status"] not in ("aprobada", "enviada"):
+            abort(409, "La cotización debe estar aprobada")
         if new_status == old_status:
             flash("El estado comercial no cambió")
             return redirect(url_for("quotes.detail", quote_id=quote_id))
         if not justification:
-            if new_status == "Adjudicada":
+            if new_status == "Ganada":
                 abort(400, "Debe ingresar la orden de compra")
             abort(400, "Debe justificar el cambio de estado comercial")
 
         updated_data = data | {"estado": new_status}
         audit_detail = {"estado": new_status}
-        if new_status == "Adjudicada":
+        if new_status == "Ganada":
             updated_data["orden_compra"] = justification[:1000]
             audit_detail["orden_compra"] = justification[:1000]
         else:

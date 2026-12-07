@@ -7,6 +7,7 @@ from io import BytesIO
 from openpyxl import Workbook, load_workbook
 
 from cotizaciones import create_app
+from cotizaciones.admin import normalize_import_status
 from cotizaciones.db import connection
 from cotizaciones.deadlines import local_today
 from cotizaciones.formatting import format_local_date, format_local_datetime
@@ -35,6 +36,10 @@ class PhaseZeroTests(unittest.TestCase):
             database.execute("DELETE FROM audit")
             database.execute("DELETE FROM quotes")
             database.execute("DELETE FROM login_attempts")
+
+    def test_import_preserves_annulled_status_aliases(self):
+        self.assertEqual(normalize_import_status("Anulada"), "Anulada")
+        self.assertEqual(normalize_import_status("Anulado"), "Anulada")
 
     def csrf(self, client):
         client.get("/login")
@@ -241,7 +246,7 @@ class PhaseZeroTests(unittest.TestCase):
                 for record in database.execute("SELECT number FROM quotes ORDER BY id")
             ]
         self.assertEqual(audit_count, 2)
-        self.assertEqual(imported_statuses, ["Referencial", "Adjudicada"])
+        self.assertEqual(imported_statuses, ["Referencial", "Ganada"])
         self.assertEqual(imported_numbers, ["ITS-LEG-001081", "ITS-LEG-001082"])
 
         response = client.post(

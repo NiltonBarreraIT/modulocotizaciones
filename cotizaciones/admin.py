@@ -303,12 +303,19 @@ def normalize_import_status(value):
     aliases = {normalize_header(status): status for status in STATUSES}
     aliases.update(
         {
-            "abierto": "Abierta",
-            "enviado": "Enviada",
-            "adjudicado": "Adjudicada",
+            "elaborando cotizacion": "Activa",
+            "abierto": "Activa",
+            "abierta": "Activa",
+            "enviado": "Activa",
+            "enviada": "Activa",
+            "adjudicado": "Ganada",
+            "adjudicada": "Ganada",
+            "ganado": "Ganada",
             "perdido": "Perdida",
-            "postergado": "Postergada",
+            "postergado": "Activa",
+            "postergada": "Activa",
             "anulado": "Anulada",
+            "anulada": "Anulada",
         }
     )
     return aliases.get(normalized_value)

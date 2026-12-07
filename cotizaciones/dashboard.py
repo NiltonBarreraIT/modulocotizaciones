@@ -164,14 +164,17 @@ def dashboard():
         else today.year
     )
     commercial_rows = [
-        row for row in enriched if row["commercial_year"] == selected_year
+        row
+        for row in enriched
+        if row["commercial_year"] == selected_year
+        and row["d"].get("estado") != "Anulada"
     ]
     status_counts = Counter(
         row["d"].get("estado") or "Sin estado" for row in commercial_rows
     )
     active_totals = defaultdict(Decimal)
-    active_commercial_statuses = set(STATUSES) - {"Adjudicada", "Perdida", "Anulada"}
-    active_business_statuses = active_commercial_statuses - {"Referencial"}
+    active_commercial_statuses = {"Activa"}
+    active_business_statuses = active_commercial_statuses
     active_business_count = sum(
         status_counts[status] for status in active_business_statuses
     )
@@ -220,19 +223,22 @@ def dashboard():
         for label in commercial_labels
         if status_counts[label]
     ]
-    won_count = status_counts["Adjudicada"]
+    won_count = status_counts["Ganada"]
     non_reference_count = commercial_total_quotes - status_counts["Referencial"]
     win_rate = (
         round(won_count * 100 / non_reference_count) if non_reference_count else None
     )
     global_commercial_rows = [
-        row for row in global_enriched if row["commercial_year"] == selected_year
+        row
+        for row in global_enriched
+        if row["commercial_year"] == selected_year
+        and row["d"].get("estado") != "Anulada"
     ]
     seller_wins = Counter()
     seller_labels = {}
     seller_totals = defaultdict(lambda: defaultdict(Decimal))
     for row in global_commercial_rows:
-        if row["d"].get("estado") != "Adjudicada":
+        if row["d"].get("estado") != "Ganada":
             continue
         seller = " ".join(
             str(row["d"].get("vendedor") or row.get("seller_name") or "").split()

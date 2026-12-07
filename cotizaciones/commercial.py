@@ -111,7 +111,7 @@ def _commercial_summary_data(data, commercial):
 def _dated_quote_data(serialized):
     data = json.loads(serialized)
     data["fecha"] = local_today().isoformat()
-    data["estado"] = "Abierta"
+    data["estado"] = ""
     return data
 
 
@@ -422,6 +422,11 @@ def workflow(quote_id):
                 abort(400, "Debe indicar el motivo del rechazo")
             new_status = "aprobada" if action == "approve" else "rechazada"
             if action == "approve":
+                quote_data["estado"] = (
+                    "Referencial"
+                    if quote_data.get("tipo_cotizacion") == "Referencial"
+                    else "Activa"
+                )
                 updates.update(
                     {
                         "approved_by": user["id"],
@@ -447,7 +452,6 @@ def workflow(quote_id):
             updates["sent_at"] = iso()
             new_request_status = "entregada"
             quote_data["fecha"] = local_today().isoformat()
-            quote_data["estado"] = "Abierta"
         elif action == "reopen":
             if user["role"] != "admin":
                 abort(403)

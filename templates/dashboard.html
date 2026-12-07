@@ -75,9 +75,9 @@
   </div>
   <div class="commercial-metrics" aria-label="Indicadores comerciales del año">
     <div class="home-metric" data-metric="year-quotes"><span class="home-metric-label">Cotizaciones del año</span><strong>{{year_quote_count}}</strong><small>Registradas en {{selected_year}}</small></div>
-    <div class="home-metric" data-metric="won"><span class="home-metric-label">Adjudicadas</span><strong>{{won_count}}</strong><small>Negocios ganados en el período</small></div>
+    <div class="home-metric" data-metric="won"><span class="home-metric-label">Ganadas</span><strong>{{won_count}}</strong><small>Negocios ganados en el período</small></div>
     <div class="home-metric" data-metric="win-rate"><span class="home-metric-label">Tasa de adjudicación</span><strong>{{win_rate ~ '%' if win_rate is not none else '—'}}</strong><small>{% if non_reference_count %}Sobre todas las cotizaciones menos referenciales{% else %}Sin cotizaciones no referenciales{% endif %}</small></div>
-    <div class="home-metric" data-metric="active-business"><span class="home-metric-label">Negocios abiertos</span><strong>{{active_business_count}}</strong><small>Abiertos o en proceso, sin referenciales</small></div>
+    <div class="home-metric" data-metric="active-business"><span class="home-metric-label">Negocios abiertos</span><strong>{{active_business_count}}</strong><small>Cotizaciones activas</small></div>
   </div>
 </section>
 
@@ -88,8 +88,8 @@
   </section>
   <section class="panel dashboard-seller-panel">
     <div data-seller-ranking>
-      <div class="home-section-heading"><div><h2>Top vendedores · {{selected_year}}</h2><p>Cotizaciones adjudicadas por vendedor.</p></div></div>
-      {% if top_sellers %}<div class="dashboard-seller-list" aria-label="Ranking de vendedores con cotizaciones adjudicadas">{% for seller in top_sellers %}<div class="dashboard-seller-row" data-seller="{{seller.name}}"><span class="dashboard-seller-rank">{{loop.index}}</span><div class="dashboard-seller-main"><strong>{{seller.name}}</strong><span class="dashboard-seller-caption">{{'Cotización adjudicada' if seller.count == 1 else 'Cotizaciones adjudicadas'}}</span><div class="dashboard-seller-bar" role="progressbar" aria-label="{{seller.name}}" aria-valuenow="{{seller.percent}}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{seller.percent}}%"></span></div></div><div class="dashboard-seller-amounts">{% for amount in seller.amounts %}<strong>{{amount.currency}} {{format_amount(amount.total,amount.currency)}}</strong>{% else %}<span>Sin monto registrado</span>{% endfor %}</div><strong class="dashboard-seller-count">{{seller.count}}</strong></div>{% endfor %}</div>{% else %}<div class="home-empty-state compact"><strong>Ranking aún no disponible</strong><p>El ranking aparecerá cuando existan cotizaciones adjudicadas en {{selected_year}}.</p><a href="{{url_for('quotes.index')}}">Revisar solicitudes</a></div>{% endif %}
+      <div class="home-section-heading"><div><h2>Top vendedores · {{selected_year}}</h2><p>Cotizaciones ganadas por vendedor.</p></div></div>
+      {% if top_sellers %}<div class="dashboard-seller-list" aria-label="Ranking de vendedores con cotizaciones ganadas">{% for seller in top_sellers %}<div class="dashboard-seller-row" data-seller="{{seller.name}}"><span class="dashboard-seller-rank">{{loop.index}}</span><div class="dashboard-seller-main"><strong>{{seller.name}}</strong><span class="dashboard-seller-caption">{{'Cotización ganada' if seller.count == 1 else 'Cotizaciones ganadas'}}</span><div class="dashboard-seller-bar" role="progressbar" aria-label="{{seller.name}}" aria-valuenow="{{seller.percent}}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{seller.percent}}%"></span></div></div><div class="dashboard-seller-amounts">{% for amount in seller.amounts %}<strong>{{amount.currency}} {{format_amount(amount.total,amount.currency)}}</strong>{% else %}<span>Sin monto registrado</span>{% endfor %}</div><strong class="dashboard-seller-count">{{seller.count}}</strong></div>{% endfor %}</div>{% else %}<div class="home-empty-state compact"><strong>Ranking aún no disponible</strong><p>El ranking aparecerá cuando existan cotizaciones ganadas en {{selected_year}}.</p><a href="{{url_for('quotes.index')}}">Revisar solicitudes</a></div>{% endif %}
     </div>
   </section>
 </div>

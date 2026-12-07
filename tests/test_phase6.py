@@ -168,7 +168,7 @@ class PhaseSixTests(unittest.TestCase):
             expected_quote_date = local_today().isoformat()
         self.assertEqual(quote["request_status"], "entregada")
         self.assertEqual(json.loads(quote["data"])["fecha"], expected_quote_date)
-        self.assertEqual(json.loads(quote["data"])["estado"], "Abierta")
+        self.assertEqual(json.loads(quote["data"])["estado"], "")
         self.assertEqual(first_delivery["delivered_by"], self.user_ids["jean"])
         self.assertGreaterEqual(comment_count, 3)
 

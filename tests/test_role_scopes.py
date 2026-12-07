@@ -92,7 +92,7 @@ class RoleScopeTests(unittest.TestCase):
                     "eur": "",
                     "margen": "",
                     "utilidad_usd": "",
-                    "estado": "Adjudicada",
+                    "estado": "Ganada",
                 }
                 quote_ids.append(
                     database.execute(
@@ -133,7 +133,7 @@ class RoleScopeTests(unittest.TestCase):
 
         dashboard = seller.get("/dashboard?year=2026").get_data(as_text=True)
         quote_card = dashboard.split("Cotizaciones del año", 1)[1].split("</div>", 1)[0]
-        won_card = dashboard.split("Adjudicadas", 1)[1].split("</div>", 1)[0]
+        won_card = dashboard.split("Ganadas", 1)[1].split("</div>", 1)[0]
         self.assertIn("<strong>1</strong>", quote_card)
         self.assertIn("<strong>1</strong>", won_card)
         self.assertIn("Cliente Hector", dashboard)

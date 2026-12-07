@@ -196,7 +196,7 @@
   const reasonLabel = statusForm.querySelector("[data-status-reason-label]");
   const currentStatus = statusForm.dataset.currentStatus;
   const syncRequirement = () => {
-    const isAwarded = status.value === "Adjudicada";
+    const isAwarded = status.value === "Ganada";
     reason.required = status.value !== currentStatus;
     reasonLabel.textContent = isAwarded ? "Orden de compra" : "Justificación del cambio";
     reason.placeholder = isAwarded

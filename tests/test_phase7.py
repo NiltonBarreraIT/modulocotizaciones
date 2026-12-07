@@ -344,7 +344,7 @@ class PhaseSevenTests(unittest.TestCase):
             data = json.loads(quote["data"])
             data["clp"] = "585000000"
             data["usd"] = "650000"
-            data["estado"] = "Referencial"
+            data["estado"] = "Activa"
             data["vendedor"] = "Mario Ahumada"
             database.execute(
                 "UPDATE quotes SET data=?,request_status='registrada' WHERE id=?",
@@ -356,7 +356,7 @@ class PhaseSevenTests(unittest.TestCase):
             older_data = json.loads(older_quote["data"])
             older_data["fecha"] = "2025-06-10"
             older_data["clp"] = "1000000"
-            older_data["estado"] = "Abierta"
+            older_data["estado"] = "Activa"
             database.execute(
                 "UPDATE quotes SET data=?,request_status='registrada' WHERE id=?",
                 (json.dumps(older_data, ensure_ascii=False), older_quote_id),
@@ -385,7 +385,7 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("Mario Ahumada", dashboard)
         self.assertIn("<th>Etapa</th>", dashboard)
         self.assertIn("<th>Estado comercial</th>", dashboard)
-        self.assertIn("Referencial", dashboard)
+        self.assertIn("Activa", dashboard)
         self.assertNotIn("<th>Responsable</th>", dashboard)
 
         older_dashboard = seller.get("/dashboard?year=2025").get_data(as_text=True)
@@ -431,7 +431,7 @@ class PhaseSevenTests(unittest.TestCase):
                 ).fetchone()
                 data = json.loads(quote["data"])
                 data["fecha"] = quote_date
-                data["estado"] = "Adjudicada"
+                data["estado"] = "Ganada"
                 data["vendedor"] = seller_name
                 data.update(amounts)
                 database.execute(
@@ -468,7 +468,7 @@ class PhaseSevenTests(unittest.TestCase):
             self.create_request(seller, csrf, f"Cotización {index}", "2026-06-01")
             for index in range(1, 5)
         ]
-        statuses = ["Adjudicada", "Adjudicada", "Referencial", "Perdida"]
+        statuses = ["Ganada", "Ganada", "Referencial", "Perdida"]
         with self.app.app_context(), connection() as database:
             for quote_id, status in zip(quote_ids, statuses, strict=True):
                 quote = database.execute(
@@ -487,13 +487,57 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("67%", rate_card)
         self.assertIn("Sobre todas las cotizaciones menos referenciales", rate_card)
 
+    def test_dashboard_excludes_annulled_quotes_from_every_kpi(self):
+        seller, csrf = self.login("vendedor")
+        quote_ids = [
+            self.create_request(seller, csrf, f"Indicador {index}", "2026-06-15")
+            for index in range(1, 6)
+        ]
+        statuses = ["Ganada", "Referencial", "Perdida", "Activa", "Anulada"]
+        with self.app.app_context(), connection() as database:
+            for quote_id, status in zip(quote_ids, statuses, strict=True):
+                quote = database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()
+                data = json.loads(quote["data"])
+                data["estado"] = status
+                data["vendedor"] = "Vendedor Prueba"
+                data["clp"] = "9000000" if status == "Anulada" else "1000000"
+                database.execute(
+                    "UPDATE quotes SET data=?,request_status='registrada' WHERE id=?",
+                    (json.dumps(data, ensure_ascii=False), quote_id),
+                )
+
+        dashboard = seller.get("/dashboard?year=2026").get_data(as_text=True)
+        quote_card = dashboard.split('data-metric="year-quotes"', 1)[1].split(
+            "</div>", 1
+        )[0]
+        rate_card = dashboard.split('data-metric="win-rate"', 1)[1].split(
+            "</div>", 1
+        )[0]
+        breakdown = dashboard.split(
+            'aria-label="Distribución por estado comercial"', 1
+        )[1].split("</section>", 1)[0]
+        kpi_content = dashboard.split(
+            '<section class="panel home-recent-panel">', 1
+        )[0]
+        recent = dashboard.split('<section class="panel home-recent-panel">', 1)[1]
+
+        self.assertIn("<strong>4</strong>", quote_card)
+        self.assertIn("<strong>33%</strong>", rate_card)
+        self.assertNotIn("Anulada", breakdown)
+        for status in ("Ganada", "Referencial", "Perdida", "Activa"):
+            self.assertIn(f'aria-label="{status}" aria-valuenow="25"', breakdown)
+        self.assertIn("Anulada", recent)
+        self.assertNotIn("CLP 9.000.000", kpi_content)
+
     def test_dashboard_open_businesses_excludes_reference_quotes(self):
         seller, csrf = self.login("vendedor")
         quote_ids = [
             self.create_request(seller, csrf, f"Negocio {index}", "2026-07-01")
             for index in range(1, 5)
         ]
-        statuses = ["Abierta", "Referencial", "Postergada", "Enviada"]
+        statuses = ["Activa", "Referencial", "Perdida", "Ganada"]
         with self.app.app_context(), connection() as database:
             for quote_id, status in zip(quote_ids, statuses, strict=True):
                 quote = database.execute(
@@ -508,8 +552,8 @@ class PhaseSevenTests(unittest.TestCase):
 
         dashboard = seller.get("/dashboard?year=2026").get_data(as_text=True)
         open_card = dashboard.split("Negocios abiertos", 1)[1].split("</div>", 1)[0]
-        self.assertIn("<strong>3</strong>", open_card)
-        self.assertIn("Abiertos o en proceso, sin referenciales", open_card)
+        self.assertIn("<strong>1</strong>", open_card)
+        self.assertIn("Cotizaciones activas", open_card)
 
     def test_invalid_deadline_is_rejected_and_deadline_change_is_audited(self):
         seller, csrf = self.login("vendedor")
