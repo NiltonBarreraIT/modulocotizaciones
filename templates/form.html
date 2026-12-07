@@ -81,10 +81,25 @@
         <textarea id="descripcion" name="descripcion" rows="8" maxlength="5000" required placeholder="Describe todo lo que el cliente necesita cotizar">{{values.get('descripcion','')}}</textarea>
       </div>
       {% if not q %}
-      <div class="wide">
-        <label for="file">Adjunto inicial (opcional)</label>
-        <input id="file" type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg">
-        <p class="muted field-help">PDF, Excel, Word o imagen. Máximo 10 MB.</p>
+      <div class="wide initial-attachments" data-initial-attachments data-max-files="5">
+        <label>Adjuntos iniciales (opcional)</label>
+        <div class="initial-attachment-list" data-attachment-list>
+          <div class="initial-attachment-row" data-attachment-row>
+            <input type="file" name="files" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" aria-label="Archivo 1">
+            <button class="secondary attachment-remove" type="button" data-remove-attachment hidden>Quitar</button>
+          </div>
+        </div>
+        <div class="initial-attachment-actions">
+          <button class="secondary" type="button" data-add-attachment>Agregar otro archivo</button>
+          <span class="muted" data-attachment-count aria-live="polite">1 de 5</span>
+        </div>
+        <p class="muted field-help">Hasta 5 archivos PDF, Excel, Word o imágenes. Máximo 10 MB por archivo.</p>
+        <template data-attachment-template>
+          <div class="initial-attachment-row" data-attachment-row>
+            <input type="file" name="files" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg">
+            <button class="secondary attachment-remove" type="button" data-remove-attachment>Quitar</button>
+          </div>
+        </template>
       </div>
       {% endif %}
     </div>

@@ -197,6 +197,61 @@ class PhaseFourTests(unittest.TestCase):
             count = database.execute("SELECT count(*) FROM quotes").fetchone()[0]
         self.assertEqual(count, 0)
 
+    def test_request_accepts_up_to_five_initial_attachments(self):
+        client, token = self.login()
+        response = client.post(
+            "/new",
+            data={
+                "csrf": token,
+                "cliente": "Cliente con respaldos",
+                "descripcion": "Solicitud con cinco archivos iniciales",
+                "client_contact_name": "Contacto Cliente",
+                "client_email": "contacto@cliente.cl",
+                "files": [
+                    (BytesIO(f"archivo {index}".encode()), f"respaldo-{index}.pdf")
+                    for index in range(1, 6)
+                ],
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 302)
+        quote_id = int(response.headers["Location"].rsplit("/", 1)[-1])
+        with self.app.app_context(), connection() as database:
+            attachments = database.execute(
+                "SELECT original_name FROM quote_attachments WHERE quote_id=? ORDER BY id",
+                (quote_id,),
+            ).fetchall()
+        self.assertEqual(
+            [attachment["original_name"] for attachment in attachments],
+            [f"respaldo-{index}.pdf" for index in range(1, 6)],
+        )
+
+    def test_request_rejects_more_than_five_initial_attachments(self):
+        client, token = self.login()
+        response = client.post(
+            "/new",
+            data={
+                "csrf": token,
+                "cliente": "Cliente exceso",
+                "descripcion": "Solicitud con demasiados archivos",
+                "client_contact_name": "Contacto Cliente",
+                "client_email": "contacto@cliente.cl",
+                "files": [
+                    (BytesIO(f"archivo {index}".encode()), f"exceso-{index}.pdf")
+                    for index in range(1, 7)
+                ],
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 400)
+        with self.app.app_context(), connection() as database:
+            quote_count = database.execute("SELECT count(*) FROM quotes").fetchone()[0]
+            attachment_count = database.execute(
+                "SELECT count(*) FROM quote_attachments"
+            ).fetchone()[0]
+        self.assertEqual(quote_count, 0)
+        self.assertEqual(attachment_count, 0)
+
     def test_seller_cannot_update_commercial_status(self):
         client, token = self.login()
         response = client.post(

@@ -1,4 +1,42 @@
 (() => {
+  const picker = document.querySelector("[data-initial-attachments]");
+  if (!picker) return;
+
+  const list = picker.querySelector("[data-attachment-list]");
+  const template = picker.querySelector("[data-attachment-template]");
+  const add = picker.querySelector("[data-add-attachment]");
+  const count = picker.querySelector("[data-attachment-count]");
+  const maxFiles = Number.parseInt(picker.dataset.maxFiles || "5", 10);
+
+  const sync = () => {
+    const rows = [...list.querySelectorAll("[data-attachment-row]")];
+    rows.forEach((row, index) => {
+      const input = row.querySelector("input[type='file']");
+      const remove = row.querySelector("[data-remove-attachment]");
+      input.setAttribute("aria-label", `Archivo ${index + 1}`);
+      remove.hidden = rows.length === 1;
+    });
+    count.textContent = `${rows.length} de ${maxFiles}`;
+    add.disabled = rows.length >= maxFiles;
+  };
+
+  add.addEventListener("click", () => {
+    if (list.querySelectorAll("[data-attachment-row]").length >= maxFiles) return;
+    const row = template.content.cloneNode(true);
+    list.append(row);
+    sync();
+    list.querySelector("[data-attachment-row]:last-child input")?.focus();
+  });
+  list.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-attachment]");
+    if (!remove) return;
+    remove.closest("[data-attachment-row]").remove();
+    sync();
+  });
+  sync();
+})();
+
+(() => {
   const toggle = document.querySelector("[data-nav-toggle]");
   const panel = document.querySelector("[data-nav-panel]");
   if (!toggle || !panel) return;

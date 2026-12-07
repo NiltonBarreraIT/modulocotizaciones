@@ -18,7 +18,12 @@ from flask import (
     url_for,
 )
 
-from .attachments import insert_attachment, remove_attachment, store_attachment
+from .attachments import (
+    insert_attachment,
+    remove_attachment,
+    store_attachment,
+    store_attachments,
+)
 from .auth import current_user, login_required
 from .catalog_service import active_catalog_options, validate_catalog_selections
 from .commercial_service import format_amount, get_commercial, get_items, snapshot_quote
@@ -735,7 +740,11 @@ def create():
         data["estado"] = ""
         timestamp = iso()
         serialized = json.dumps(data, ensure_ascii=False)
-        attachment = store_attachment(request.files.get("file"))
+        initial_uploads = request.files.getlist("files")
+        legacy_upload = request.files.get("file")
+        if legacy_upload and legacy_upload.filename:
+            initial_uploads.append(legacy_upload)
+        attachments = store_attachments(initial_uploads, max_files=5)
         try:
             with connection() as database:
                 cursor = database.execute(
@@ -779,11 +788,12 @@ def create():
                         serialized,
                     ),
                 )
-                if attachment:
+                for attachment in attachments:
                     insert_attachment(database, quote_id, user["id"], attachment)
                 snapshot_quote(database, quote_id, user["id"])
         except Exception:
-            remove_attachment(attachment)
+            for attachment in attachments:
+                remove_attachment(attachment)
             raise
         flash("Solicitud de cotización registrada")
         return redirect(url_for("quotes.detail", quote_id=quote_id))

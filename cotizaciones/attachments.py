@@ -50,6 +50,24 @@ def store_attachment(upload, *, required=False, allowed_extensions=None):
     }
 
 
+def store_attachments(uploads, *, max_files=5, allowed_extensions=None):
+    selected = [upload for upload in uploads if upload and upload.filename]
+    if len(selected) > max_files:
+        abort(400, f"Puede adjuntar un máximo de {max_files} archivos")
+
+    stored = []
+    try:
+        for upload in selected:
+            stored.append(
+                store_attachment(upload, allowed_extensions=allowed_extensions)
+            )
+    except Exception:
+        for attachment in stored:
+            remove_attachment(attachment)
+        raise
+    return stored
+
+
 def insert_attachment(database, quote_id, user_id, attachment):
     cursor = database.execute(
         """INSERT INTO quote_attachments(

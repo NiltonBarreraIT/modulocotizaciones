@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("20261207-hidden-state-fix", page)
+        self.assertIn("20261207-multi-attachments", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
         self.assertIn("data-nav-toggle", page)
@@ -119,6 +119,10 @@ class FrontendDesignTests(unittest.TestCase):
             page.index('name="solicitud"'),
         )
         self.assertLess(page.index('name="solicitud"'), page.index('name="due_date"'))
+        self.assertIn('data-initial-attachments data-max-files="5"', page)
+        self.assertIn('name="files"', page)
+        self.assertIn("Agregar otro archivo", page)
+        self.assertIn("1 de 5", page)
         for quote_type in (
             "Referencial",
             "Comercial",

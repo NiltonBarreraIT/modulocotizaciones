@@ -1424,7 +1424,12 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .form-section-heading p {color:var(--color-muted)}
 .form-section-step {color:var(--color-action);font-size:.75rem;font-weight:800;letter-spacing:.08em}
 .form-actions {position:sticky;bottom:0;display:flex;gap:var(--space-3);justify-content:flex-end;padding:var(--space-4) 0;background:var(--color-surface);border-top:1px solid var(--color-border)}
-@media(max-width:700px){.form-section-heading{grid-template-columns:1fr;gap:var(--space-2)}.form-actions>*{flex:1}}
+.initial-attachment-list {display:grid;gap:var(--space-2);max-width:72rem}
+.initial-attachment-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);align-items:center}
+.initial-attachment-row .attachment-remove {min-width:6.5rem}
+.initial-attachment-actions {display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-2)}
+.initial-attachment-actions [data-attachment-count] {font-size:.8125rem;white-space:nowrap}
+@media(max-width:700px){.form-section-heading{grid-template-columns:1fr;gap:var(--space-2)}.form-actions>*{flex:1}.initial-attachment-row{grid-template-columns:1fr}.initial-attachment-row .attachment-remove{justify-self:start}.initial-attachment-actions{justify-content:space-between}}
 
 .quote-record {padding:0;overflow:hidden;border-top:4px solid var(--color-action)}
 .quote-record-heading {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(22rem,.8fr);gap:var(--space-6);padding:var(--space-6)}
