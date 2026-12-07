@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from decimal import Decimal
 from io import BytesIO
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -11,6 +12,7 @@ from openpyxl import load_workbook
 from werkzeug.security import generate_password_hash
 
 from cotizaciones import create_app
+from cotizaciones.dashboard import _approval_clp_breakdown
 from cotizaciones.db import connection
 from cotizaciones.deadlines import local_today
 from cotizaciones.word_pdf import PdfConversionError
@@ -109,6 +111,15 @@ class PhaseThreeTests(unittest.TestCase):
                 WHERE id=?""",
                 (self.user_ids["estimator"], quote_id),
             )
+
+    def test_approval_clp_breakdown_uses_profit_over_cost(self):
+        breakdown = _approval_clp_breakdown(
+            {"currency": "CLP", "total": "12500", "profit_percent": "25"}
+        )
+
+        self.assertEqual(breakdown["cost_clp"], Decimal("10000"))
+        self.assertEqual(breakdown["profit_clp"], Decimal("2500"))
+        self.assertEqual(breakdown["final_clp"], Decimal("12500"))
 
     def save_commercial(
         self, client, token, quote_id, version=1, currency="USD", profit_usd="38,30"
@@ -399,7 +410,14 @@ class PhaseThreeTests(unittest.TestCase):
         self.assign_estimator(quote_id)
         estimator, estimator_token = self.login("estimator")
         self.assertEqual(
-            self.save_commercial(estimator, estimator_token, quote_id).status_code, 302
+            self.save_commercial(
+                estimator,
+                estimator_token,
+                quote_id,
+                currency="CLP",
+                profit_usd="",
+            ).status_code,
+            302,
         )
         owner_detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Solicitar aprobación", owner_detail)
@@ -426,6 +444,17 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Cliente comercial", approvals)
         self.assertIn("1 pendiente(s)", approvals)
         self.assertIn("Aprobaciones", approvals)
+        self.assertIn("Plazo de entrega", approvals)
+        self.assertIn("4 semanas desde la orden de compra", approvals)
+        self.assertIn("Forma de pago / medio", approvals)
+        self.assertIn("50% anticipo, saldo contra entrega", approvals)
+        self.assertIn("Costo CLP", approvals)
+        self.assertIn("Utilidad CLP", approvals)
+        self.assertIn("Valor final CLP", approvals)
+        self.assertIn("18,50%", approvals)
+        self.assertIn("$ 175", approvals)
+        self.assertIn("$ 32", approvals)
+        self.assertIn("$ 207", approvals)
         approved = admin.post(
             f"/quote/{quote_id}/workflow",
             data={"csrf": admin_token, "action": "approve"},

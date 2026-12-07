@@ -1,7 +1,7 @@
 import json
 import re
 from collections import Counter, defaultdict
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from flask import Blueprint, render_template, request
 
@@ -20,6 +20,33 @@ def _positive_decimal(value):
     except InvalidOperation:
         return None
     return amount if amount.is_finite() and amount > 0 else None
+
+
+def _approval_clp_breakdown(quote):
+    if quote.get("currency") != "CLP":
+        return None
+    try:
+        total = Decimal(str(quote.get("total") or ""))
+        profit_percent = Decimal(str(quote.get("profit_percent") or ""))
+    except InvalidOperation:
+        return None
+    if (
+        not total.is_finite()
+        or not profit_percent.is_finite()
+        or total < 0
+        or profit_percent < 0
+    ):
+        return None
+    peso = Decimal("1")
+    final_clp = total.quantize(peso, rounding=ROUND_HALF_UP)
+    cost_clp = (total / (Decimal("1") + profit_percent / Decimal("100"))).quantize(
+        peso, rounding=ROUND_HALF_UP
+    )
+    return {
+        "cost_clp": cost_clp,
+        "profit_clp": final_clp - cost_clp,
+        "final_clp": final_clp,
+    }
 
 
 def _display_amount(quote):
@@ -51,6 +78,8 @@ def approvals():
     with connection() as database:
         rows = database.execute(
             """SELECT quotes.*,quote_commercial.currency,quote_commercial.total,
+            quote_commercial.delivery_time,quote_commercial.payment_terms,
+            quote_commercial.profit_percent,
             COALESCE(NULLIF(trim(owner.first_name || ' ' || owner.last_name), ''),
                 owner.username) AS seller_name,
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
@@ -66,7 +95,11 @@ def approvals():
             WHERE quotes.workflow_status='en_revision'
             ORDER BY requested_at,quotes.id"""
         ).fetchall()
-    pending = [dict(row) | {"d": json.loads(row["data"])} for row in rows]
+    pending = []
+    for row in rows:
+        quote = dict(row) | {"d": json.loads(row["data"])}
+        quote["clp_breakdown"] = _approval_clp_breakdown(quote)
+        pending.append(quote)
     return render_template("approvals.html", pending=pending)
 
 
