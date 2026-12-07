@@ -38,6 +38,7 @@ class ErrorHandlingTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.headers["Retry-After"], "120")
+        self.assertIn("its-solutions-logo.png", response.text)
         self.assertIn("Portal Gestión de Cotización", response.text)
         self.assertIn("Espere antes de volver a intentar.", response.text)
         self.assertIn("429", response.text)
