@@ -80,6 +80,11 @@ class PhaseSevenTests(unittest.TestCase):
         )
         self.assertEqual(area.status_code, 302)
         self.assertEqual(factory.status_code, 302)
+        catalog_page = admin.get("/catalogs").get_data(as_text=True)
+        self.assertIn("data-catalog-edit", catalog_page)
+        self.assertIn("data-catalog-cancel", catalog_page)
+        self.assertIn("disabled data-catalog-field", catalog_page)
+        self.assertIn(">Instrumentación</span>", catalog_page)
 
         seller, seller_csrf = self.login("vendedor")
         quote_id = self.create_request(
@@ -126,6 +131,32 @@ class PhaseSevenTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "Marca inválida"):
                 validate_catalog_selections({"fabrica": "No registrada", "area": ""})
+
+    def test_master_catalogs_paginate_areas_and_brands_independently(self):
+        with self.app.app_context(), connection() as database:
+            for kind, prefix in (("area", "Área"), ("fabrica", "Marca")):
+                for index in range(12):
+                    database.execute(
+                        """INSERT INTO catalog_entries(
+                        kind,value,active,created_at,updated_at
+                        ) VALUES(?,?,1,?,?)""",
+                        (kind, f"{prefix} {index:02d}", iso(), iso()),
+                    )
+
+        admin, _ = self.login("admin")
+        first_page = admin.get("/catalogs").get_data(as_text=True)
+        self.assertIn("Página 1 de 2 · 12 registro(s)", first_page)
+        self.assertNotIn("Área 10", first_page)
+        self.assertNotIn("Marca 10", first_page)
+
+        area_page_two = admin.get(
+            "/catalogs?area_page=2&fabrica_page=1"
+        ).get_data(as_text=True)
+        self.assertIn("Área 10", area_page_two)
+        self.assertNotIn("Área 00", area_page_two)
+        self.assertIn("Marca 00", area_page_two)
+        self.assertNotIn("Marca 10", area_page_two)
+        self.assertIn("area_page=2&amp;fabrica_page=2", area_page_two)
 
     def test_admin_panel_groups_restricted_management_tools(self):
         seller, _ = self.login("vendedor")

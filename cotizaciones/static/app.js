@@ -170,6 +170,32 @@
 })();
 
 (() => {
+  document.querySelectorAll("[data-catalog-row]").forEach((row) => {
+    const edit = row.querySelector("[data-catalog-edit]");
+    const cancel = row.querySelector("[data-catalog-cancel]");
+    const actions = row.querySelector("[data-catalog-edit-actions]");
+    const fields = [...row.querySelectorAll("[data-catalog-field]")];
+    const displays = [...row.querySelectorAll("[data-catalog-display]")];
+    if (!edit || !cancel || !actions || !fields.length) return;
+
+    const initialValues = fields.map((field) => field.value);
+    const setEditing = (editing, restore = false) => {
+      if (restore) {
+        fields.forEach((field, index) => { field.value = initialValues[index]; });
+      }
+      fields.forEach((field) => { field.disabled = !editing; });
+      displays.forEach((display) => { display.hidden = editing; });
+      edit.hidden = editing;
+      actions.hidden = !editing;
+      row.classList.toggle("is-editing", editing);
+      if (editing) fields[0].focus();
+    };
+    edit.addEventListener("click", () => setEditing(true));
+    cancel.addEventListener("click", () => setEditing(false, true));
+  });
+})();
+
+(() => {
   const form = document.querySelector("[data-commercial-form]");
   if (!form) return;
 

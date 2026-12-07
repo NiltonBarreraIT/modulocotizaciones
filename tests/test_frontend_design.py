@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("20261207-brand-logo-2", page)
+        self.assertIn("20261207-catalog-tables", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
         self.assertIn("data-nav-toggle", page)
@@ -73,6 +73,10 @@ class FrontendDesignTests(unittest.TestCase):
             self.assertIn(token, css.lower())
         self.assertIn('font-family: "Segoe UI", system-ui, sans-serif', css)
         self.assertNotIn("fonts.googleapis.com", css)
+        self.assertIn(
+            "header .profile-menu-panel button.secondary", css
+        )
+        self.assertIn("color:var(--its-navy)", css)
 
     def test_dashboard_puts_operational_summary_before_commercial_summary(self):
         page = self.login().get("/dashboard").get_data(as_text=True)
@@ -130,6 +134,14 @@ class FrontendDesignTests(unittest.TestCase):
         for path in ("/clients", "/users", "/catalogs", "/approvals"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn('class="data-table', page, path)
+
+    def test_master_catalogs_use_parallel_read_only_tables(self):
+        page = self.login().get("/catalogs").get_data(as_text=True)
+
+        self.assertIn('class="catalogs-grid"', page)
+        self.assertIn('data-catalog="area"', page)
+        self.assertIn('data-catalog="fabrica"', page)
+        self.assertIn("<th>Acciones</th><th>Nombre</th><th>Estado</th>", page)
 
     def test_empty_installation_explains_the_setup_sequence(self):
         page = self.login().get("/dashboard").get_data(as_text=True)

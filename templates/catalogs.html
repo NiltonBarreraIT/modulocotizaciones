@@ -4,29 +4,50 @@
   <h1>Catálogos maestros</h1>
   <p class="muted">Administra las opciones reutilizables de la plataforma. Desactivar una opción la oculta en nuevas selecciones sin modificar las cotizaciones históricas.</p>
 </section>
+<div class="catalogs-grid">
 {% for kind,title in catalog_types.items() %}
-<section class="surface">
-  <div class="toolbar">
-    <div><h2>{{title}}</h2><p class="muted">Opciones disponibles en Datos generales.</p></div>
-    <form method="post" action="{{url_for('admin.catalogs')}}" class="item-actions">
-      <input type="hidden" name="csrf" value="{{csrf}}">
-      <input type="hidden" name="kind" value="{{kind}}">
-      <div><label for="new-{{kind}}">Nueva opción</label><input id="new-{{kind}}" name="value" maxlength="120" required placeholder="Agregar {{title|lower}}"></div>
-      <button>Agregar</button>
-    </form>
-  </div>
-  <div class="scroll">
-    <table class="data-table">
-      <thead><tr><th>Nombre</th><th>Estado</th><th></th></tr></thead>
-      <tbody>{% for entry in catalogs[kind] %}
-        <tr>
-          <td><input form="catalog-{{entry.id}}" name="value" value="{{entry.value}}" maxlength="120" required></td>
-          <td><select form="catalog-{{entry.id}}" name="active"><option value="1" {{'selected' if entry.active else ''}}>Activa</option><option value="0" {{'selected' if not entry.active else ''}}>Inactiva</option></select></td>
-          <td><form id="catalog-{{entry.id}}" method="post" action="{{url_for('admin.update_catalog',entry_id=entry.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Guardar</button></form></td>
-        </tr>
-      {% else %}<tr><td colspan="3"><div class="empty-state"><strong>Sin opciones registradas</strong><p>Agrega la primera opción para habilitarla en Datos generales.</p></div></td></tr>{% endfor %}</tbody>
-    </table>
-  </div>
-</section>
+  <section class="surface catalog-panel" data-catalog="{{kind}}">
+    <div class="catalog-heading">
+      <div><h2>{{title}}</h2><p class="muted">Opciones disponibles en Datos generales.</p></div>
+      <form method="post" action="{{url_for('admin.catalogs')}}" class="catalog-create-form">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <input type="hidden" name="kind" value="{{kind}}">
+        <label class="sr-only" for="new-{{kind}}">Nueva opción de {{title|lower}}</label>
+        <input id="new-{{kind}}" name="value" maxlength="120" required placeholder="Agregar {{title|lower}}">
+        <button>Agregar</button>
+      </form>
+    </div>
+    <div class="scroll">
+      <table class="data-table catalog-table">
+        <thead><tr><th>Acciones</th><th>Nombre</th><th>Estado</th></tr></thead>
+        <tbody>{% for entry in catalogs[kind] %}
+          <tr data-catalog-row>
+            <td class="catalog-actions">
+              <button type="button" class="secondary" data-catalog-edit>Editar</button>
+              <div class="catalog-edit-actions" data-catalog-edit-actions hidden>
+                <button form="catalog-{{entry.id}}">Guardar</button>
+                <button type="button" class="secondary" data-catalog-cancel>Cancelar</button>
+              </div>
+            </td>
+            <td>
+              <span data-catalog-display>{{entry.value}}</span>
+              <input form="catalog-{{entry.id}}" name="value" value="{{entry.value}}" maxlength="120" required disabled data-catalog-field>
+            </td>
+            <td>
+              <span class="pill {{'open' if entry.active else 'lock'}}" data-catalog-display>{{'Activa' if entry.active else 'Inactiva'}}</span>
+              <select form="catalog-{{entry.id}}" name="active" disabled data-catalog-field><option value="1" {{'selected' if entry.active else ''}}>Activa</option><option value="0" {{'selected' if not entry.active else ''}}>Inactiva</option></select>
+              <form id="catalog-{{entry.id}}" method="post" action="{{url_for('admin.update_catalog',entry_id=entry.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"></form>
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="3"><div class="empty-state"><strong>Sin opciones registradas</strong><p>Agrega la primera opción para habilitarla en Datos generales.</p></div></td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <div class="catalog-pagination" aria-label="Paginación de {{title}}">
+      <div>{% if pagination[kind].previous_url %}<a class="btn secondary" href="{{pagination[kind].previous_url}}">← Anterior</a>{% endif %}</div>
+      <span>Página {{pagination[kind].page}} de {{pagination[kind].total_pages}} · {{pagination[kind].total}} registro(s)</span>
+      <div>{% if pagination[kind].next_url %}<a class="btn secondary" href="{{pagination[kind].next_url}}">Siguiente →</a>{% endif %}</div>
+    </div>
+  </section>
 {% endfor %}
+</div>
 {% endblock %}

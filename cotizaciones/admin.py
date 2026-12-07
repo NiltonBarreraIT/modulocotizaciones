@@ -28,6 +28,7 @@ from .numbering import bump_correlative, quote_number, shift_solution_conflicts
 from .quotes import quote_fingerprint, validate_quote_data
 
 bp = Blueprint("admin", __name__)
+CATALOG_PAGE_SIZE = 10
 
 IMPORT_FIELD_ALIASES = {
     "solicitud": ("fecha solicitud", "solicitud"),
@@ -700,16 +701,47 @@ def catalogs():
             flash("Esa opción ya existe en el catálogo", "error")
         return redirect(url_for("admin.catalogs"))
 
-    with connection() as database:
-        rows = database.execute(
-            """SELECT id,kind,value,active FROM catalog_entries
-            ORDER BY kind,active DESC,value COLLATE NOCASE"""
-        ).fetchall()
     grouped = {kind: [] for kind in CATALOG_TYPES}
-    for row in rows:
-        grouped[row["kind"]].append(row)
+    pagination = {}
+    with connection() as database:
+        for kind in CATALOG_TYPES:
+            total = database.execute(
+                "SELECT count(*) FROM catalog_entries WHERE kind=?", (kind,)
+            ).fetchone()[0]
+            total_pages = max(1, (total + CATALOG_PAGE_SIZE - 1) // CATALOG_PAGE_SIZE)
+            requested_page = request.args.get(f"{kind}_page", 1, type=int) or 1
+            page = min(max(1, requested_page), total_pages)
+            grouped[kind] = database.execute(
+                """SELECT id,kind,value,active FROM catalog_entries
+                WHERE kind=? ORDER BY active DESC,value COLLATE NOCASE
+                LIMIT ? OFFSET ?""",
+                (kind, CATALOG_PAGE_SIZE, (page - 1) * CATALOG_PAGE_SIZE),
+            ).fetchall()
+            pagination[kind] = {
+                "page": page,
+                "total_pages": total_pages,
+                "total": total,
+            }
+
+    current_pages = {
+        f"{kind}_page": details["page"] for kind, details in pagination.items()
+    }
+    for kind, details in pagination.items():
+        if details["page"] > 1:
+            previous_pages = current_pages | {f"{kind}_page": details["page"] - 1}
+            details["previous_url"] = url_for("admin.catalogs", **previous_pages)
+        else:
+            details["previous_url"] = None
+        if details["page"] < details["total_pages"]:
+            next_pages = current_pages | {f"{kind}_page": details["page"] + 1}
+            details["next_url"] = url_for("admin.catalogs", **next_pages)
+        else:
+            details["next_url"] = None
     return render_template(
-        "catalogs.html", catalog_types=CATALOG_TYPES, catalogs=grouped
+        "catalogs.html",
+        catalog_types=CATALOG_TYPES,
+        catalogs=grouped,
+        pagination=pagination,
     )
 
 
