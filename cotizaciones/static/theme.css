@@ -1328,6 +1328,7 @@ header .profile-menu-panel button.secondary {border-color:var(--its-border-stron
 header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:var(--its-cyan);background:#ccecf8;color:var(--its-navy)}
 .catalogs-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}
 .catalog-panel {min-width:0;margin-bottom:0}
+.catalog-panel>.scroll {overflow:visible}
 .catalog-heading {display:grid;gap:var(--space-4);margin-bottom:var(--space-4)}
 .catalog-heading h2,.catalog-heading p {margin:0}
 .catalog-create-form {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2)}
@@ -1346,6 +1347,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .catalog-delete-button {border-color:#e1aab0;background:#fff;color:var(--its-danger)}
 .catalog-delete-button:hover:not(:disabled) {border-color:var(--its-danger);background:var(--its-danger-soft);color:var(--its-danger)}
 .catalog-edit-actions {display:flex;justify-content:flex-end;gap:var(--space-2)}
+.catalog-edit-actions[hidden] {display:none}
 .catalog-edit-actions button {padding-right:10px;padding-left:10px}
 .catalog-pagination {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--space-2);margin-top:var(--space-4);color:var(--its-muted);font-size:13px;text-align:center}
 .catalog-pagination>div:last-child {text-align:right}

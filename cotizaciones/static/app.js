@@ -187,6 +187,7 @@
       fields.forEach((field) => { field.disabled = !editing; });
       displays.forEach((display) => { display.hidden = editing; });
       menu.hidden = editing;
+      if (editing) menu.open = false;
       actions.hidden = !editing;
       row.classList.toggle("is-editing", editing);
       if (editing) fields[0].focus();

@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("20261207-catalog-tables", page)
+        self.assertIn("20261207-catalog-actions-fix", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
         self.assertIn("data-nav-toggle", page)
@@ -77,6 +77,8 @@ class FrontendDesignTests(unittest.TestCase):
             "header .profile-menu-panel button.secondary", css
         )
         self.assertIn("color:var(--its-navy)", css)
+        self.assertIn(".catalog-edit-actions[hidden] {display:none}", css)
+        self.assertIn(".catalog-panel>.scroll {overflow:visible}", css)
 
     def test_dashboard_puts_operational_summary_before_commercial_summary(self):
         page = self.login().get("/dashboard").get_data(as_text=True)
