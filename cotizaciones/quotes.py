@@ -25,6 +25,7 @@ from .commercial_service import format_amount, get_commercial, get_items, snapsh
 from .constants import (
     FIELDS,
     INITIAL_STATUSES,
+    QUOTE_TYPES,
     REQUEST_STATUS_LABELS,
     STATUS_TRANSITIONS,
     STATUSES,
@@ -173,6 +174,8 @@ def validate_quote_data(data):
         abort(400, "Cliente y descripción obligatorios")
     if data["estado"] and data["estado"] not in STATUSES:
         abort(400, "Estado de cotización inválido")
+    if data.get("tipo_cotizacion") and data["tipo_cotizacion"] not in QUOTE_TYPES:
+        abort(400, "Tipo de cotización inválido")
     for key in ("solicitud", "fecha"):
         if data[key]:
             try:
@@ -198,6 +201,7 @@ def validate_quote_data(data):
 
 def form_data(*, validate=True):
     data = {key: request.form.get(key, "").strip() for key, _, _ in FIELDS}
+    data["tipo_cotizacion"] = request.form.get("tipo_cotizacion", "").strip()
     return validate_quote_data(data) if validate else data
 
 
@@ -279,6 +283,9 @@ def quote_fingerprint(data):
     normalized = [
         " ".join(str(data.get(key, "")).split()).casefold() for key, _, _ in FIELDS
     ]
+    normalized.append(
+        " ".join(str(data.get("tipo_cotizacion", "")).split()).casefold()
+    )
     content = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(content.encode()).hexdigest()
 
@@ -341,6 +348,16 @@ def build_audit_events(rows):
         if row["action"] == "editar":
             before = json.loads(row["before"] or "{}")
             after = json.loads(row["after"] or "{}")
+            if before.get("tipo_cotizacion", "") != after.get(
+                "tipo_cotizacion", ""
+            ):
+                event["changes"].append(
+                    {
+                        "label": "Tipo de cotización",
+                        "before": before.get("tipo_cotizacion", ""),
+                        "after": after.get("tipo_cotizacion", ""),
+                    }
+                )
             for key, label, _ in FIELDS:
                 old_value = before.get(key, "")
                 new_value = after.get(key, "")
@@ -692,6 +709,7 @@ def create():
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
         data = form_data(validate=False)
+        data["tipo_cotizacion"] = data["tipo_cotizacion"] or "Comercial"
         client_contact_name, client_email, client_phone = request_contact_data()
         with connection() as database:
             client_id, client_name = resolve_request_client(
@@ -774,6 +792,7 @@ def create():
         is_request_form=True,
         catalogs=active_catalog_options(),
         client_options=request_clients(user),
+        quote_types=QUOTE_TYPES,
     )
 
 
@@ -1056,11 +1075,17 @@ def edit(quote_id):
             "client_contact_name",
             "client_email",
             "client_phone",
+            "tipo_cotizacion",
         }
         is_simple_request = quote["request_status"] == "pendiente_asignacion" and set(
             request.form
         ).issubset(request_only_fields)
         data = form_data(validate=not is_simple_request)
+        data["tipo_cotizacion"] = (
+            data["tipo_cotizacion"]
+            or current_data.get("tipo_cotizacion")
+            or "Comercial"
+        )
         for key in COMMERCIAL_SUMMARY_FIELDS:
             data[key] = current_data.get(key, "")
         selected_client_id = quote["client_id"]
@@ -1078,6 +1103,7 @@ def edit(quote_id):
                 "vendedor": current_data.get("vendedor", user["username"]),
                 "cliente": client_name,
                 "descripcion": data["descripcion"],
+                "tipo_cotizacion": data["tipo_cotizacion"],
             }
             validate_quote_data(data)
         try:
@@ -1191,6 +1217,7 @@ def edit(quote_id):
         is_request_form=quote["request_status"] == "pendiente_asignacion",
         catalogs=active_catalog_options(),
         client_options=request_clients(user, quote["client_id"]),
+        quote_types=QUOTE_TYPES,
     )
 
 
@@ -1204,7 +1231,7 @@ def export():
     sheet = workbook.active
     sheet.title = "Cotizaciones"
     sheet.append(
-        ["Número"]
+        ["Número", "Tipo de cotización"]
         + [label for _, label, _ in FIELDS]
         + [
             "Nombre contacto cliente",
@@ -1246,7 +1273,7 @@ def export():
     for quote in rows:
         data = json.loads(quote["data"])
         sheet.append(
-            [quote["number"]]
+            [quote["number"], excel_safe(data.get("tipo_cotizacion", ""))]
             + [
                 excel_safe(
                     format_local_date(data.get(key, ""))

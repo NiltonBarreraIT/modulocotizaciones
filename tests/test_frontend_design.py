@@ -111,6 +111,14 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('data-form-section="contact"', page)
         self.assertIn('data-form-section="requirement"', page)
         self.assertIn("Persona de contacto", page)
+        self.assertIn('name="tipo_cotizacion"', page)
+        for quote_type in (
+            "Referencial",
+            "Comercial",
+            "Técnica-Comercial",
+            "Técnica",
+        ):
+            self.assertIn(f'value="{quote_type}"', page)
 
     def test_admin_panel_uses_module_list(self):
         page = self.login().get("/admin").get_data(as_text=True)

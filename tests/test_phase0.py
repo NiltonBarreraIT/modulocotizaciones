@@ -149,7 +149,9 @@ class PhaseZeroTests(unittest.TestCase):
         response = client.get("/export")
         workbook = load_workbook(BytesIO(response.data), data_only=False)
         try:
-            cell = workbook.active.cell(2, 11)
+            headers = [cell.value for cell in workbook.active[1]]
+            client_column = headers.index("Cliente final") + 1
+            cell = workbook.active.cell(2, client_column)
             self.assertEqual(cell.data_type, "s")
             self.assertEqual(cell.value, "'=2+2")
         finally:

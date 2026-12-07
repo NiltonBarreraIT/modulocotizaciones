@@ -92,6 +92,7 @@ class PhaseFourTests(unittest.TestCase):
                 "vendedor": "usuario-manipulado",
                 "cliente": "Cliente fase 4",
                 "descripcion": "Preparar una propuesta técnica y comercial.",
+                "tipo_cotizacion": "Técnica-Comercial",
                 "client_contact_name": "Camila Cliente",
                 "client_email": "contacto.fase4@cliente.cl",
                 "client_phone": "+56 9 1234 5678",
@@ -123,6 +124,7 @@ class PhaseFourTests(unittest.TestCase):
         self.assertEqual(data["vendedor"], "vendedor1")
         self.assertEqual(data["solicitud"], "2026-11-17")
         self.assertEqual(data["estado"], "")
+        self.assertEqual(data["tipo_cotizacion"], "Técnica-Comercial")
         self.assertEqual(quote["client_contact_name"], "Camila Cliente")
         self.assertEqual(quote["client_email"], "contacto.fase4@cliente.cl")
         self.assertEqual(quote["client_phone"], "+56 9 1234 5678")
@@ -136,6 +138,8 @@ class PhaseFourTests(unittest.TestCase):
         self.assertIn("Camila Cliente", detail)
         self.assertIn("contacto.fase4@cliente.cl", detail)
         self.assertIn("+56 9 1234 5678", detail)
+        self.assertIn("Tipo de cotización", detail)
+        self.assertIn("Técnica-Comercial", detail)
         self.assertIn("creó la solicitud", detail)
         self.assertNotIn("crear_solicitud", detail)
         listing = client.get("/?request_status=pendiente_asignacion").get_data(

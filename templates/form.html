@@ -42,6 +42,14 @@
         <input id="due-date" name="due_date" type="date" min="{{values.get('solicitud','')}}" value="{{values.get('due_date','')}}">
         <p class="muted field-help">Si no hay un compromiso de entrega, puede quedar vacía.</p>
       </div>
+      <div>
+        <label for="tipo-cotizacion">Tipo de cotización</label>
+        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
+          <option value="">Seleccionar tipo</option>
+          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
+        </select>
+        <p class="muted field-help">Clasifica el alcance de la propuesta solicitada.</p>
+      </div>
     </div>
     </section>
     <section class="form-section" data-form-section="contact" aria-labelledby="contact-section-title">
@@ -104,6 +112,13 @@
       {% endfor %}
     </div>
     <div class="grid" style="margin-top:17px">
+      <div>
+        <label for="tipo-cotizacion">Tipo de cotización</label>
+        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
+          <option value="">Seleccionar tipo</option>
+          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
+        </select>
+      </div>
       <div>
         <label for="due-date">Fecha límite de entrega (opcional)</label>
         <input id="due-date" name="due_date" type="date" min="{{values.get('solicitud','')}}" value="{{values.get('due_date','')}}">
