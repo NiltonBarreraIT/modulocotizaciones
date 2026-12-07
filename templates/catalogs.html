@@ -28,7 +28,10 @@
             </td>
             <td>
               <span class="pill {{'open' if entry.active else 'lock'}}" data-catalog-display>{{'Activa' if entry.active else 'Inactiva'}}</span>
-              <select form="catalog-{{entry.id}}" name="active" disabled data-catalog-field><option value="1" {{'selected' if entry.active else ''}}>Activa</option><option value="0" {{'selected' if not entry.active else ''}}>Inactiva</option></select>
+              <label class="catalog-status-toggle" data-catalog-status-control>
+                <input type="checkbox" form="catalog-{{entry.id}}" name="active" value="1" {{'checked' if entry.active else ''}} disabled data-catalog-field>
+                <span class="pill {{'open' if entry.active else 'lock'}}" data-catalog-status-label>{{'Activa' if entry.active else 'Inactiva'}}</span>
+              </label>
               <form id="catalog-{{entry.id}}" method="post" action="{{url_for('admin.update_catalog',entry_id=entry.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"></form>
             </td>
             <td class="catalog-actions">

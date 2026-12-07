@@ -88,6 +88,9 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn(">Acciones</summary>", catalog_page)
         self.assertIn(">Borrar</button>", catalog_page)
         self.assertIn("disabled data-catalog-field", catalog_page)
+        self.assertIn('class="catalog-status-toggle"', catalog_page)
+        self.assertIn('type="checkbox"', catalog_page)
+        self.assertNotIn('<select form="catalog-', catalog_page)
         self.assertIn(">Instrumentación</span>", catalog_page)
 
         seller, seller_csrf = self.login("vendedor")

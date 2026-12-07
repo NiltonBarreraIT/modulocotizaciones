@@ -177,12 +177,25 @@
     const menu = row.querySelector("[data-catalog-menu]");
     const fields = [...row.querySelectorAll("[data-catalog-field]")];
     const displays = [...row.querySelectorAll("[data-catalog-display]")];
+    const statusInput = row.querySelector(".catalog-status-toggle input");
+    const statusLabel = row.querySelector("[data-catalog-status-label]");
     if (!edit || !cancel || !actions || !fields.length) return;
 
-    const initialValues = fields.map((field) => field.value);
+    const initialValues = fields.map((field) =>
+      field.type === "checkbox" ? field.checked : field.value
+    );
+    const syncStatus = () => {
+      if (!statusInput || !statusLabel) return;
+      statusLabel.textContent = statusInput.checked ? "Activa" : "Inactiva";
+      statusLabel.classList.toggle("open", statusInput.checked);
+      statusLabel.classList.toggle("lock", !statusInput.checked);
+    };
     const setEditing = (editing, restore = false) => {
       if (restore) {
-        fields.forEach((field, index) => { field.value = initialValues[index]; });
+        fields.forEach((field, index) => {
+          if (field.type === "checkbox") field.checked = initialValues[index];
+          else field.value = initialValues[index];
+        });
       }
       fields.forEach((field) => { field.disabled = !editing; });
       displays.forEach((display) => { display.hidden = editing; });
@@ -190,8 +203,10 @@
       if (editing) menu.open = false;
       actions.hidden = !editing;
       row.classList.toggle("is-editing", editing);
+      syncStatus();
       if (editing) fields[0].focus();
     };
+    statusInput?.addEventListener("change", syncStatus);
     edit.addEventListener("click", () => setEditing(true));
     cancel.addEventListener("click", () => setEditing(false, true));
   });

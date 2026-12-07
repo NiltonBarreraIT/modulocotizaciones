@@ -1337,6 +1337,11 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .catalog-table td {vertical-align:middle}
 .catalog-table [data-catalog-field] {display:none}
 .catalog-table .is-editing [data-catalog-field] {display:block}
+.catalog-status-toggle {display:none;margin:0;cursor:pointer}
+.catalog-table .is-editing .catalog-status-toggle {display:inline-flex}
+.catalog-status-toggle input[data-catalog-field] {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.catalog-status-toggle .pill {min-width:72px;padding:8px 12px;border:1px solid currentColor;text-align:center;transition:background-color 140ms ease,color 140ms ease}
+.catalog-status-toggle input:focus-visible + .pill {outline:3px solid var(--its-ring);outline-offset:2px}
 .catalog-table tr.is-editing {background:var(--its-surface-soft)}
 .catalog-actions button {white-space:nowrap}
 .catalog-action-menu {position:relative;display:inline-block;text-align:left}
