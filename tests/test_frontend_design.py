@@ -131,6 +131,12 @@ class FrontendDesignTests(unittest.TestCase):
         ):
             self.assertIn(f'value="{quote_type}"', page)
 
+    def test_quote_list_shows_quotation_type_column(self):
+        page = self.login().get("/").get_data(as_text=True)
+
+        self.assertIn("<th>Tipo de cotización</th>", page)
+        self.assertIn('colspan="11"', page)
+
     def test_admin_panel_uses_module_list(self):
         page = self.login().get("/admin").get_data(as_text=True)
 
