@@ -455,6 +455,9 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("$ 175", approvals)
         self.assertIn("$ 32", approvals)
         self.assertIn("$ 207", approvals)
+        self.assertIn('class="approval-decision-buttons"', approvals)
+        self.assertIn(f'form="reject-quote-{quote_id}"', approvals)
+        self.assertIn(f'id="reject-quote-{quote_id}"', approvals)
         approved = admin.post(
             f"/quote/{quote_id}/workflow",
             data={"csrf": admin_token, "action": "approve"},

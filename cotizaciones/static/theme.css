@@ -165,9 +165,11 @@ main {
 .approval-table .financial-cell {background:#f5fbf8}
 .approval-table .final-value {color:var(--its-success);font-weight:800}
 .approval-row-actions {min-width:270px}
-.approval-row-actions .item-actions {align-items:stretch;flex-direction:column}
-.approval-row-actions form {display:flex;gap:8px;margin:0}
-.approval-row-actions input {min-width:150px}
+.approval-action-layout {display:grid;gap:8px}
+.approval-decision-buttons {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.approval-decision-buttons form,.approval-reject-reason {margin:0}
+.approval-decision-buttons button,.approval-reject-reason input {width:100%}
+.approval-reject-reason input {min-width:0}
 
 .card {
   border-radius: var(--radius-panel);

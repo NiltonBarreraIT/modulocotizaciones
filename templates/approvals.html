@@ -22,7 +22,15 @@
           <td data-label="% utilidad" class="money financial-cell">{{format_amount(q.profit_percent,'USD') + '%' if q.clp_breakdown else '—'}}</td>
           <td data-label="Utilidad CLP" class="money financial-cell">{{'$ ' + format_amount(q.clp_breakdown.profit_clp,'CLP') if q.clp_breakdown else '—'}}</td>
           <td data-label="Valor final CLP" class="money financial-cell final-value">{{'$ ' + format_amount(q.clp_breakdown.final_clp,'CLP') if q.clp_breakdown else '—'}}</td>
-          <td data-label="Acciones" class="approval-row-actions"><div class="item-actions"><form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form><form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" maxlength="1000" placeholder="Motivo del rechazo" aria-label="Motivo del rechazo" required><button class="reject-button">Rechazar</button></form></div></td>
+          <td data-label="Acciones" class="approval-row-actions">
+            <div class="approval-action-layout">
+              <div class="approval-decision-buttons">
+                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
+                <button type="submit" form="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
+              </div>
+              <form id="reject-quote-{{q.id}}" class="approval-reject-reason" method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" maxlength="1000" placeholder="Motivo del rechazo" aria-label="Motivo del rechazo" required></form>
+            </div>
+          </td>
         </tr>
       {% else %}
         <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin revisiones pendientes</strong><p>Las ofertas enviadas por los cotizadores aparecerán aquí.</p></div></td></tr>
