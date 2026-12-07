@@ -782,6 +782,34 @@ def update_catalog(entry_id):
     return redirect(url_for("admin.catalogs"))
 
 
+@bp.post("/catalogs/<int:entry_id>/delete")
+@admin_required
+def delete_catalog(entry_id):
+    user = current_user()
+    with connection() as database:
+        current = database.execute(
+            "SELECT id,kind,value,active FROM catalog_entries WHERE id=?",
+            (entry_id,),
+        ).fetchone()
+        if not current:
+            abort(404)
+        database.execute("DELETE FROM catalog_entries WHERE id=?", (entry_id,))
+        _audit_catalog(
+            database,
+            user["id"],
+            "eliminar_catalogo",
+            {
+                "id": current["id"],
+                "tipo": current["kind"],
+                "valor": current["value"],
+                "activo": current["active"],
+            },
+            {},
+        )
+    flash("Opción eliminada del catálogo")
+    return redirect(url_for("admin.catalogs"))
+
+
 @bp.route("/import", methods=["GET", "POST"])
 @admin_required
 def import_excel():

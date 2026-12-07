@@ -141,7 +141,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('class="catalogs-grid"', page)
         self.assertIn('data-catalog="area"', page)
         self.assertIn('data-catalog="fabrica"', page)
-        self.assertIn("<th>Acciones</th><th>Nombre</th><th>Estado</th>", page)
+        self.assertIn("<th>Nombre</th><th>Estado</th><th>Acciones</th>", page)
 
     def test_empty_installation_explains_the_setup_sequence(self):
         page = self.login().get("/dashboard").get_data(as_text=True)

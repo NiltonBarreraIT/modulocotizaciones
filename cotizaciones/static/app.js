@@ -174,6 +174,7 @@
     const edit = row.querySelector("[data-catalog-edit]");
     const cancel = row.querySelector("[data-catalog-cancel]");
     const actions = row.querySelector("[data-catalog-edit-actions]");
+    const menu = row.querySelector("[data-catalog-menu]");
     const fields = [...row.querySelectorAll("[data-catalog-field]")];
     const displays = [...row.querySelectorAll("[data-catalog-display]")];
     if (!edit || !cancel || !actions || !fields.length) return;
@@ -185,13 +186,20 @@
       }
       fields.forEach((field) => { field.disabled = !editing; });
       displays.forEach((display) => { display.hidden = editing; });
-      edit.hidden = editing;
+      menu.hidden = editing;
       actions.hidden = !editing;
       row.classList.toggle("is-editing", editing);
       if (editing) fields[0].focus();
     };
     edit.addEventListener("click", () => setEditing(true));
     cancel.addEventListener("click", () => setEditing(false, true));
+  });
+
+  document.querySelectorAll("[data-catalog-delete]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const name = form.dataset.catalogDelete;
+      if (!window.confirm(`¿Borrar "${name}" del catálogo?`)) event.preventDefault();
+    });
   });
 })();
 

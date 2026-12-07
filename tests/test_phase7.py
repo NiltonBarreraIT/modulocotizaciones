@@ -83,6 +83,10 @@ class PhaseSevenTests(unittest.TestCase):
         catalog_page = admin.get("/catalogs").get_data(as_text=True)
         self.assertIn("data-catalog-edit", catalog_page)
         self.assertIn("data-catalog-cancel", catalog_page)
+        self.assertIn("data-catalog-menu", catalog_page)
+        self.assertIn("data-catalog-delete", catalog_page)
+        self.assertIn(">Acciones</summary>", catalog_page)
+        self.assertIn(">Borrar</button>", catalog_page)
         self.assertIn("disabled data-catalog-field", catalog_page)
         self.assertIn(">Instrumentación</span>", catalog_page)
 
@@ -113,6 +117,25 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertEqual(deactivated.status_code, 302)
         form = admin.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
         self.assertNotIn('<option value="Instrumentación"', form)
+
+        deleted = admin.post(
+            f"/catalogs/{area_id}/delete",
+            data={"csrf": csrf},
+        )
+        self.assertEqual(deleted.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            self.assertIsNone(
+                database.execute(
+                    "SELECT id FROM catalog_entries WHERE id=?", (area_id,)
+                ).fetchone()
+            )
+            audit = database.execute(
+                """SELECT action,before FROM audit
+                WHERE quote_id IS NULL AND action='eliminar_catalogo'
+                ORDER BY id DESC LIMIT 1"""
+            ).fetchone()
+        self.assertEqual(audit["action"], "eliminar_catalogo")
+        self.assertIn("Instrumentación", audit["before"])
 
     def test_master_catalogs_reject_unknown_values_but_preserve_history(self):
         with self.app.app_context(), connection() as database:
