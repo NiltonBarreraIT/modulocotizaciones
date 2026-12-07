@@ -78,8 +78,17 @@ class PhaseSevenTests(unittest.TestCase):
             "/catalogs",
             data={"csrf": csrf, "kind": "fabrica", "value": "ABB"},
         )
+        quote_type = admin.post(
+            "/catalogs",
+            data={
+                "csrf": csrf,
+                "kind": "tipo_cotizacion",
+                "value": "Propuesta especial",
+            },
+        )
         self.assertEqual(area.status_code, 302)
         self.assertEqual(factory.status_code, 302)
+        self.assertEqual(quote_type.status_code, 302)
         catalog_page = admin.get("/catalogs").get_data(as_text=True)
         self.assertIn("data-catalog-edit", catalog_page)
         self.assertIn("data-catalog-cancel", catalog_page)
@@ -92,6 +101,10 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn('type="checkbox"', catalog_page)
         self.assertNotIn('<select form="catalog-', catalog_page)
         self.assertIn(">Instrumentación</span>", catalog_page)
+        self.assertIn("Propuesta especial", catalog_page)
+
+        request_form = seller.get("/new").get_data(as_text=True)
+        self.assertIn('value="Propuesta especial"', request_form)
 
         seller, seller_csrf = self.login("vendedor")
         quote_id = self.create_request(

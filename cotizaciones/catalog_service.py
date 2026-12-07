@@ -4,9 +4,14 @@ CATALOG_TYPES = {
     "area": "Áreas",
     # Keep the persisted key for backwards compatibility with imported quotes.
     "fabrica": "Marcas",
+    "tipo_cotizacion": "Tipos de cotización",
 }
 
-CATALOG_FIELD_LABELS = {"area": "Área", "fabrica": "Marca"}
+CATALOG_FIELD_LABELS = {
+    "area": "Área",
+    "fabrica": "Marca",
+    "tipo_cotizacion": "Tipo de cotización",
+}
 
 
 def active_catalog_options():

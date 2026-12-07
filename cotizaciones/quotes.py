@@ -25,7 +25,6 @@ from .commercial_service import format_amount, get_commercial, get_items, snapsh
 from .constants import (
     FIELDS,
     INITIAL_STATUSES,
-    QUOTE_TYPES,
     REQUEST_STATUS_LABELS,
     STATUS_TRANSITIONS,
     STATUSES,
@@ -174,8 +173,6 @@ def validate_quote_data(data):
         abort(400, "Cliente y descripción obligatorios")
     if data["estado"] and data["estado"] not in STATUSES:
         abort(400, "Estado de cotización inválido")
-    if data.get("tipo_cotizacion") and data["tipo_cotizacion"] not in QUOTE_TYPES:
-        abort(400, "Tipo de cotización inválido")
     for key in ("solicitud", "fecha"):
         if data[key]:
             try:
@@ -709,6 +706,7 @@ def create():
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
         data = form_data(validate=False)
+        submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = data["tipo_cotizacion"] or "Comercial"
         client_contact_name, client_email, client_phone = request_contact_data()
         with connection() as database:
@@ -717,6 +715,11 @@ def create():
             )
         data["cliente"] = client_name
         validate_quote_data(data)
+        if submitted_quote_type:
+            try:
+                validate_catalog_selections(data)
+            except ValueError as error:
+                abort(400, str(error))
         data["solicitud"] = data["solicitud"] or date.today().isoformat()
         data["vendedor"] = user["display_name"]
         due_date = _validated_due_date(
@@ -779,6 +782,7 @@ def create():
             raise
         flash("Solicitud de cotización registrada")
         return redirect(url_for("quotes.detail", quote_id=quote_id))
+    catalogs = active_catalog_options()
     return render_template(
         "form.html",
         q=None,
@@ -790,9 +794,9 @@ def create():
         title="Nueva solicitud de cotización",
         allowed_statuses=available_statuses,
         is_request_form=True,
-        catalogs=active_catalog_options(),
+        catalogs=catalogs,
         client_options=request_clients(user),
-        quote_types=QUOTE_TYPES,
+        quote_types=catalogs["tipo_cotizacion"],
     )
 
 
@@ -1081,6 +1085,7 @@ def edit(quote_id):
             request.form
         ).issubset(request_only_fields)
         data = form_data(validate=not is_simple_request)
+        submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = (
             data["tipo_cotizacion"]
             or current_data.get("tipo_cotizacion")
@@ -1106,8 +1111,11 @@ def edit(quote_id):
                 "tipo_cotizacion": data["tipo_cotizacion"],
             }
             validate_quote_data(data)
+        catalog_previous = dict(current_data)
+        if not submitted_quote_type:
+            catalog_previous["tipo_cotizacion"] = data["tipo_cotizacion"]
         try:
-            validate_catalog_selections(data, current_data)
+            validate_catalog_selections(data, catalog_previous)
         except ValueError as error:
             abort(400, str(error))
         due_date = (
@@ -1202,6 +1210,7 @@ def edit(quote_id):
             snapshot_quote(database, quote_id, user["id"])
         flash("Cotización actualizada")
         return redirect(url_for("quotes.detail", quote_id=quote_id))
+    catalogs = active_catalog_options()
     return render_template(
         "form.html",
         q=load_quote(quote),
@@ -1215,9 +1224,9 @@ def edit(quote_id):
         title="Editar " + quote["number"],
         allowed_statuses=available_statuses,
         is_request_form=quote["request_status"] == "pendiente_asignacion",
-        catalogs=active_catalog_options(),
+        catalogs=catalogs,
         client_options=request_clients(user, quote["client_id"]),
-        quote_types=QUOTE_TYPES,
+        quote_types=catalogs["tipo_cotizacion"],
     )
 
 

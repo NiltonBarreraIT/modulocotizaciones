@@ -88,6 +88,7 @@ class PhaseOneTests(unittest.TestCase):
                 "022_clients_and_portfolios",
                 "023_quote_client_contact",
                 "024_quote_client_contact_name",
+                "025_quote_types_catalog",
             ],
         )
 

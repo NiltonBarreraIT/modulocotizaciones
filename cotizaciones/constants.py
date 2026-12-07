@@ -18,13 +18,6 @@ FIELDS = [
     ("estado", "Estado", "select"),
 ]
 
-QUOTE_TYPES = (
-    "Referencial",
-    "Comercial",
-    "Técnica-Comercial",
-    "Técnica",
-)
-
 STATUSES = [
     "Referencial",
     "Elaborando cotización",

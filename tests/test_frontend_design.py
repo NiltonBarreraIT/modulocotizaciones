@@ -154,6 +154,8 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('class="catalogs-grid"', page)
         self.assertIn('data-catalog="area"', page)
         self.assertIn('data-catalog="fabrica"', page)
+        self.assertIn('data-catalog="tipo_cotizacion"', page)
+        self.assertIn("Tipos de cotización", page)
         self.assertIn("<th>Nombre</th><th>Estado</th><th>Acciones</th>", page)
 
     def test_empty_installation_explains_the_setup_sequence(self):

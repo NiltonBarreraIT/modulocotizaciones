@@ -20,7 +20,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash
 
 from .auth import admin_required, current_user
-from .catalog_service import CATALOG_TYPES
+from .catalog_service import CATALOG_FIELD_LABELS, CATALOG_TYPES
 from .commercial_service import snapshot_quote
 from .constants import STATUSES
 from .db import INTEGRITY_ERRORS, connection, iso, now
@@ -696,7 +696,7 @@ def catalogs():
                     None,
                     {"id": cursor.lastrowid, "tipo": kind, "valor": value},
                 )
-            flash(f"{CATALOG_TYPES[kind][:-1]} agregada")
+            flash(f"{CATALOG_FIELD_LABELS[kind]} agregado al catálogo")
         except INTEGRITY_ERRORS:
             flash("Esa opción ya existe en el catálogo", "error")
         return redirect(url_for("admin.catalogs"))
