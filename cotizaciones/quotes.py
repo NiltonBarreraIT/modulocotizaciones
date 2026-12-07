@@ -98,6 +98,14 @@ def belongs_to_seller(quote, user):
     return assigned_seller in identities
 
 
+def can_manage_commercial_status(quote, user):
+    if quote["workflow_status"] not in ("aprobada", "enviada"):
+        return False
+    return user["role"] == "admin" or (
+        user["role"] == "usuario" and belongs_to_seller(quote, user)
+    )
+
+
 def delivery_review_deadline(quote):
     delivered_at = dict(quote).get("latest_delivery_at")
     if not delivered_at:
@@ -887,11 +895,7 @@ def detail(quote_id):
         versions=versions,
         deliveries=deliveries,
         estimators=estimators,
-        can_manage_commercial_status=(
-            user["role"] == "usuario"
-            and belongs_to_seller(quote, user)
-            and quote["workflow_status"] in ("aprobada", "enviada")
-        ),
+        can_manage_commercial_status=can_manage_commercial_status(quote, user),
     )
 
 
@@ -949,11 +953,7 @@ def take_request(quote_id):
 def update_commercial_status(quote_id):
     quote = get_quote(quote_id)
     user = current_user()
-    if (
-        user["role"] != "usuario"
-        or not belongs_to_seller(quote, user)
-        or quote["workflow_status"] not in ("aprobada", "enviada")
-    ):
+    if not can_manage_commercial_status(quote, user):
         abort(403)
 
     new_status = request.form.get("estado", "").strip()

@@ -121,7 +121,7 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(breakdown["profit_clp"], Decimal("2500"))
         self.assertEqual(breakdown["final_clp"], Decimal("12500"))
 
-    def test_only_responsible_seller_manages_five_statuses_after_approval(self):
+    def test_responsible_seller_and_admin_manage_five_statuses_after_approval(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token, "Cliente estados")
         with self.app.app_context(), connection() as database:
@@ -250,16 +250,45 @@ class PhaseThreeTests(unittest.TestCase):
             403,
         )
         admin, admin_token = self.login("admin", "AdminPassword123!")
+        admin_detail = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
+        admin_status_form = admin_detail.split(
+            'data-commercial-status-form', 1
+        )[1].split("</form>", 1)[0]
+        for status in ("Referencial", "Activa", "Perdida", "Ganada", "Anulada"):
+            self.assertIn(f'value="{status}"', admin_status_form)
+
+        admin_update = admin.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": admin_token,
+                "estado": "Perdida",
+                "justificacion": "Actualizado a solicitud del vendedor",
+            },
+        )
+        self.assertEqual(admin_update.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            admin_id = database.execute(
+                "SELECT id FROM users WHERE username='admin'"
+            ).fetchone()["id"]
+            saved = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+            audit = database.execute(
+                """SELECT user_id,after FROM audit
+                WHERE quote_id=? AND action='cambiar_estado_comercial'
+                ORDER BY id DESC LIMIT 1""",
+                (quote_id,),
+            ).fetchone()
+        self.assertEqual(saved["estado"], "Perdida")
+        self.assertEqual(audit["user_id"], admin_id)
         self.assertEqual(
-            admin.post(
-                f"/quote/{quote_id}/commercial-status",
-                data={
-                    "csrf": admin_token,
-                    "estado": "Perdida",
-                    "justificacion": "Intento administrativo",
-                },
-            ).status_code,
-            403,
+            json.loads(audit["after"]),
+            {
+                "estado": "Perdida",
+                "justificacion": "Actualizado a solicitud del vendedor",
+            },
         )
 
     def test_seller_cannot_change_commercial_status_before_approval(self):
@@ -276,6 +305,16 @@ class PhaseThreeTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+        admin, admin_token = self.login("admin", "AdminPassword123!")
+        admin_response = admin.post(
+            f"/quote/{quote_id}/commercial-status",
+            data={
+                "csrf": admin_token,
+                "estado": "Activa",
+                "justificacion": "Aún no corresponde",
+            },
+        )
+        self.assertEqual(admin_response.status_code, 403)
         with self.app.app_context(), connection() as database:
             data = json.loads(
                 database.execute(

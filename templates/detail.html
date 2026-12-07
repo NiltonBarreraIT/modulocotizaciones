@@ -41,8 +41,6 @@
     <button>Actualizar estado</button>
   </form>
   {% if q.d.estado=='Ganada' and q.d.get('orden_compra') %}<p class="muted"><b>Orden de compra:</b> {{q.d.orden_compra}}</p>{% endif %}
-  {% elif me.role=='admin' %}
-  <p class="muted"><b>Estado comercial:</b> El vendedor podrá actualizarlo después de la aprobación.</p>
   {% endif %}
   {% if not is_pending_request %}
   {% if me.role=='admin' and q.workflow_status=='en_revision' %}
