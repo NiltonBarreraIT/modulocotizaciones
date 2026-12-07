@@ -245,7 +245,7 @@ def build_quote_pdf(quote, commercial, items):
         canvas.drawString(18 * mm, height - 11 * mm, "ITS")
         canvas.setFont("Helvetica", 8)
         canvas.drawRightString(
-            width - 18 * mm, height - 10.5 * mm, "Gestión de Cotizaciones"
+            width - 18 * mm, height - 10.5 * mm, "Portal Gestión de Cotización"
         )
         canvas.setFillColor(MUTED)
         canvas.setFont("Helvetica", 7.5)

@@ -43,6 +43,8 @@ class FrontendDesignTests(unittest.TestCase):
         page = self.login().get("/dashboard").get_data(as_text=True)
 
         self.assertIn('class="app-header"', page)
+        self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
+        self.assertIn("<span>Portal Gestión de Cotización</span>", page)
         self.assertIn("data-nav-toggle", page)
         self.assertIn('aria-controls="primary-navigation"', page)
         self.assertIn('aria-expanded="false"', page)

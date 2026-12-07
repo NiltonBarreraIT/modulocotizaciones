@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ITS | Cotizaciones</title>
+  <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
   <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261203-actionable-empty-states')}}">
 </head>
@@ -11,7 +11,7 @@
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
   <header class="app-header">
     <a class="brand-link" href="{{url_for('dashboard.dashboard') if me and not me.must_change_password else url_for('auth.login')}}">
-      <strong>ITS</strong><span>Cotizaciones</span>
+      <strong>ITS</strong><span>Portal Gestión de Cotización</span>
     </a>
     {% if me %}
       <button class="nav-toggle secondary" type="button" data-nav-toggle aria-controls="primary-navigation" aria-expanded="false">Menú</button>

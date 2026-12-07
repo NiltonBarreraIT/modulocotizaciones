@@ -1,4 +1,4 @@
-# ITS — Gestión de Cotizaciones
+# ITS — Portal Gestión de Cotización
 
 Aplicación web Flask compatible con PostgreSQL y SQLite, basada en los campos comerciales A–S del libro de Excel entregado. Permite crear, versionar, aprobar y emitir cotizaciones con líneas de productos y servicios, PDF, adjuntos, comentarios, importación histórica, exportación, tablero y auditoría. Los números nuevos son correlativos `ITS-COT-000001`, etc. PostgreSQL es el motor recomendado para producción; SQLite se conserva para desarrollo local y migración de instalaciones existentes.
 
