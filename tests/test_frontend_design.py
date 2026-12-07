@@ -112,6 +112,13 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('data-form-section="requirement"', page)
         self.assertIn("Persona de contacto", page)
         self.assertIn('name="tipo_cotizacion"', page)
+        self.assertIn('name="solicitud" type="date"', page)
+        self.assertIn('readonly aria-readonly="true"', page)
+        self.assertLess(
+            page.index('name="tipo_cotizacion"'),
+            page.index('name="solicitud"'),
+        )
+        self.assertLess(page.index('name="solicitud"'), page.index('name="due_date"'))
         for quote_type in (
             "Referencial",
             "Comercial",

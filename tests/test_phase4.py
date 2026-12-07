@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash
 
 from cotizaciones import create_app
 from cotizaciones.db import connection
+from cotizaciones.deadlines import local_today
 
 
 class PhaseFourTests(unittest.TestCase):
@@ -122,7 +123,9 @@ class PhaseFourTests(unittest.TestCase):
         self.assertTrue(quote["number"].startswith("ITS-SOL-"))
         self.assertEqual(quote["request_status"], "pendiente_asignacion")
         self.assertEqual(data["vendedor"], "vendedor1")
-        self.assertEqual(data["solicitud"], "2026-11-17")
+        with self.app.app_context():
+            expected_request_date = local_today().isoformat()
+        self.assertEqual(data["solicitud"], expected_request_date)
         self.assertEqual(data["estado"], "")
         self.assertEqual(data["tipo_cotizacion"], "Técnica-Comercial")
         self.assertEqual(quote["client_contact_name"], "Camila Cliente")

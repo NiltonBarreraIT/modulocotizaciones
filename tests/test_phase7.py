@@ -231,7 +231,6 @@ class PhaseSevenTests(unittest.TestCase):
             data={
                 "csrf": csrf,
                 "solicitud": request_date,
-                "due_date": due_date,
                 "cliente": name,
                 "descripcion": f"Solicitud para {name}",
                 "client_contact_name": "Contacto Cliente",
@@ -239,7 +238,20 @@ class PhaseSevenTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
-        return int(response.headers["Location"].rsplit("/", 1)[-1])
+        quote_id = int(response.headers["Location"].rsplit("/", 1)[-1])
+        # This helper seeds historical scenarios directly; the public form always
+        # assigns today's request date and does not allow users to change it.
+        with self.app.app_context(), connection() as database:
+            row = database.execute(
+                "SELECT data FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+            data = json.loads(row["data"])
+            data["solicitud"] = request_date
+            database.execute(
+                "UPDATE quotes SET data=?,due_date=? WHERE id=?",
+                (json.dumps(data, ensure_ascii=False), due_date or None, quote_id),
+            )
+        return quote_id
 
     def test_deadline_age_overdue_dashboard_and_filters(self):
         with self.app.app_context():

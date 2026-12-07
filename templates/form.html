@@ -15,8 +15,13 @@
       <div class="form-section-heading"><div><span class="form-section-step">01</span><h2 id="request-section-title">Datos de la solicitud</h2></div><p>Identifica al cliente, responsable y plazo comprometido.</p></div>
     <div class="grid">
       <div>
-        <label for="solicitud">Fecha de solicitud</label>
-        <input id="solicitud" name="solicitud" type="date" value="{{values.get('solicitud','')}}" required>
+        <label for="tipo-cotizacion">Tipo de cotización</label>
+        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
+          <option value="">Seleccionar tipo</option>
+          {% if values.get('tipo_cotizacion') and values.get('tipo_cotizacion') not in quote_types %}<option value="{{values.get('tipo_cotizacion')}}" selected>{{values.get('tipo_cotizacion')}} (valor histórico)</option>{% endif %}
+          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
+        </select>
+        <p class="muted field-help">Clasifica el alcance de la propuesta solicitada.</p>
       </div>
       <div>
         <label for="vendedor-display">Vendedor</label>
@@ -38,18 +43,14 @@
         {% endif %}
       </div>
       <div>
+        <label for="solicitud">Fecha de solicitud</label>
+        <input id="solicitud" name="solicitud" type="date" value="{{values.get('solicitud','')}}" readonly aria-readonly="true" required>
+        <p class="muted field-help">Se asigna automáticamente y no puede modificarse.</p>
+      </div>
+      <div>
         <label for="due-date">Fecha límite de entrega (opcional)</label>
         <input id="due-date" name="due_date" type="date" min="{{values.get('solicitud','')}}" value="{{values.get('due_date','')}}">
         <p class="muted field-help">Si no hay un compromiso de entrega, puede quedar vacía.</p>
-      </div>
-      <div>
-        <label for="tipo-cotizacion">Tipo de cotización</label>
-        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
-          <option value="">Seleccionar tipo</option>
-          {% if values.get('tipo_cotizacion') and values.get('tipo_cotizacion') not in quote_types %}<option value="{{values.get('tipo_cotizacion')}}" selected>{{values.get('tipo_cotizacion')}} (valor histórico)</option>{% endif %}
-          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
-        </select>
-        <p class="muted field-help">Clasifica el alcance de la propuesta solicitada.</p>
       </div>
     </div>
     </section>

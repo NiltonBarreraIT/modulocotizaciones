@@ -8,6 +8,7 @@ from openpyxl import Workbook, load_workbook
 
 from cotizaciones import create_app
 from cotizaciones.db import connection
+from cotizaciones.deadlines import local_today
 from cotizaciones.formatting import format_local_date, format_local_datetime
 
 
@@ -128,7 +129,9 @@ class PhaseZeroTests(unittest.TestCase):
             },
         )
         detail = client.get(response.headers["Location"]).get_data(as_text=True)
-        self.assertIn("17-11-2026", detail)
+        with self.app.app_context():
+            displayed_request_date = format_local_date(local_today().isoformat())
+        self.assertIn(displayed_request_date, detail)
         self.assertNotIn("+00:00", detail)
 
     def test_export_neutralizes_spreadsheet_formulas(self):

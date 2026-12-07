@@ -30,7 +30,12 @@ from .constants import (
     STATUSES,
 )
 from .db import connection, iso
-from .deadlines import overdue_sql_condition, overdue_sql_parameters, quote_timing
+from .deadlines import (
+    local_today,
+    overdue_sql_condition,
+    overdue_sql_parameters,
+    quote_timing,
+)
 from .formatting import format_local_date, format_local_datetime
 from .numbering import next_correlative, quote_number
 
@@ -706,6 +711,7 @@ def create():
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
         data = form_data(validate=False)
+        data["solicitud"] = local_today().isoformat()
         submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = data["tipo_cotizacion"] or "Comercial"
         client_contact_name, client_email, client_phone = request_contact_data()
@@ -720,7 +726,6 @@ def create():
                 validate_catalog_selections(data)
             except ValueError as error:
                 abort(400, str(error))
-        data["solicitud"] = data["solicitud"] or date.today().isoformat()
         data["vendedor"] = user["display_name"]
         due_date = _validated_due_date(
             request.form.get("due_date", "").strip(), data["solicitud"]
@@ -787,7 +792,7 @@ def create():
         "form.html",
         q=None,
         values={
-            "solicitud": date.today().isoformat(),
+            "solicitud": local_today().isoformat(),
             "vendedor": user["display_name"],
             "due_date": "",
         },
@@ -1085,6 +1090,7 @@ def edit(quote_id):
             request.form
         ).issubset(request_only_fields)
         data = form_data(validate=not is_simple_request)
+        data["solicitud"] = current_data.get("solicitud", "")
         submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = (
             data["tipo_cotizacion"]
@@ -1104,7 +1110,7 @@ def edit(quote_id):
                     database, user, data["cliente"]
                 )
             data = current_data | {
-                "solicitud": data["solicitud"] or current_data.get("solicitud", ""),
+                "solicitud": current_data.get("solicitud", ""),
                 "vendedor": current_data.get("vendedor", user["username"]),
                 "cliente": client_name,
                 "descripcion": data["descripcion"],
