@@ -67,6 +67,12 @@ class ClientPortfolioTests(unittest.TestCase):
 
     def test_admin_assigns_clients_and_server_enforces_portfolio(self):
         admin, token = self.login("admin", "AdminPassword123!")
+        listing = admin.get("/clients").get_data(as_text=True)
+        self.assertIn('href="/clients/new">Agregar cliente</a>', listing)
+        self.assertNotIn('name="seller_ids"', listing)
+        form = admin.get("/clients/new").get_data(as_text=True)
+        self.assertIn('name="seller_ids"', form)
+        self.assertIn('href="/clients">Volver</a>', form)
         with self.app.app_context(), connection() as database:
             sellers = database.execute(
                 "SELECT id,username FROM users WHERE username LIKE 'seller%'"

@@ -143,6 +143,7 @@ def _seller_options(database):
 
 
 @bp.route("/clients", methods=["GET", "POST"])
+@bp.get("/clients/new", endpoint="new_client")
 @admin_required
 def clients():
     actor = current_user()
@@ -182,6 +183,20 @@ def clients():
             return redirect(url_for("admin.clients"))
         except INTEGRITY_ERRORS:
             flash("Ya existe un cliente con esa razón social o RUT", "error")
+            with connection() as database:
+                sellers = _seller_options(database)
+            return render_template(
+                "client_new.html",
+                sellers=sellers,
+                name=name,
+                tax_id=tax_id,
+                seller_ids=seller_ids,
+            )
+
+    if request.endpoint == "admin.new_client":
+        with connection() as database:
+            sellers = _seller_options(database)
+        return render_template("client_new.html", sellers=sellers, seller_ids=())
 
     search = request.args.get("q", "").strip()[:200]
     status = request.args.get("status", "")

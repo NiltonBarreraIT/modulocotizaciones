@@ -8,6 +8,7 @@
     </div>
     <span class="pill">{{clients|length}} {{'resultado(s)' if filtered else 'clientes'}}</span>
   </div>
+  <a class="btn" href="{{url_for('admin.new_client')}}">Agregar cliente</a>
 </section>
 <section class="surface">
   <form action="{{url_for('admin.clients')}}" method="get" role="search" aria-label="Buscar clientes">
@@ -31,31 +32,10 @@
           <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id)}}">Editar</a></td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="5"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p><a href="#create-client">Agregar cliente</a>{% endif %}</div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="5"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p>{% endif %}</div></td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-</section>
-
-<section class="surface form-section" id="create-client">
-  <h2>Agregar cliente</h2>
-  <p class="muted">Puede asignar uno o varios vendedores ahora y modificar la cartera más adelante.</p>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{csrf}}">
-    <div class="grid">
-      <div><label for="name">Razón social</label><input id="name" name="name" maxlength="200" required></div>
-      <div><label for="tax-id">RUT (opcional)</label><input id="tax-id" name="tax_id" maxlength="30" placeholder="76.123.456-7"></div>
-      <fieldset class="wide seller-picker">
-        <legend>Vendedores asociados</legend>
-        {% for seller in sellers %}
-          <label><input type="checkbox" name="seller_ids" value="{{seller.id}}"> <span>{{seller.display_name}}{% if seller.email %} <small>{{seller.email}}</small>{% endif %}</span></label>
-        {% else %}
-          <p class="muted">Primero crea un usuario con rol vendedor en <a href="{{url_for('admin.users')}}">Usuarios</a>.</p>
-        {% endfor %}
-      </fieldset>
-    </div>
-    <div class="form-actions"><a class="btn secondary" href="{{url_for('admin.panel')}}">Volver</a><button>Crear cliente</button></div>
-  </form>
 </section>
 {% endblock %}

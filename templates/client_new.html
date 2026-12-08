@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="surface" aria-labelledby="new-client-heading">
+  <h1 id="new-client-heading">Agregar cliente</h1>
+  <p class="muted">Puedes asociar vendedores ahora o modificar la cartera más adelante.</p>
+  <form method="post" action="{{url_for('admin.clients')}}">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <div class="grid">
+      <div><label for="name">Razón social</label><input id="name" name="name" value="{{name|default('')}}" maxlength="200" required></div>
+      <div><label for="tax-id">RUT (opcional)</label><input id="tax-id" name="tax_id" value="{{tax_id|default('')}}" maxlength="30" placeholder="76.123.456-7"></div>
+      <fieldset class="wide seller-picker">
+        <legend>Vendedores asociados</legend>
+        {% for seller in sellers %}
+          <label><input type="checkbox" name="seller_ids" value="{{seller.id}}"{% if seller.id in seller_ids %} checked{% endif %}> <span>{{seller.display_name}}{% if seller.email %} <small>{{seller.email}}</small>{% endif %}</span></label>
+        {% else %}
+          <p class="muted">Primero crea un usuario con rol vendedor en <a href="{{url_for('admin.users')}}">Usuarios</a>.</p>
+        {% endfor %}
+      </fieldset>
+    </div>
+    <div class="form-actions"><a class="btn secondary" href="{{url_for('admin.clients')}}">Volver</a><button>Crear cliente</button></div>
+  </form>
+</section>
+{% endblock %}
