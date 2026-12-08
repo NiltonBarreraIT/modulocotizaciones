@@ -47,7 +47,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
         self.assertIn("20261207-multi-attachments", page)
-        self.assertIn("app.js?v=20261207-commercial-statuses", page)
+        self.assertIn("app.js?v=20261207-order-reference", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
         self.assertIn("data-nav-toggle", page)
@@ -131,6 +131,12 @@ class FrontendDesignTests(unittest.TestCase):
             "Técnica",
         ):
             self.assertIn(f'value="{quote_type}"', page)
+
+    def test_won_status_requests_the_order_reference(self):
+        script = self.app.test_client().get("/static/app.js").get_data(as_text=True)
+
+        self.assertIn("Ingrese la referencia de la orden", script)
+        self.assertNotIn("Ingrese orden de compra", script)
 
     def test_quote_list_shows_quotation_type_column(self):
         page = self.login().get("/").get_data(as_text=True)

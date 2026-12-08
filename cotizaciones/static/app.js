@@ -200,7 +200,7 @@
     reason.required = status.value !== currentStatus;
     reasonLabel.textContent = isAwarded ? "Orden de compra" : "Justificación del cambio";
     reason.placeholder = isAwarded
-      ? "Ingrese orden de compra"
+      ? "Ingrese la referencia de la orden"
       : "Ingrese la justificación del cambio";
   };
   status.addEventListener("change", syncRequirement);
