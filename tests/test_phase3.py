@@ -818,6 +818,7 @@ class PhaseThreeTests(unittest.TestCase):
             302,
         )
         owner_detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn('href="/approvals"', owner_detail)
         self.assertNotIn("Solicitar aprobación", owner_detail)
         forbidden = owner.post(
             f"/quote/{quote_id}/workflow",
@@ -826,6 +827,7 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(forbidden.status_code, 403)
 
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn('href="/approvals"', estimator_detail)
         self.assertIn("Solicitar aprobación", estimator_detail)
         submitted = estimator.post(
             f"/quote/{quote_id}/workflow",
@@ -897,6 +899,7 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Sin envíos registrados", history)
         self.assertNotIn(f'href="/quote/{quote_id}"', history)
         record = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn('href="/approvals"', record)
         self.assertNotIn("Marcar enviada", record)
         self.assertNotIn("Reabrir borrador", record)
         estimator_approvals = estimator.get("/approvals").get_data(as_text=True)
