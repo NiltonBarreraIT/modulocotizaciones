@@ -777,6 +777,55 @@ def edit_user(user_id):
     return render_template("user_edit.html", edited_user=user, roles=roles)
 
 
+@bp.post("/users/<int:user_id>/delete")
+@admin_required
+def delete_user(user_id):
+    actor = current_user()
+    if user_id == actor["id"]:
+        abort(403, "No puedes eliminar tu propia cuenta")
+    try:
+        with connection() as database:
+            database.execute("BEGIN IMMEDIATE")
+            user = database.execute(
+                """SELECT u.username,
+                    (EXISTS (SELECT 1 FROM quotes
+                             WHERE u.id IN (owner_id, estimator_id, approved_by))
+                     OR EXISTS (SELECT 1 FROM quote_commercial
+                                WHERE u.id IN (shared_user_id, technical_support_user_id))
+                     OR EXISTS (SELECT 1 FROM quote_versions WHERE user_id=u.id)
+                     OR EXISTS (SELECT 1 FROM quote_comments WHERE user_id=u.id)
+                     OR EXISTS (SELECT 1 FROM quote_attachments WHERE user_id=u.id)
+                     OR EXISTS (SELECT 1 FROM quote_deliveries WHERE delivered_by=u.id)
+                     OR EXISTS (SELECT 1 FROM audit WHERE user_id=u.id)
+                     OR EXISTS (SELECT 1 FROM client_sellers WHERE user_id=u.id)
+                     OR EXISTS (SELECT 1 FROM import_batches WHERE user_id=u.id)
+                    ) AS linked
+                FROM users AS u WHERE u.id=?""",
+                (user_id,),
+            ).fetchone()
+            if not user:
+                abort(404)
+            if user["linked"]:
+                flash(
+                    "No se puede eliminar: el usuario tiene vínculos o actividad registrada",
+                    "error",
+                )
+                return redirect(url_for("admin.users"))
+            database.execute("DELETE FROM users WHERE id=?", (user_id,))
+            _audit_catalog(
+                database,
+                actor["id"],
+                "eliminar_usuario",
+                {"id": user_id, "username": user["username"]},
+                None,
+            )
+    except INTEGRITY_ERRORS:
+        flash("El usuario tiene vínculos y no se puede eliminar", "error")
+    else:
+        flash("Usuario eliminado")
+    return redirect(url_for("admin.users"))
+
+
 @bp.route("/users/<int:user_id>/role", methods=["POST"])
 @admin_required
 def update_user_role(user_id):

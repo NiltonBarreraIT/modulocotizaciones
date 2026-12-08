@@ -22,7 +22,23 @@
           <td>{{u.phone or 'Sin registrar'}}</td>
           <td><span class="pill">{{u.role_name}}</span></td>
           <td>{% if u.must_change_password %}<span class="pill lock">Cambio pendiente</span>{% else %}<span class="pill open">Configurada</span>{% endif %}</td>
-          <td><a class="btn secondary" href="{{url_for('admin.edit_user',user_id=u.id)}}">Editar</a></td>
+          <td>
+            <a class="btn secondary" href="{{url_for('admin.edit_user',user_id=u.id)}}">Editar</a>
+            {% if u.id != me.id %}
+            <button type="button" class="reject-button" popovertarget="delete-user-{{u.id}}">Eliminar</button>
+            <div id="delete-user-{{u.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="delete-user-title-{{u.id}}">
+              <h2 id="delete-user-title-{{u.id}}">Eliminar usuario</h2>
+              <p>Se eliminará la cuenta de <strong>{{u.email or u.username}}</strong>. Esta acción es permanente.</p>
+              <form method="post" action="{{url_for('admin.delete_user',user_id=u.id)}}">
+                <input type="hidden" name="csrf" value="{{csrf}}">
+                <div class="approval-decision-buttons">
+                  <button type="button" class="secondary" popovertarget="delete-user-{{u.id}}" popovertargetaction="hide" autofocus>Cancelar</button>
+                  <button type="submit" class="reject-button">Eliminar usuario</button>
+                </div>
+              </form>
+            </div>
+            {% endif %}
+          </td>
         </tr>
       {% else %}
         <tr><td colspan="6"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p></div></td></tr>

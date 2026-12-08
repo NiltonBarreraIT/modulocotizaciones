@@ -159,6 +159,45 @@ class PhaseOneTests(unittest.TestCase):
         self.assertEqual(admin.get(quote_path).status_code, 200)
         self.assertEqual(other.get("/users").status_code, 403)
 
+    def test_user_deletion_protects_account_and_history(self):
+        admin, token = self.login("admin", "AdminPassword123!")
+        with self.app.app_context(), connection() as database:
+            admin_id = database.execute(
+                "SELECT id FROM users WHERE username='admin'"
+            ).fetchone()[0]
+            free_id = database.execute(
+                "INSERT INTO users(username,password_hash,role) VALUES('nuevo','hash','usuario')"
+            ).lastrowid
+            linked_id = database.execute(
+                "INSERT INTO users(username,password_hash,role) VALUES('vinculado','hash','usuario')"
+            ).lastrowid
+            database.execute(
+                "INSERT INTO audit(user_id,action,at) VALUES(?,?,?)",
+                (linked_id, "actividad", iso()),
+            )
+        page = admin.get("/users").get_data(as_text=True)
+        self.assertIn(f'popovertarget="delete-user-{free_id}"', page)
+        self.assertNotIn(f'popovertarget="delete-user-{admin_id}"', page)
+        self.assertEqual(admin.post(
+            f"/users/{admin_id}/delete", data={"csrf": token}
+        ).status_code, 403)
+        blocked = admin.post(
+            f"/users/{linked_id}/delete", data={"csrf": token}, follow_redirects=True
+        )
+        self.assertIn("vínculos o actividad registrada", blocked.get_data(as_text=True))
+        removed = admin.post(f"/users/{free_id}/delete", data={"csrf": token})
+        self.assertEqual(removed.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            self.assertIsNone(database.execute(
+                "SELECT id FROM users WHERE id=?", (free_id,)
+            ).fetchone())
+            self.assertIsNotNone(database.execute(
+                "SELECT id FROM users WHERE id=?", (linked_id,)
+            ).fetchone())
+            self.assertEqual(database.execute(
+                "SELECT user_id FROM audit WHERE action='eliminar_usuario'"
+            ).fetchone()[0], admin_id)
+
     def test_commercial_manager_has_approvals_but_no_system_administration(self):
         admin, token = self.login("admin", "AdminPassword123!")
         created_role = admin.post(
@@ -192,6 +231,8 @@ class PhaseOneTests(unittest.TestCase):
             "/catalogs/roles",
             data={"csrf": manager_token, "code": "superadmin", "name": "Cambio"},
         )
+        self.assertEqual(denied.status_code, 403)
+        denied = manager.post("/users/1/delete", data={"csrf": manager_token})
         self.assertEqual(denied.status_code, 403)
 
     def test_admin_creates_and_updates_complete_user_profile(self):
