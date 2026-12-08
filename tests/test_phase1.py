@@ -185,7 +185,7 @@ class PhaseOneTests(unittest.TestCase):
         blocked = admin.post(
             f"/users/{linked_id}/delete", data={"csrf": token}, follow_redirects=True
         )
-        self.assertIn("vínculos o actividad registrada", blocked.get_data(as_text=True))
+        self.assertIn("actividad registrada en el historial", blocked.get_data(as_text=True))
         removed = admin.post(f"/users/{free_id}/delete", data={"csrf": token})
         self.assertEqual(removed.status_code, 302)
         with self.app.app_context(), connection() as database:
