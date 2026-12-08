@@ -774,6 +774,31 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Corregir el plazo", detail)
         self.assertIn("Solicitar aprobación", detail)
 
+        resubmitted = admin.post(workflow_url, data={"csrf": token, "action": "submit"})
+        self.assertEqual(resubmitted.status_code, 302)
+        rejected = admin.post(
+            workflow_url,
+            data={"csrf": token, "action": "reject", "reason": "Operación no rentable"},
+        )
+        self.assertEqual(rejected.status_code, 302)
+        detail = estimator.get(detail_url).get_data(as_text=True)
+        self.assertIn("Cerrada por rechazo", detail)
+        self.assertIn("Operación no rentable", detail)
+        self.assertNotIn("Solicitar aprobación", detail)
+        self.assertNotIn("Entregar oferta al vendedor", detail)
+        for path in ("edit", "commercial"):
+            for client in (estimator, admin):
+                self.assertEqual(client.get(f"{detail_url}/{path}").status_code, 403)
+        for action in ("submit", "reopen", "send"):
+            response = admin.post(workflow_url, data={"csrf": token, "action": action})
+            self.assertEqual(response.status_code, 403)
+        with estimator.session_transaction() as session:
+            estimator_token = session["csrf"]
+        delivery = estimator.post(
+            f"{detail_url}/deliver", data={"csrf": estimator_token}
+        )
+        self.assertEqual(delivery.status_code, 403)
+
     def test_approval_workflow_locks_and_sends_approved_version(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token)

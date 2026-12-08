@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
-{% set show_record_management = me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval)) %}
+{% set is_rejected = q.workflow_status == 'rechazada' %}
+{% set show_record_management = not is_rejected and (me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval))) %}
 <section class="panel quote-record" data-quote-header>
   <div class="quote-record-heading">
     <div class="quote-record-identity">
@@ -11,7 +12,7 @@
       <p class="muted">Creada: {{q.created_at|local_datetime}} | Versión: {{q.version}}{% if me.role=='cotizador' and q.estimator_id==me.id %} | Edición asignada al cotizador{% elif me.role=='admin' %} | Acceso administrativo{% elif me.role=='usuario' %} | Acceso de solo lectura{% endif %}</p>
     </div>
     <div class="quote-record-status" aria-label="Estado de la cotización">
-      <span class="pill {{'open' if can_edit else 'lock'}}">{{'Edición habilitada' if can_edit else 'Solo lectura' if me.role=='usuario' else 'Edición bloqueada'}}</span>
+      <span class="pill {{'open' if can_edit else 'lock'}}">{{'Cerrada por rechazo' if is_rejected else 'Edición habilitada' if can_edit else 'Solo lectura' if me.role=='usuario' else 'Edición bloqueada'}}</span>
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
       {% if not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
@@ -143,7 +144,7 @@
 {% if q.request_status in ['en_cotizacion','requiere_informacion','entregada','en_correccion'] %}
 <section class="panel offer-flow-panel">
   <div class="record-section-heading"><h2>Flujo de oferta comercial</h2><p>Entrega, descarga y solicitudes de corrección de la oferta.</p></div>
-  {% if me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
+  {% if not is_rejected and me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
   <div class="compare">
     <form method="post" enctype="multipart/form-data" action="{{url_for('commercial.deliver_offer',quote_id=q.id)}}">
       <input type="hidden" name="csrf" value="{{csrf}}">

@@ -8,7 +8,7 @@
   <dl>
     {% if me.role == 'admin' %}
     <dt>Aprobar</dt><dd>Autoriza esta versión y habilita Marcar enviada.</dd>
-    <dt>Rechazar</dt><dd>Registra el rechazo y el motivo. El cotizador puede corregir y reenviar la oferta.</dd>
+    <dt>Rechazar</dt><dd>Cierra la cotización y registra el motivo. El expediente queda disponible para consulta.</dd>
     <dt>Devolver</dt><dd>Vuelve la oferta a borrador con una observación para el cotizador.</dd>
     {% endif %}
     <dt>Marcar enviada</dt><dd>Registra la entrega al vendedor y cambia el estado comercial a Activa.</dd>
@@ -54,6 +54,7 @@
                   <input type="hidden" name="csrf" value="{{csrf}}">
                   <input type="hidden" name="action" value="{{action}}">
                   <label id="{{action}}-label-{{q.id}}" for="{{action}}-reason-{{q.id}}">{{prompt}}</label>
+                  {% if action == 'reject' %}<p class="muted">La cotización quedará cerrada. Para pedir ajustes, usa Devolver.</p>{% endif %}
                   <textarea id="{{action}}-reason-{{q.id}}" name="reason" rows="4" maxlength="1000" required autofocus></textarea>
                   <div class="approval-decision-buttons">
                     <button type="button" popovertarget="{{action}}-quote-{{q.id}}" popovertargetaction="hide" class="secondary">Cancelar</button>

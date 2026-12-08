@@ -83,11 +83,11 @@ def live_revision():
 
 
 def editable(quote, user):
-    if quote["request_status"] == "entregada":
+    if quote["request_status"] == "entregada" or quote["workflow_status"] == "rechazada":
         return False
     if user["role"] == "admin":
         return True
-    if quote["workflow_status"] not in ("borrador", "rechazada"):
+    if quote["workflow_status"] != "borrador":
         return False
     if user["role"] == "cotizador":
         return quote["estimator_id"] == user["id"]
@@ -97,7 +97,7 @@ def editable(quote, user):
 def can_request_approval(quote, user):
     return (
         quote["request_status"] != "pendiente_asignacion"
-        and quote["workflow_status"] in ("borrador", "rechazada")
+        and quote["workflow_status"] == "borrador"
         and editable(quote, user)
     )
 
@@ -470,6 +470,14 @@ def build_audit_events(rows):
             }.get(new_status, "Actualizó el flujo de aprobación")
             if new_status == "borrador" and after.get("action") == "return":
                 event["summary"] = "Devolvió la cotización al cotizador"
+            if new_status == "rechazada" and after.get("reason"):
+                event["changes"].append(
+                    {
+                        "label": "Motivo del rechazo",
+                        "before": "",
+                        "after": after["reason"],
+                    }
+                )
             event["changes"].append(
                 {
                     "label": "Flujo de aprobación",
@@ -977,7 +985,7 @@ def take_request(quote_id):
             """UPDATE quotes SET estimator_id=?,taken_at=?,
             request_status='en_cotizacion'
             WHERE id=? AND request_status='pendiente_asignacion'
-            AND estimator_id IS NULL""",
+            AND estimator_id IS NULL AND workflow_status!='rechazada'""",
             (user["id"], timestamp, quote_id),
         )
         if cursor.rowcount != 1:
@@ -1095,6 +1103,8 @@ def reassign_request(quote_id):
         ).fetchone()
         if not quote:
             abort(404)
+        if quote["workflow_status"] == "rechazada":
+            abort(403, "La cotización fue cerrada por rechazo")
         if estimator_id == quote["estimator_id"]:
             return redirect(url_for("quotes.detail", quote_id=quote_id))
         estimator = None

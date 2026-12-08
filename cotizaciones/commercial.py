@@ -140,7 +140,7 @@ def commercial_offer_template():
 def deliver_offer(quote_id):
     quote = get_quote(quote_id)
     user = current_user()
-    if not _assigned_estimator(quote, user):
+    if quote["workflow_status"] == "rechazada" or not _assigned_estimator(quote, user):
         abort(403)
     attachment = store_attachment(
         request.files.get("file"), required=True, allowed_extensions={".docx"}
@@ -156,6 +156,7 @@ def deliver_offer(quote_id):
             if (
                 not fresh
                 or fresh["estimator_id"] != user["id"]
+                or fresh["workflow_status"] == "rechazada"
                 or fresh["request_status"] not in ("en_cotizacion", "en_correccion")
             ):
                 abort(409, "La solicitud ya no está disponible para entrega")
@@ -215,6 +216,8 @@ def deliver_offer(quote_id):
 def request_workflow(quote_id):
     quote = get_quote(quote_id)
     user = current_user()
+    if quote["workflow_status"] == "rechazada":
+        abort(403, "La cotización fue cerrada por rechazo")
     action = request.form.get("action", "")
     body = request.form.get("body", "").strip()
     if not body:
@@ -246,6 +249,7 @@ def request_workflow(quote_id):
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
             """SELECT quotes.request_status,quotes.estimator_id,quotes.owner_id,
+            quotes.workflow_status,
             quotes.data,(SELECT delivered_at FROM quote_deliveries
             WHERE quote_deliveries.quote_id=quotes.id
             ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at
@@ -254,6 +258,8 @@ def request_workflow(quote_id):
         ).fetchone()
         if not fresh or fresh["request_status"] != quote["request_status"]:
             abort(409, "La solicitud cambió antes de guardar")
+        if fresh["workflow_status"] == "rechazada":
+            abort(403, "La cotización fue cerrada por rechazo")
         if action == "correction" and not can_request_correction(fresh, user):
             abort(403, "El plazo de 24 horas para solicitar correcciones venció")
         if action == "correction":
@@ -397,6 +403,9 @@ def workflow(quote_id):
             "SELECT * FROM quotes WHERE id=?", (quote_id,)
         ).fetchone()
         old_status = fresh["workflow_status"]
+        if old_status == "rechazada":
+            abort(403, "La cotización fue cerrada por rechazo")
+        reason = request.form.get("reason", "").strip()
         updates = {
             "approved_by": fresh["approved_by"],
             "approved_at": fresh["approved_at"],
@@ -406,7 +415,7 @@ def workflow(quote_id):
         quote_data = json.loads(fresh["data"])
         new_request_status = fresh["request_status"]
         if action == "submit":
-            if old_status not in ("borrador", "rechazada"):
+            if old_status != "borrador":
                 abort(400, "Solo los borradores pueden enviarse a revisión")
             if not can_request_approval(fresh, user):
                 abort(403, "No tiene permiso para enviar esta cotización a revisión")
@@ -419,7 +428,7 @@ def workflow(quote_id):
         elif action in ("approve", "reject"):
             if user["role"] != "admin" or old_status != "en_revision":
                 abort(403)
-            if action == "reject" and not request.form.get("reason", "").strip():
+            if action == "reject" and not reason:
                 abort(400, "Debe indicar el motivo del rechazo")
             new_status = "aprobada" if action == "approve" else "rechazada"
             if action == "approve":
@@ -461,7 +470,7 @@ def workflow(quote_id):
                 action == "return" and old_status != "en_revision"
             ):
                 abort(403)
-            if action == "return" and not request.form.get("reason", "").strip():
+            if action == "return" and not reason:
                 abort(400, "Debe indicar qué debe corregir el cotizador")
             new_status = "borrador"
             updates = {
@@ -504,12 +513,15 @@ def workflow(quote_id):
                 iso(),
                 json.dumps({"workflow_status": old_status}),
                 json.dumps(
-                    {"workflow_status": new_status, "version": fresh["version"],
-                     "action": action}
+                    {
+                        "workflow_status": new_status,
+                        "version": fresh["version"],
+                        "action": action,
+                    }
+                    | ({"reason": reason[:1000]} if action == "reject" else {})
                 ),
             ),
         )
-        reason = request.form.get("reason", "").strip()
         if reason:
             database.execute(
                 """INSERT INTO quote_comments(
