@@ -729,6 +729,8 @@ class PhaseThreeTests(unittest.TestCase):
         )[0]
         self.assertEqual(timeline.count("<time datetime="), 5)
         self.assertEqual(timeline.count('<button class="quote-milestone-trigger"'), 6)
+        self.assertEqual(timeline.count('class="quote-milestone-label"'), 6)
+        self.assertIn('id="milestone-label-review">Envío a revisión</span>', timeline)
         self.assertEqual(timeline.count('role="tooltip" hidden'), 6)
         self.assertIn("Desde revisión hasta entrega", timeline)
         with self.app.app_context(), connection() as database:

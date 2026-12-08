@@ -1537,7 +1537,6 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   position: relative;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  max-width: 36rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1546,7 +1545,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .quote-milestones::before {
   content: "";
   position: absolute;
-  top: 50%;
+  top: 22px;
   inset-inline: 8.333%;
   border-top: 2px solid #d3e5ed;
 }
@@ -1554,7 +1553,23 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .quote-milestone {
   position: relative;
   display: grid;
+  align-content: start;
   justify-items: center;
+  gap: 7px;
+}
+
+.quote-milestone-label {
+  padding-inline: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-muted);
+}
+
+.quote-milestone-complete .quote-milestone-label {
+  color: var(--its-navy);
 }
 
 .quote-milestone-trigger {
@@ -1629,6 +1644,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 @media (max-width: 650px) {
   .quote-timeline { padding: 18px 12px 0; }
   .quote-milestone { position: static; }
+  .quote-milestone-label { font-size: .6875rem; }
   .quote-milestone-trigger { position: relative; width: min(100%, 44px); }
   .quote-milestone .quote-milestone-tooltip:not([hidden]) {
     right: auto;

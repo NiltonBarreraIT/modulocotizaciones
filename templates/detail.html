@@ -65,10 +65,18 @@
   {% endif %}
   </div>{% endif %}
   <section class="quote-timeline" data-quote-timeline aria-label="Seguimiento de la cotización">
+    {% set milestone_labels = {
+      'received': 'Solicitud ingresada',
+      'taken': 'Solicitud tomada',
+      'general': 'Datos generales',
+      'detail': 'Detalle de oferta',
+      'review': 'Envío a revisión',
+      'delivered': 'Entrega al vendedor'
+    } %}
     <ol class="quote-milestones" role="list">
       {% for milestone in milestones %}
       <li class="quote-milestone{% if milestone.at %} quote-milestone-complete{% endif %}">
-        <button class="quote-milestone-trigger" type="button" aria-label="{{milestone.label}}"
+        <button class="quote-milestone-trigger" type="button" aria-labelledby="milestone-label-{{milestone.key}}"
           aria-describedby="milestone-{{milestone.key}}" aria-expanded="false">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -87,6 +95,7 @@
             {% endif %}
           </svg>
         </button>
+        <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
         <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
           <strong>{{milestone.label}}</strong>
           {% if milestone.at %}
