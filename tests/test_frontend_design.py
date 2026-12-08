@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("20261208-password-reset", page)
+        self.assertIn("theme.css?v=20261208-quote-timeline", page)
         self.assertIn("app.js?v=20261208-password-reset", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)

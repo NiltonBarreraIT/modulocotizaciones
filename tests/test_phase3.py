@@ -441,7 +441,9 @@ class PhaseThreeTests(unittest.TestCase):
         )
         self.assertEqual(detail.count("Negocio compartido con"), 1)
         general_form = client.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
-        self.assertIn('id="fecha" name="fecha" type="date"', general_form)
+        self.assertNotIn('name="fecha"', general_form)
+        self.assertNotIn('name="solicitud"', general_form)
+        self.assertIn('name="due_date"', general_form)
         self.assertIn('value="Ana Comercial" readonly', general_form)
         for key in ("clp", "usd", "eur", "margen", "utilidad_usd", "estado"):
             self.assertNotIn(f'<label for="{key}">', general_form)
@@ -553,6 +555,12 @@ class PhaseThreeTests(unittest.TestCase):
         data = json.loads(quote["data"])
         self.assertEqual(data["descripcion"], "Descripción actualizada")
         self.assertEqual(data["vendedor"], "Ana Comercial")
+        detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertLess(
+            detail.index("Seguimiento de la cotización"), detail.index("Ficha técnica")
+        )
+        self.assertIn("Datos comerciales guardados", detail)
+        self.assertIn("actualizó los datos comerciales", detail)
 
     def test_detail_only_shows_values_for_selected_clp_currency(self):
         owner, owner_token = self.login()
@@ -635,8 +643,11 @@ class PhaseThreeTests(unittest.TestCase):
     def test_approval_workflow_locks_and_sends_approved_version(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token)
-        self.assign_estimator(quote_id)
         estimator, estimator_token = self.login("estimator")
+        taken = estimator.post(
+            f"/quote/{quote_id}/take", data={"csrf": estimator_token}
+        )
+        self.assertEqual(taken.status_code, 302)
         self.assertEqual(
             self.save_commercial(
                 estimator,
@@ -709,6 +720,12 @@ class PhaseThreeTests(unittest.TestCase):
             data={"csrf": estimator_token, "action": "send"},
         )
         self.assertEqual(sent.status_code, 302)
+        delivered_detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
+        timeline = delivered_detail.split("data-quote-timeline", 1)[1].split(
+            "</section>", 1
+        )[0]
+        self.assertEqual(timeline.count("<time datetime="), 5)
+        self.assertIn("Desde revisión hasta entrega", timeline)
         with self.app.app_context(), connection() as database:
             status = database.execute(
                 """SELECT workflow_status,request_status,data

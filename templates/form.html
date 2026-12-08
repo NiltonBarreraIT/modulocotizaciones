@@ -109,9 +109,7 @@
       {% for key,label,kind in fields %}
       <div class="{{'wide' if kind=='textarea' else ''}}">
         <label for="{{key}}">{{label}}</label>
-        {% if key == 'fecha' %}
-          <input id="{{key}}" name="{{key}}" type="date" value="{{values.get(key,'')}}" readonly>
-        {% elif key == 'vendedor' %}
+        {% if key == 'vendedor' %}
           <input id="{{key}}" type="text" value="{{values.get(key,'')}}" readonly>
         {% elif kind=='textarea' %}
           <textarea id="{{key}}" name="{{key}}" rows="3" {{'required' if key in ['cliente','descripcion'] else ''}}>{{values.get(key,'')}}</textarea>

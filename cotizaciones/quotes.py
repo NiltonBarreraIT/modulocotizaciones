@@ -44,6 +44,7 @@ from .deadlines import (
 )
 from .formatting import format_local_date, format_local_datetime
 from .numbering import next_correlative, quote_number
+from .quote_timeline import build_quote_timeline
 
 bp = Blueprint("quotes", __name__)
 FIELD_LABELS = {key: label for key, label, _ in FIELDS}
@@ -56,6 +57,7 @@ COMMERCIAL_SUMMARY_FIELDS = {
     "utilidad_usd",
     "estado",
 }
+GENERAL_EDIT_READ_ONLY_FIELDS = COMMERCIAL_SUMMARY_FIELDS | {"solicitud", "vendedor"}
 
 
 @bp.get("/live/revision")
@@ -344,6 +346,9 @@ def build_audit_events(rows):
         "crear_solicitud": "Creó la solicitud",
         "importar": "Importó la cotización",
         "editar": "Actualizó los datos de la solicitud",
+        "editar_solicitud": "Actualizó los datos de la solicitud",
+        "guardar_datos_comerciales": "Guardó el formulario de datos comerciales",
+        "editar_datos_comerciales": "Actualizó los datos comerciales",
         "editar_comercial": "Actualizó el detalle comercial",
         "tomar_solicitud": "Tomó la solicitud",
         "solicitar_informacion": "Solicitó información adicional",
@@ -361,7 +366,11 @@ def build_audit_events(rows):
         event["summary"] = action_summaries.get(
             row["action"], "Registró una actualización"
         )
-        if row["action"] == "editar":
+        if row["action"] in (
+            "editar",
+            "editar_solicitud",
+            "editar_datos_comerciales",
+        ):
             before = json.loads(row["before"] or "{}")
             after = json.loads(row["after"] or "{}")
             if before.get("tipo_cotizacion", "") != after.get(
@@ -840,6 +849,20 @@ def detail(quote_id):
             WHERE quote_id=? ORDER BY audit.id DESC LIMIT 100""",
             (quote_id,),
         ).fetchall()
+        timeline_rows = database.execute(
+            """SELECT audit.action,audit.at,audit.user_id,users.username,
+                      CASE WHEN audit.action='editar' THEN audit.before END AS before,
+                      CASE WHEN audit.action IN ('editar','flujo')
+                           THEN audit.after END AS after
+            FROM audit LEFT JOIN users ON users.id=audit.user_id
+            WHERE audit.quote_id=? AND audit.action IN (
+                'crear_solicitud','importar','tomar_solicitud','reasignar_solicitud',
+                'editar','editar_datos_comerciales','editar_comercial','flujo',
+                'entregar_oferta'
+            )
+            ORDER BY audit.at,audit.id""",
+            (quote_id,),
+        ).fetchall()
         commercial = get_commercial(database, quote_id)
         items = get_items(database, quote_id)
         comments = database.execute(
@@ -882,10 +905,15 @@ def detail(quote_id):
             if user["role"] == "admin"
             else []
         )
+    milestones, durations = build_quote_timeline(
+        timeline_rows, quote["request_status"], quote["workflow_status"]
+    )
     return render_template(
         "detail.html",
         q=load_quote(quote),
         audit_events=build_audit_events(audit_rows),
+        milestones=milestones,
+        durations=durations,
         can_edit=editable(quote, user),
         can_request_correction=can_request_correction(quote, user),
         commercial=commercial,
@@ -1205,6 +1233,20 @@ def edit(quote_id):
             )
             if cursor.rowcount != 1:
                 abort(409, "La cotización cambió durante el guardado")
+            audit_action = "editar_solicitud"
+            if fresh["request_status"] != "pendiente_asignacion":
+                previous = json.loads(fresh["data"])
+                general_fields = (*FIELD_LABELS, "tipo_cotizacion")
+                changed = any(
+                    data.get(key, "") != previous.get(key, "")
+                    for key in general_fields
+                    if key not in GENERAL_EDIT_READ_ONLY_FIELDS
+                )
+                audit_action = (
+                    "editar_datos_comerciales"
+                    if changed
+                    else "guardar_datos_comerciales"
+                )
             database.execute(
                 """INSERT INTO audit(
                 quote_id,user_id,action,at,before,after
@@ -1212,7 +1254,7 @@ def edit(quote_id):
                 (
                     quote_id,
                     user["id"],
-                    "editar",
+                    audit_action,
                     timestamp,
                     fresh["data"],
                     serialized,
@@ -1250,7 +1292,7 @@ def edit(quote_id):
         fields=[
             field
             for field in FIELDS
-            if field[0] == "fecha" or field[0] not in COMMERCIAL_SUMMARY_FIELDS
+            if field[0] != "solicitud" and field[0] not in COMMERCIAL_SUMMARY_FIELDS
         ],
         is_request_form=quote["request_status"] == "pendiente_asignacion",
         catalogs=catalogs,

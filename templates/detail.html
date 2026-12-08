@@ -64,6 +64,32 @@
   {% endif %}
   {% endif %}
   </div>{% endif %}
+  <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
+    <h2 id="quote-timeline-heading">Seguimiento de la cotización</h2>
+    <ol class="quote-milestones" role="list">
+      {% for milestone in milestones %}
+      <li class="quote-milestone{% if milestone.at %} quote-milestone-complete{% endif %}">
+        <strong>{{milestone.label}}</strong>
+        {% if milestone.at %}
+        <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
+        <span>{{milestone.actor}}</span>
+        {% else %}
+        <span>{{milestone.status}}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% if durations %}
+    <dl class="quote-durations">
+      {% for duration in durations %}
+      <div>
+        <dt>{{duration.label}}</dt>
+        <dd>{{duration.elapsed}}{% if duration.actor %} <span>· {{duration.actor}}</span>{% elif duration.case_only %} <span>· Tiempo del expediente</span>{% endif %}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </section>
   <section class="record-data-section" aria-labelledby="record-data-heading">
   <div class="record-section-heading"><h2 id="record-data-heading">Ficha técnica</h2><p>Resumen de la solicitud, responsables y condiciones comerciales.</p></div>
   {% if is_pending_request %}

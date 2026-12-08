@@ -174,7 +174,7 @@ class PhaseSixTests(unittest.TestCase):
 
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Datos generales", estimator_detail)
-        self.assertNotIn("Detalle comercial", estimator_detail)
+        self.assertNotIn(f'href="/quote/{quote_id}/commercial"', estimator_detail)
         self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 403)
         self.assertEqual(
             estimator.get(f"/quote/{quote_id}/commercial").status_code,
