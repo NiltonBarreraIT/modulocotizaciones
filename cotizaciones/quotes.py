@@ -82,8 +82,22 @@ def live_revision():
     return {"revision": revision}
 
 
+LEGACY_NUMBER_PREFIX = "ITS-LEG-"
+
+
+def is_legacy_quote(quote):
+    return quote["number"].startswith(LEGACY_NUMBER_PREFIX)
+
+
 def editable(quote, user):
-    if quote["request_status"] == "entregada" or quote["workflow_status"] == "rechazada":
+    if (
+        quote["request_status"] == "entregada"
+        or quote["workflow_status"] == "rechazada"
+        or (
+            is_legacy_quote(quote)
+            and json.loads(quote["data"]).get("estado") != "Activa"
+        )
+    ):
         return False
     if user["role"] == "admin":
         return True
@@ -92,13 +106,6 @@ def editable(quote, user):
     if user["role"] == "cotizador":
         return quote["estimator_id"] == user["id"]
     return False
-
-
-LEGACY_NUMBER_PREFIX = "ITS-LEG-"
-
-
-def is_legacy_quote(quote):
-    return quote["number"].startswith(LEGACY_NUMBER_PREFIX)
 
 
 def can_request_approval(quote, user):

@@ -426,6 +426,8 @@ class PhaseSevenTests(unittest.TestCase):
         admin, admin_csrf = self.login("admin")
         admin_detail = admin.get(f"/quote/{assigned}").get_data(as_text=True)
         self.assertNotIn("Solicitar aprobación", admin_detail)
+        for endpoint in ("edit", "commercial"):
+            self.assertEqual(admin.get(f"/quote/{assigned}/{endpoint}").status_code, 200)
         self.assertEqual(
             admin.post(
                 f"/quote/{assigned}/workflow",
@@ -443,6 +445,13 @@ class PhaseSevenTests(unittest.TestCase):
             302,
         )
         self.assertIn("Perdida", seller.get("/dashboard").get_data(as_text=True))
+        detail = admin.get(f"/quote/{assigned}").get_data(as_text=True)
+        self.assertIn("Edición bloqueada", detail)
+        for endpoint in ("edit", "commercial"):
+            url = f"/quote/{assigned}/{endpoint}"
+            self.assertNotIn(f'href="{url}"', detail)
+            self.assertEqual(admin.get(url).status_code, 403)
+            self.assertEqual(admin.post(url, data={"csrf": admin_csrf}).status_code, 403)
 
     def test_dashboard_ranks_adjudicated_sellers_for_selected_year(self):
         seller, csrf = self.login("vendedor")
