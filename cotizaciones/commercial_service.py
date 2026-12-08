@@ -151,7 +151,7 @@ def parse_commercial_form(form):
                 maximum=Decimal("100"),
             )
         )
-        if profit_percent_value
+        if currency != "USD" and profit_percent_value
         else ""
     )
     profit_usd = (

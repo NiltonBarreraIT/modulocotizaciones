@@ -129,7 +129,7 @@
   <div class="record-key-facts" data-record-key-facts data-record-group="commercial">
     <div><span>Marca</span><strong>{{q.d.fabrica or '—'}}</strong></div>
     <div><span>Área</span><strong>{{q.d.area or '—'}}</strong></div>
-    <div><span>Monto {{selected_currency|upper}}</span><strong>{% if q.d.get(selected_currency) %}{{format_amount(q.d.get(selected_currency),selected_currency|upper)}}{% else %}—{% endif %}</strong>{% if q.d.margen %}<small>% utilidad {{q.d.margen}}%{% if selected_currency=='usd' and q.d.utilidad_usd %} · Utilidad US$ {{format_amount(q.d.utilidad_usd,'USD')}}{% endif %}</small>{% endif %}</div>
+    <div><span>Monto {{selected_currency|upper}}</span><strong>{% if q.d.get(selected_currency) %}{{format_amount(q.d.get(selected_currency),selected_currency|upper)}}{% else %}—{% endif %}</strong>{% if selected_currency=='usd' and q.d.utilidad_usd %}<small>Utilidad US$ {{format_amount(q.d.utilidad_usd,'USD')}}</small>{% elif q.d.margen %}<small>% utilidad {{q.d.margen}}%</small>{% endif %}</div>
     <div><span>Estado comercial</span><strong>{{q.d.estado or 'Sin estado'}}</strong></div>
   </div>
   <div class="record-detail-layout" data-record-detail-layout>

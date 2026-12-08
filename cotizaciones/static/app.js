@@ -329,6 +329,8 @@
   const currencyInput = form.querySelector("[data-currency]");
   const usdProfitField = form.querySelector("[data-usd-profit]");
   const usdProfitInput = usdProfitField.querySelector("input");
+  const percentProfitField = form.querySelector("[data-percent-profit]");
+  const percentProfitInput = percentProfitField.querySelector("input");
   const globalDiscountInput = form.querySelector("[data-global-discount]");
   const liveTotals = form.querySelector("[data-live-totals]");
   const amountFormatters = new Map();
@@ -420,6 +422,8 @@
     const isUsd = currencyInput.value === "USD";
     usdProfitField.hidden = !isUsd;
     usdProfitInput.disabled = !isUsd;
+    percentProfitField.hidden = isUsd;
+    percentProfitInput.disabled = isUsd;
   };
   currencyInput.addEventListener("change", () => {
     updateProfitFields();

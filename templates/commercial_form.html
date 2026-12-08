@@ -9,10 +9,22 @@
     <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}">
     <section class="commercial-form-section" aria-labelledby="commercial-terms-heading">
     <div class="commercial-section-heading"><h2 id="commercial-terms-heading">Condiciones de la oferta</h2><p>Moneda, vigencia, entrega y alcance cotizado.</p></div>
-    <div class="grid">
-      <div><label>Moneda</label><select name="currency" data-currency>{% for currency in currencies %}<option {{'selected' if commercial.currency==currency else ''}}>{{currency}}</option>{% endfor %}</select></div>
+    <div class="commercial-offer-numbers">
+      <div><label for="commercial-currency">Moneda</label><select id="commercial-currency" name="currency" data-currency>{% for currency in currencies %}<option {{'selected' if commercial.currency==currency else ''}}>{{currency}}</option>{% endfor %}</select></div>
+      <div>
+        <div data-percent-profit{% if commercial.currency == 'USD' %} hidden{% endif %}>
+          <label for="profit-percent">% utilidad</label>
+          <input id="profit-percent" type="number" min="0" max="100" step="0.01" name="profit_percent" value="{{commercial.profit_percent if commercial.currency != 'USD' else ''}}" placeholder="Ingreso manual"{% if commercial.currency == 'USD' %} disabled{% endif %}>
+        </div>
+        <div data-usd-profit{% if commercial.currency != 'USD' %} hidden{% endif %}>
+          <label for="profit-usd">Utilidad US$</label>
+          <input id="profit-usd" type="text" inputmode="decimal" name="profit_usd" value="{{commercial.profit_usd if commercial.currency == 'USD' else ''}}" placeholder="Ingreso manual"{% if commercial.currency != 'USD' %} disabled{% endif %}>
+        </div>
+      </div>
       <div><label>Descuento global %</label><input type="number" min="0" max="100" step="0.01" name="global_discount" value="{{commercial.global_discount}}" data-global-discount></div>
       <div><label>Vigencia en días</label><input type="number" min="1" max="3650" name="validity_days" value="{{commercial.validity_days}}"></div>
+    </div>
+    <div class="grid">
       <div><label>Condiciones de pago</label><textarea name="payment_terms" rows="2">{{commercial.payment_terms}}</textarea></div>
       <div><label>Notas para la cotización</label><textarea name="notes" rows="2">{{commercial.notes}}</textarea></div>
       <div><label>Plazo de entrega</label><textarea name="delivery_time" rows="2" placeholder="Ej.: 4 semanas desde la recepción de la orden de compra">{{commercial.delivery_time}}</textarea></div>
@@ -35,21 +47,6 @@
     </tbody></table></div>
     <template data-item-template><tr data-item><td><select name="item_kind"><option value="producto">Producto</option><option value="servicio">Servicio</option></select></td><td><input name="item_description" maxlength="500"></td><td class="item-details"><textarea name="item_details" rows="4" maxlength="4000" placeholder="Una especificación por línea"></textarea></td><td><input type="number" min="0.0001" step="any" name="item_quantity" value="1" data-quantity></td><td><input type="text" inputmode="decimal" name="item_unit_price" value="0" data-price></td><td><input type="number" min="0" max="100" step="0.01" name="item_discount" value="0" data-discount></td><td class="money" data-line-total>0</td><td><button type="button" class="secondary" data-remove-item>Quitar</button></td></tr></template>
     <p><button type="button" class="secondary" data-add-item>+ Agregar línea</button></p>
-    </section>
-    <section class="commercial-form-section commercial-summary" aria-labelledby="commercial-profit-heading">
-      <div class="commercial-profit">
-        <h2 id="commercial-profit-heading">Utilidad</h2>
-        <div class="commercial-profit-fields">
-          <div>
-            <label for="profit-percent">% utilidad</label>
-            <input id="profit-percent" type="number" min="0" max="100" step="0.01" name="profit_percent" value="{{commercial.profit_percent}}" placeholder="Ingreso manual">
-          </div>
-          <div data-usd-profit{% if commercial.currency != 'USD' %} hidden{% endif %}>
-            <label for="profit-usd">Utilidad US$</label>
-            <input id="profit-usd" type="text" inputmode="decimal" name="profit_usd" value="{{commercial.profit_usd if commercial.currency == 'USD' else ''}}" placeholder="Ingreso manual"{% if commercial.currency != 'USD' %} disabled{% endif %}>
-          </div>
-        </div>
-      </div>
       <div class="commercial-total" data-live-totals>Subtotal {{commercial.currency}} {{format_amount(commercial.subtotal, commercial.currency)}} · Descuento {{format_amount(commercial.discount_total, commercial.currency)}} · Total neto {{format_amount(commercial.total, commercial.currency)}}</div>
     </section>
     <div class="form-actions"><button>Guardar detalle comercial</button><a class="btn secondary" href="{{url_for('quotes.detail',quote_id=q.id)}}">Cancelar</a></div>
