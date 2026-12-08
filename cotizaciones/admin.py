@@ -183,17 +183,52 @@ def clients():
         except INTEGRITY_ERRORS:
             flash("Ya existe un cliente con esa razón social o RUT", "error")
 
+    search = request.args.get("q", "").strip()[:200]
+    status = request.args.get("status", "")
+    seller_id = request.args.get("seller_id", type=int)
+    filters = []
+    params = []
+    if search:
+        term = search.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        pattern = f"%{term}%"
+        rut = pattern.replace(".", "").replace("-", "").replace(" ", "")
+        filters.append(
+            "(lower(clients.name) LIKE ? ESCAPE '!' OR "
+            "lower(replace(replace(replace(clients.tax_id,'.',''),'-',''),' ','')) "
+            "LIKE ? ESCAPE '!')"
+        )
+        params.extend((pattern, rut if rut != "%%" else pattern))
+    if status in ("active", "inactive"):
+        filters.append("clients.active=?")
+        params.append(int(status == "active"))
+    if seller_id is not None:
+        filters.append(
+            "EXISTS (SELECT 1 FROM client_sellers AS portfolio "
+            "WHERE portfolio.client_id=clients.id AND portfolio.user_id=?)"
+        )
+        params.append(seller_id)
+    where = "WHERE " + " AND ".join(filters) if filters else ""
     with connection() as database:
         rows = database.execute(
-            """SELECT clients.id,clients.name,clients.tax_id,clients.active,
+            f"""SELECT clients.id,clients.name,clients.tax_id,clients.active,
             count(client_sellers.user_id) AS seller_count
             FROM clients LEFT JOIN client_sellers
             ON client_sellers.client_id=clients.id
+            {where}
             GROUP BY clients.id,clients.name,clients.tax_id,clients.active
-            ORDER BY clients.active DESC,clients.name"""
+            ORDER BY clients.active DESC,clients.name""",
+            params,
         ).fetchall()
         sellers = _seller_options(database)
-    return render_template("clients.html", clients=rows, sellers=sellers)
+    return render_template(
+        "clients.html",
+        clients=rows,
+        sellers=sellers,
+        search=search,
+        status=status,
+        seller_id=seller_id,
+        filtered=bool(filters),
+    )
 
 
 @bp.route("/clients/<int:client_id>/edit", methods=["GET", "POST"])

@@ -100,6 +100,19 @@ class ClientPortfolioTests(unittest.TestCase):
             client_ids = {row["name"]: row["id"] for row in rows}
 
         seller, seller_token = self.login("seller1@its.cl", "UserPassword123!")
+        filtered = admin.get(
+            "/clients",
+            query_string={
+                "q": "761111111",
+                "status": "active",
+                "seller_id": seller_ids["seller1@its.cl"],
+            },
+        ).get_data(as_text=True)
+        self.assertIn("Cliente Norte", filtered)
+        self.assertNotIn("Cliente Sur", filtered)
+        self.assertIn("Limpiar filtros", filtered)
+        empty = admin.get("/clients?q=norte&status=inactive").get_data(as_text=True)
+        self.assertIn("No se encontraron clientes con esos filtros", empty)
         form = seller.get("/new").get_data(as_text=True)
         self.assertIn("Cliente Norte", form)
         self.assertNotIn("Cliente Sur", form)

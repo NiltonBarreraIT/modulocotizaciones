@@ -6,10 +6,18 @@
       <h1>Clientes y carteras</h1>
       <p class="muted">Solo los vendedores asociados podrán generar solicitudes para cada cliente.</p>
     </div>
-    <span class="pill">{{clients|length}} clientes</span>
+    <span class="pill">{{clients|length}} {{'resultado(s)' if filtered else 'clientes'}}</span>
   </div>
 </section>
 <section class="surface">
+  <form action="{{url_for('admin.clients')}}" method="get" role="search" aria-label="Buscar clientes">
+    <div class="grid">
+      <div><label for="client-search">Nombre o RUT</label><input id="client-search" type="search" name="q" value="{{search}}" maxlength="200" placeholder="Buscar cliente"></div>
+      <div><label for="client-seller">Vendedor asociado</label><select id="client-seller" name="seller_id"><option value="">Todos</option>{% for seller in sellers %}<option value="{{seller.id}}"{{' selected' if seller.id == seller_id}}>{{seller.display_name}}</option>{% endfor %}</select></div>
+      <div><label for="client-status">Estado</label><select id="client-status" name="status"><option value="">Todos</option><option value="active"{{' selected' if status == 'active'}}>Activo</option><option value="inactive"{{' selected' if status == 'inactive'}}>Inactivo</option></select></div>
+    </div>
+    <p><button type="submit">Buscar</button>{% if filtered %} <a class="btn secondary" href="{{url_for('admin.clients')}}">Limpiar filtros</a>{% endif %}</p>
+  </form>
   <div class="scroll users-table-wrap">
     <table class="data-table users-table mobile-card-table">
       <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -23,7 +31,7 @@
           <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id)}}">Editar</a></td>
         </tr>
       {% else %}
-        <tr><td colspan="5"><div class="empty-state"><strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p><a href="#create-client">Agregar cliente</a></div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="5"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p><a href="#create-client">Agregar cliente</a>{% endif %}</div></td></tr>
       {% endfor %}
       </tbody>
     </table>
