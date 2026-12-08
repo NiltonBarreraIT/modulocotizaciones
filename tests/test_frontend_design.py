@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("theme.css?v=20261208-approval-sections", page)
+        self.assertIn("theme.css?v=20261208-catalog-cards", page)
         self.assertIn("app.js?v=20261208-offer-profit", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
@@ -179,7 +179,8 @@ class FrontendDesignTests(unittest.TestCase):
             self.assertLess(section.index(f'id="{heading}"'), section.index("<table"))
 
     def test_master_catalogs_use_parallel_read_only_tables(self):
-        page = self.login().get("/catalogs").get_data(as_text=True)
+        client = self.login()
+        page = client.get("/catalogs").get_data(as_text=True)
 
         self.assertIn('class="catalogs-grid"', page)
         self.assertIn('data-catalog="area"', page)
@@ -187,6 +188,11 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn('data-catalog="tipo_cotizacion"', page)
         self.assertIn("Tipos de cotización", page)
         self.assertIn("<th>Nombre</th><th>Estado</th><th>Acciones</th>", page)
+        self.assertEqual(page.count('<details class="surface catalog-panel"'), 3)
+        self.assertNotIn('data-catalog="area" open', page)
+        expanded = client.get("/catalogs?expanded=area").get_data(as_text=True)
+        self.assertIn('data-catalog="area" open', expanded)
+        self.assertNotIn('data-catalog="fabrica" open', expanded)
 
     def test_empty_installation_explains_the_setup_sequence(self):
         page = self.login().get("/dashboard").get_data(as_text=True)

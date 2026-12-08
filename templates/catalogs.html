@@ -6,9 +6,12 @@
 </section>
 <div class="catalogs-grid">
 {% for kind,title in catalog_types.items() %}
-  <section class="surface catalog-panel" data-catalog="{{kind}}">
+  <details class="surface catalog-panel" id="catalog-{{kind}}" data-catalog="{{kind}}"{% if request.args.get('expanded') == kind %} open{% endif %}>
+    <summary class="catalog-card-summary">
+      <h2>{{title}}</h2>
+      <span class="muted">{{pagination[kind].total}} {{'opción' if pagination[kind].total == 1 else 'opciones'}}</span>
+    </summary>
     <div class="catalog-heading">
-      <div><h2>{{title}}</h2><p class="muted">Opciones disponibles en Datos generales.</p></div>
       <form method="post" action="{{url_for('admin.catalogs')}}" class="catalog-create-form">
         <input type="hidden" name="csrf" value="{{csrf}}">
         <input type="hidden" name="kind" value="{{kind}}">
@@ -56,7 +59,7 @@
       <span>Página {{pagination[kind].page}} de {{pagination[kind].total_pages}} · {{pagination[kind].total}} registro(s)</span>
       <div>{% if pagination[kind].next_url %}<a class="btn secondary" href="{{pagination[kind].next_url}}">Siguiente →</a>{% endif %}</div>
     </div>
-  </section>
+  </details>
 {% endfor %}
 </div>
 {% endblock %}

@@ -1362,6 +1362,10 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .catalogs-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}
 .catalog-panel {min-width:0;margin-bottom:0}
 .catalog-panel>.scroll {overflow:visible}
+.catalog-card-summary {cursor:pointer}
+.catalog-card-summary h2 {display:inline;margin:0}
+.catalog-card-summary span {margin-inline-start:var(--space-2);font-size:.875rem}
+.catalog-panel[open] > .catalog-card-summary {margin-bottom:var(--space-4)}
 .catalog-heading {display:grid;gap:var(--space-4);margin-bottom:var(--space-4)}
 .catalog-heading h2,.catalog-heading p {margin:0}
 .catalog-create-form {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2)}

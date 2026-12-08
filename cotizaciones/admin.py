@@ -706,7 +706,7 @@ def catalogs():
             flash(f"{CATALOG_FIELD_LABELS[kind]} agregado al catálogo")
         except INTEGRITY_ERRORS:
             flash("Esa opción ya existe en el catálogo", "error")
-        return redirect(url_for("admin.catalogs"))
+        return redirect(url_for("admin.catalogs", expanded=kind))
 
     grouped = {kind: [] for kind in CATALOG_TYPES}
     pagination = {}
@@ -736,12 +736,14 @@ def catalogs():
     for kind, details in pagination.items():
         if details["page"] > 1:
             previous_pages = current_pages | {f"{kind}_page": details["page"] - 1}
-            details["previous_url"] = url_for("admin.catalogs", **previous_pages)
+            details["previous_url"] = url_for(
+                "admin.catalogs", expanded=kind, **previous_pages
+            )
         else:
             details["previous_url"] = None
         if details["page"] < details["total_pages"]:
             next_pages = current_pages | {f"{kind}_page": details["page"] + 1}
-            details["next_url"] = url_for("admin.catalogs", **next_pages)
+            details["next_url"] = url_for("admin.catalogs", expanded=kind, **next_pages)
         else:
             details["next_url"] = None
     return render_template(
@@ -786,7 +788,7 @@ def update_catalog(entry_id):
         flash("Catálogo actualizado")
     except INTEGRITY_ERRORS:
         flash("Esa opción ya existe en el catálogo", "error")
-    return redirect(url_for("admin.catalogs"))
+    return redirect(url_for("admin.catalogs", expanded=current["kind"]))
 
 
 @bp.post("/catalogs/<int:entry_id>/delete")
@@ -814,7 +816,7 @@ def delete_catalog(entry_id):
             {},
         )
     flash("Opción eliminada del catálogo")
-    return redirect(url_for("admin.catalogs"))
+    return redirect(url_for("admin.catalogs", expanded=current["kind"]))
 
 
 @bp.route("/import", methods=["GET", "POST"])
