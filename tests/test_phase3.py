@@ -441,7 +441,9 @@ class PhaseThreeTests(unittest.TestCase):
         )
         self.assertEqual(detail.count("Negocio compartido con"), 1)
         general_form = client.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
-        commercial_fields = ("tipo-cotizacion", "cliente", "vendedor", "fabrica", "area")
+        commercial_fields = (
+            "tipo-cotizacion", "cliente", "vendedor", "fabrica", "area"
+        )
         positions = [general_form.index(f'id="{key}"') for key in commercial_fields]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn('name="fecha"', general_form)
@@ -563,7 +565,7 @@ class PhaseThreeTests(unittest.TestCase):
             detail.index('<h2 id="quote-timeline-heading">Avance de cotización</h2>'),
             detail.index("Ficha técnica"),
         )
-        self.assertIn("Datos comerciales guardados", detail)
+        self.assertIn("Última modificación de Datos generales", detail)
         self.assertIn("actualizó los datos comerciales", detail)
 
     def test_detail_only_shows_values_for_selected_clp_currency(self):
@@ -658,6 +660,46 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn('value="150.000"', form)
         self.assertIn('value="250.000"', form)
 
+    def test_reassignment_shows_current_estimator_and_preserves_first_take(self):
+        seller, seller_token = self.login()
+        quote_id = self.create_quote(seller, seller_token)
+        estimator, estimator_token = self.login("estimator")
+        admin, token = self.login("admin", "AdminPassword123!")
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "INSERT INTO quote_estimators(user_id) VALUES(?)",
+                (self.user_ids["user2"],),
+            )
+        with patch("cotizaciones.quotes.iso", return_value="2026-12-08T16:25:00+00:00"):
+            result = estimator.post(
+                f"/quote/{quote_id}/take", data={"csrf": estimator_token}
+            )
+        self.assertEqual(result.status_code, 302)
+        reassignment = {"csrf": token, "estimator_id": self.user_ids["user2"]}
+        with patch("cotizaciones.quotes.iso", return_value="2026-12-08T16:30:00+00:00"):
+            result = admin.post(f"/quote/{quote_id}/reassign", data=reassignment)
+        self.assertEqual(result.status_code, 302)
+        with patch("cotizaciones.quotes.iso", return_value="2026-12-08T16:35:00+00:00"):
+            result = admin.post(f"/quote/{quote_id}/reassign", data=reassignment)
+        self.assertEqual(result.status_code, 302)
+
+        detail = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Cotizador: <b>Segundo Vendedor</b> · Asignado desde:", detail)
+        taken = detail.split('id="milestone-taken" role="tooltip" hidden>', 1)[1]
+        taken = taken.split("</li>", 1)[0]
+        self.assertIn("Primera toma", taken)
+        self.assertIn("2026-12-08T16:25:00Z", taken)
+        self.assertIn("Asignación actual", taken)
+        self.assertIn("2026-12-08T16:30:00Z", taken)
+        self.assertNotIn("2026-12-08T16:35:00Z", taken)
+        with self.app.app_context(), connection() as database:
+            count = database.execute(
+                "SELECT count(*) FROM audit WHERE quote_id=? "
+                "AND action='reasignar_solicitud'",
+                (quote_id,),
+            ).fetchone()[0]
+        self.assertEqual(count, 1)
+
     def test_admin_can_submit_and_then_approve_the_offer_they_prepared(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token)
@@ -689,6 +731,7 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn('name="action" value="reject"', approvals)
         approved = admin.post(workflow_url, data={"csrf": token, "action": "approve"})
         self.assertEqual(approved.status_code, 302)
+        self.assertTrue(approved.location.endswith("/approvals"))
 
         with self.app.app_context(), connection() as database:
             events = database.execute(
@@ -696,11 +739,22 @@ class PhaseThreeTests(unittest.TestCase):
                 "ORDER BY id",
                 (quote_id,),
             ).fetchall()
-        self.assertEqual([row["user_id"] for row in events], [self.user_ids["admin"]] * 2)
+        self.assertEqual(
+            [row["user_id"] for row in events], [self.user_ids["admin"]] * 2
+        )
         self.assertEqual(
             [json.loads(row["after"])["workflow_status"] for row in events],
             ["en_revision", "aprobada"],
         )
+        reopened = admin.post(workflow_url, data={"csrf": token, "action": "reopen"})
+        self.assertTrue(reopened.location.endswith("/approvals"))
+        detail = admin.get(detail_url).get_data(as_text=True)
+        self.assertIn("Solicitar aprobación", detail)
+        review = detail.split('id="milestone-review" role="tooltip" hidden>', 1)[1]
+        review = review.split("</div>", 1)[0]
+        self.assertIn("Pendiente", review)
+        self.assertNotIn("<time datetime=", review)
+        self.assertIn("envió la cotización a revisión", detail)
 
     def test_approval_workflow_locks_and_sends_approved_version(self):
         owner, owner_token = self.login()
@@ -775,7 +829,16 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(json.loads(quote["data"])["estado"], "Activa")
         approvals = admin.get("/approvals").get_data(as_text=True)
         self.assertIn("0 pendiente(s)", approvals)
-        self.assertNotIn("Cliente comercial", approvals)
+        self.assertIn("Cliente comercial", approvals)
+        self.assertIn("Ofertas aprobadas pendientes de envío", approvals)
+        self.assertIn("Marcar enviada", approvals)
+        self.assertIn("Reabrir borrador", approvals)
+        record = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn("Marcar enviada", record)
+        self.assertNotIn("Reabrir borrador", record)
+        estimator_approvals = estimator.get("/approvals").get_data(as_text=True)
+        self.assertIn("Marcar enviada", estimator_approvals)
+        self.assertNotIn("Reabrir borrador", estimator_approvals)
 
         sent = estimator.post(
             f"/quote/{quote_id}/workflow",
@@ -786,7 +849,7 @@ class PhaseThreeTests(unittest.TestCase):
         timeline = delivered_detail.split("data-quote-timeline", 1)[1].split(
             "</section>", 1
         )[0]
-        self.assertEqual(timeline.count("<time datetime="), 5)
+        self.assertEqual(timeline.count("<time datetime="), 6)
         self.assertEqual(timeline.count('<button class="quote-milestone-trigger"'), 6)
         self.assertEqual(timeline.count('class="quote-milestone-label"'), 6)
         self.assertIn('id="milestone-label-review">Envío a revisión</span>', timeline)
@@ -832,6 +895,19 @@ class PhaseThreeTests(unittest.TestCase):
                 ).fetchone()["data"]
             )
         self.assertEqual(saved["estado"], "Referencial")
+        sent = admin.post(
+            f"/quote/{quote_id}/workflow",
+            data={"csrf": admin_token, "action": "send"},
+        )
+        self.assertTrue(sent.location.endswith("/approvals"))
+        with self.app.app_context(), connection() as database:
+            saved = json.loads(
+                database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()["data"]
+            )
+        self.assertEqual(saved["tipo_cotizacion"], "Referencial")
+        self.assertEqual(saved["estado"], "Activa")
 
     def test_comments_attachments_permissions_and_dashboard(self):
         owner, owner_token = self.login()

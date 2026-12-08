@@ -444,6 +444,8 @@ def workflow(quote_id):
                     }
                 )
         elif action == "send":
+            if user["role"] != "admin" and fresh["estimator_id"] != user["id"]:
+                abort(403, "Solo el administrador o el cotizador asignado puede enviar")
             if (
                 old_status != "aprobada"
                 or fresh["approved_version"] != fresh["version"]
@@ -453,6 +455,7 @@ def workflow(quote_id):
             updates["sent_at"] = iso()
             new_request_status = "entregada"
             quote_data["fecha"] = local_today().isoformat()
+            quote_data["estado"] = "Activa"
         elif action == "reopen":
             if user["role"] != "admin":
                 abort(403)
@@ -510,6 +513,8 @@ def workflow(quote_id):
         if action == "send":
             snapshot_quote(database, quote_id, user["id"])
     flash(f"Estado de aprobación actualizado a {new_status.replace('_', ' ')}")
+    if action != "submit":
+        return redirect(url_for("dashboard.approvals"))
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 

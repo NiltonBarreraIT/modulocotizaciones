@@ -24,6 +24,7 @@
             <a href="{{url_for('dashboard.approvals')}}"{% if request.endpoint=='dashboard.approvals' %} aria-current="page"{% endif %}>Aprobaciones{% if pending_approval_count %}<span class="nav-badge">{{pending_approval_count}}</span>{% endif %}</a>
             <a href="{{url_for('admin.panel')}}"{% if request.endpoint and request.endpoint.startswith('admin.') %} aria-current="page"{% endif %}>Administración</a>
           {% else %}
+            {% if me.role=='cotizador' %}<a href="{{url_for('dashboard.approvals')}}"{% if request.endpoint=='dashboard.approvals' %} aria-current="page"{% endif %}>Aprobaciones</a>{% endif %}
             <a href="{{url_for('quotes.export')}}">Exportar</a>
           {% endif %}
         {% endif %}

@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 MILESTONE_LABELS = {
     "received": "Solicitud ingresada",
     "taken": "Solicitud tomada",
-    "general": "Datos comerciales guardados",
-    "detail": "Detalle comercial guardado",
+    "general": "Última modificación de Datos generales",
+    "detail": "Último guardado del detalle",
     "review": "Oferta enviada a revisión",
     "delivered": "Oferta entregada al vendedor",
 }
@@ -29,10 +29,18 @@ LEGACY_COMMERCIAL_FIELDS = (
 
 DURATION_STEPS = (
     ("received", "taken", "Espera hasta tomar la solicitud"),
-    ("taken", "detail", "Desde la toma hasta guardar el detalle"),
+    ("taken", "detail", "Desde la toma hasta el primer guardado del detalle"),
     ("taken", "review", "Desde la toma hasta enviar a revisión"),
     ("review", "delivered", "Desde revisión hasta entrega"),
 )
+REVIEW_RESET_ACTIONS = {
+    "editar",
+    "editar_solicitud",
+    "editar_datos_comerciales",
+    "guardar_datos_comerciales",
+    "editar_comercial",
+    "solicitar_correccion",
+}
 
 
 def _timestamp(value):
@@ -54,8 +62,10 @@ def _elapsed_label(seconds):
 
 
 def build_quote_timeline(rows, request_status, workflow_status):
-    """Summarize the first milestones from audit rows ordered by time and ID."""
+    """Summarize the current workflow from audit rows ordered by time and ID."""
     events = {}
+    first_detail = None
+    assignment = None
     reassignments = []
     unrecorded = {"received"}
     legacy_edit = False
@@ -64,8 +74,23 @@ def build_quote_timeline(rows, request_status, workflow_status):
         action = row["action"]
         legacy_edit |= action == "editar"
         imported |= action == "importar"
-        if action == "reasignar_solicitud":
-            reassignments.append(position)
+        if action in {"tomar_solicitud", "reasignar_solicitud"}:
+            before = json.loads(row["before"] or "{}")
+            after = json.loads(row["after"] or "{}")
+            if action == "reasignar_solicitud":
+                if (
+                    "estimator" in after
+                    and before.get("estimator") == after["estimator"]
+                ):
+                    continue
+                reassignments.append(position)
+            assignment = {
+                "action": action,
+                "estimator": after.get("estimator"),
+                "at": row["at"] if _timestamp(row["at"]) else None,
+                "actor": row["username"],
+            }
+        resets_review = action in REVIEW_RESET_ACTIONS
         milestone = AUDIT_MILESTONES.get(action)
         if action == "editar":
             before = json.loads(row["before"] or "{}")
@@ -77,13 +102,24 @@ def build_quote_timeline(rows, request_status, workflow_status):
                 milestone = "general"
         if action == "flujo":
             status = json.loads(row["after"] or "{}").get("workflow_status")
+            resets_review = status == "borrador"
             milestone = {"en_revision": "review", "enviada": "delivered"}.get(status)
+        if resets_review:
+            events.pop("review", None)
+            events.pop("delivered", None)
+            unrecorded.difference_update(("review", "delivered"))
         if milestone:
             timestamp = _timestamp(row["at"])
             if timestamp is None:
                 unrecorded.add(milestone)
             else:
-                events.setdefault(milestone, (position, row, timestamp))
+                entry = (position, row, timestamp)
+                if milestone == "detail" and first_detail is None:
+                    first_detail = entry
+                if milestone in {"general", "detail", "review", "delivered"}:
+                    events[milestone] = entry
+                else:
+                    events.setdefault(milestone, entry)
 
     if imported:
         unrecorded.update(MILESTONE_LABELS)
@@ -91,10 +127,16 @@ def build_quote_timeline(rows, request_status, workflow_status):
         unrecorded.add("taken")
     if legacy_edit:
         unrecorded.add("general")
-    if request_status == "entregada" or workflow_status == "enviada":
-        unrecorded.update(("detail", "review", "delivered"))
-    elif workflow_status in {"en_revision", "aprobada", "rechazada"}:
+    if workflow_status in {"en_revision", "aprobada", "rechazada", "enviada"}:
         unrecorded.update(("detail", "review"))
+    else:
+        events.pop("review", None)
+        unrecorded.discard("review")
+    if request_status == "entregada" or workflow_status == "enviada":
+        unrecorded.update(("detail", "delivered"))
+    else:
+        events.pop("delivered", None)
+        unrecorded.discard("delivered")
 
     milestones = []
     for key, label in MILESTONE_LABELS.items():
@@ -116,7 +158,7 @@ def build_quote_timeline(rows, request_status, workflow_status):
         if start not in events or end not in events:
             continue
         start_position, first, start_time = events[start]
-        end_position, last, end_time = events[end]
+        end_position, last, end_time = first_detail if end == "detail" else events[end]
         seconds = (end_time - start_time).total_seconds()
         if seconds < 0 or end_position <= start_position:
             continue
@@ -138,4 +180,4 @@ def build_quote_timeline(rows, request_status, workflow_status):
             }
         )
 
-    return milestones, durations
+    return milestones, durations, assignment

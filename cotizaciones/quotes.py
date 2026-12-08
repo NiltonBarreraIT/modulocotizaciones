@@ -187,7 +187,7 @@ def load_quote(quote):
 def get_quote(quote_id):
     with connection() as database:
         quote = database.execute(
-            """SELECT quotes.*,
+            """SELECT quotes.*,estimator.username AS estimator_username,
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
                 estimator.last_name), ''), estimator.email, estimator.username)
                 AS estimator_name,
@@ -871,14 +871,18 @@ def detail(quote_id):
         ).fetchall()
         timeline_rows = database.execute(
             """SELECT audit.action,audit.at,audit.user_id,users.username,
-                      CASE WHEN audit.action='editar' THEN audit.before END AS before,
-                      CASE WHEN audit.action IN ('editar','flujo')
+                      CASE WHEN audit.action IN ('editar','reasignar_solicitud')
+                           THEN audit.before END AS before,
+                      CASE WHEN audit.action IN (
+                               'editar','flujo','tomar_solicitud','reasignar_solicitud'
+                           )
                            THEN audit.after END AS after
             FROM audit LEFT JOIN users ON users.id=audit.user_id
             WHERE audit.quote_id=? AND audit.action IN (
                 'crear_solicitud','importar','tomar_solicitud','reasignar_solicitud',
-                'editar','editar_datos_comerciales','editar_comercial','flujo',
-                'entregar_oferta'
+                'editar','editar_solicitud','editar_datos_comerciales',
+                'guardar_datos_comerciales','editar_comercial','flujo',
+                'entregar_oferta','solicitar_correccion'
             )
             ORDER BY audit.at,audit.id""",
             (quote_id,),
@@ -925,15 +929,25 @@ def detail(quote_id):
             if user["role"] == "admin"
             else []
         )
-    milestones, durations = build_quote_timeline(
+    milestones, durations, assignment = build_quote_timeline(
         timeline_rows, quote["request_status"], quote["workflow_status"]
     )
+    if not assignment or assignment["estimator"] != quote["estimator_username"]:
+        assignment = {"action": None, "at": quote["taken_at"], "actor": None}
+    assignment_labels = {
+        "tomar_solicitud": "Tomada",
+        "reasignar_solicitud": "Asignado desde",
+    }
     return render_template(
         "detail.html",
         q=load_quote(quote),
         audit_events=build_audit_events(audit_rows),
         milestones=milestones,
         durations=durations,
+        assignment=assignment,
+        assignment_label=assignment_labels.get(
+            assignment["action"], "Responsable desde"
+        ),
         can_edit=editable(quote, user),
         can_request_approval=can_request_approval(quote, user),
         can_request_correction=can_request_correction(quote, user),
@@ -1079,6 +1093,8 @@ def reassign_request(quote_id):
         ).fetchone()
         if not quote:
             abort(404)
+        if estimator_id == quote["estimator_id"]:
+            return redirect(url_for("quotes.detail", quote_id=quote_id))
         estimator = None
         if estimator_id is not None:
             estimator = database.execute(

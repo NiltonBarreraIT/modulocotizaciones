@@ -3,9 +3,9 @@ import re
 from collections import Counter, defaultdict
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, abort, render_template, request
 
-from .auth import admin_required, current_user, login_required
+from .auth import current_user, login_required
 from .constants import STATUSES
 from .db import connection
 from .deadlines import ACTIVE_DUE_STATUSES, local_today, quote_timing
@@ -73,8 +73,12 @@ def _quote_year(quote):
 
 
 @bp.route("/approvals")
-@admin_required
+@login_required
 def approvals():
+    user = current_user()
+    is_admin = user["role"] == "admin"
+    if not is_admin and user["role"] != "cotizador":
+        abort(403)
     with connection() as database:
         rows = database.execute(
             """SELECT quotes.*,quote_commercial.currency,quote_commercial.total,
@@ -92,15 +96,23 @@ def approvals():
             JOIN users AS owner ON owner.id=quotes.owner_id
             LEFT JOIN users AS estimator ON estimator.id=quotes.estimator_id
             LEFT JOIN quote_commercial ON quote_commercial.quote_id=quotes.id
-            WHERE quotes.workflow_status='en_revision'
-            ORDER BY requested_at,quotes.id"""
+            WHERE (quotes.workflow_status='en_revision' AND ?)
+               OR (quotes.workflow_status='aprobada'
+                   AND quotes.approved_version=quotes.version
+                   AND (? OR quotes.estimator_id=?))
+            ORDER BY requested_at,quotes.id""",
+            (is_admin, is_admin, user["id"]),
         ).fetchall()
     pending = []
+    approved = []
     for row in rows:
         quote = dict(row) | {"d": json.loads(row["data"])}
         quote["clp_breakdown"] = _approval_clp_breakdown(quote)
-        pending.append(quote)
-    return render_template("approvals.html", pending=pending)
+        if row["workflow_status"] == "en_revision":
+            pending.append(quote)
+        else:
+            approved.append(quote)
+    return render_template("approvals.html", pending=pending, approved=approved)
 
 
 @bp.route("/dashboard")

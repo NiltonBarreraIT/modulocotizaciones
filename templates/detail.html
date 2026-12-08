@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
-{% set show_record_management = me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or (q.estimator_id == me.id and q.workflow_status in ['borrador','rechazada']) or q.workflow_status == 'aprobada')) %}
+{% set show_record_management = me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval)) %}
 <section class="panel quote-record" data-quote-header>
   <div class="quote-record-heading">
     <div class="quote-record-identity">
@@ -15,7 +15,7 @@
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
       {% if not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
-      <p class="muted">Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>{% if q.taken_at %} · Tomada: {{q.taken_at|local_datetime}}{% endif %}</p>
+      <p class="muted">Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>{% if q.estimator_id and assignment.at %} · {{assignment_label}}: {{assignment.at|local_datetime}}{% endif %}</p>
       <p class="muted">Antigüedad: <b>{{q.age_label}}</b>{% if q.due_date %} · Fecha límite: <b>{{q.due_date|local_date}}</b>{% elif q.target_at %} · Objetivo para tomar: <b>{{q.target_at|local_datetime}}</b>{% endif %}</p>
     </div>
   </div>
@@ -42,13 +42,11 @@
   </form>
   {% if q.d.estado=='Ganada' and q.d.get('orden_compra') %}<p class="muted"><b>Orden de compra:</b> {{q.d.orden_compra}}</p>{% endif %}
   {% endif %}
-  {% if not is_pending_request and q.workflow_status != 'en_revision' %}
+  {% if can_request_approval %}
   <div class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
     <span class="workflow-version">Acciones sobre la versión {{q.version}}</span>
     <div class="item-actions">
-      {% if can_request_approval %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>{% endif %}
-      {% if me.role!='usuario' and q.workflow_status=='aprobada' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>{% endif %}
-      {% if me.role=='admin' and q.workflow_status!='borrador' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>{% endif %}
+      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>
     </div>
   </div>
   {% endif %}
@@ -88,11 +86,22 @@
         <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
         <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
           <strong>{{milestone.label}}</strong>
+          {% if milestone.key == 'taken' %}<span>Primera toma</span>{% endif %}
           {% if milestone.at %}
           <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
           <span>{{milestone.actor}}</span>
           {% else %}
           <span>{{milestone.status}}</span>
+          {% endif %}
+          {% if milestone.key == 'taken' %}
+          <div class="quote-milestone-duration">
+            <span>Asignación actual</span>
+            <b>{{q.estimator_name or 'Sin asignar'}}</b>
+            {% if q.estimator_id and assignment.at %}
+            <span>{{assignment_label}}: <time datetime="{{assignment.at|replace('+00:00','Z')}}">{{assignment.at|local_datetime}}</time></span>
+            {% if assignment.actor %}<span>{{'Asignación registrada por' if assignment.action == 'reasignar_solicitud' else 'Toma registrada por'}} {{assignment.actor}}</span>{% endif %}
+            {% endif %}
+          </div>
           {% endif %}
           {% for duration in durations if duration.milestone == milestone.key %}
           <div class="quote-milestone-duration">

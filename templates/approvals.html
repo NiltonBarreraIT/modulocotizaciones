@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
+{% if me.role == 'admin' %}
 <section class="page-heading">
   <div class="toolbar"><div><h1>Ofertas pendientes de aprobación</h1><p class="muted">Ofertas enviadas a revisión por el equipo cotizador.</p></div><span class="pill {{'overdue' if pending else 'open'}}">{{pending|length}} pendiente(s)</span></div>
 </section>
@@ -34,6 +35,40 @@
         </tr>
       {% else %}
         <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin revisiones pendientes</strong><p>Las ofertas enviadas por los cotizadores aparecerán aquí.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+<section class="page-heading" aria-labelledby="approved-offers-heading">
+  <h{{'2' if me.role == 'admin' else '1'}} id="approved-offers-heading">Ofertas aprobadas pendientes de envío</h{{'2' if me.role == 'admin' else '1'}}>
+</section>
+<section class="surface">
+  <div class="scroll">
+    <table class="data-table mobile-card-table">
+      <thead><tr><th>Solicitud</th><th>Cliente</th><th>Cotizador</th><th>Versión</th><th>Aprobada</th><th>Acciones</th></tr></thead>
+      <tbody>
+      {% for q in approved %}
+        <tr>
+          <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
+          <td data-label="Cliente">{{q.d.cliente or '—'}}</td>
+          <td data-label="Cotizador">{{q.estimator_name}}</td>
+          <td data-label="Versión">{{q.version}}</td>
+          <td data-label="Aprobada">{{q.approved_at|local_datetime if q.approved_at else '—'}}</td>
+          <td data-label="Acciones" class="approval-row-actions">
+            <div class="approval-action-layout">
+              <div class="approval-decision-buttons">
+                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
+                {% if me.role == 'admin' %}
+                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr class="mobile-empty-row"><td colspan="6"><div class="empty-state"><strong>Sin ofertas aprobadas pendientes de envío</strong></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
