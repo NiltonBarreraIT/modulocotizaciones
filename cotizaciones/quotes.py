@@ -58,6 +58,18 @@ COMMERCIAL_SUMMARY_FIELDS = {
     "estado",
 }
 GENERAL_EDIT_READ_ONLY_FIELDS = COMMERCIAL_SUMMARY_FIELDS | {"solicitud", "vendedor"}
+GENERAL_EDIT_FIELD_ORDER = (
+    "cliente",
+    "vendedor",
+    "fabrica",
+    "area",
+    "rfq",
+    "deteccion",
+    "levantamiento",
+    "propuesta",
+    "descripcion",
+)
+FIELDS_BY_KEY = {field[0]: field for field in FIELDS}
 
 
 @bp.get("/live/revision")
@@ -1289,11 +1301,7 @@ def edit(quote_id):
             "client_phone": quote["client_phone"],
         },
         title="Editar " + quote["number"],
-        fields=[
-            field
-            for field in FIELDS
-            if field[0] != "solicitud" and field[0] not in COMMERCIAL_SUMMARY_FIELDS
-        ],
+        fields=[FIELDS_BY_KEY[key] for key in GENERAL_EDIT_FIELD_ORDER],
         is_request_form=quote["request_status"] == "pendiente_asignacion",
         catalogs=catalogs,
         client_options=request_clients(user, quote["client_id"]),

@@ -64,31 +64,47 @@
   {% endif %}
   {% endif %}
   </div>{% endif %}
-  <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
-    <h2 id="quote-timeline-heading">Seguimiento de la cotización</h2>
+  <section class="quote-timeline" data-quote-timeline aria-label="Seguimiento de la cotización">
     <ol class="quote-milestones" role="list">
       {% for milestone in milestones %}
       <li class="quote-milestone{% if milestone.at %} quote-milestone-complete{% endif %}">
-        <strong>{{milestone.label}}</strong>
-        {% if milestone.at %}
-        <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
-        <span>{{milestone.actor}}</span>
-        {% else %}
-        <span>{{milestone.status}}</span>
-        {% endif %}
+        <button class="quote-milestone-trigger" type="button" aria-label="{{milestone.label}}"
+          aria-describedby="milestone-{{milestone.key}}" aria-expanded="false">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            {% if milestone.key == 'received' %}
+            <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>
+            {% elif milestone.key == 'taken' %}
+            <circle cx="10" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h4m3 4 2 2 4-4"/>
+            {% elif milestone.key == 'general' %}
+            <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2m-2 5h2m3-5h5m-5 5h5"/>
+            {% elif milestone.key == 'detail' %}
+            <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>
+            {% elif milestone.key == 'review' %}
+            <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 5 5M8 10.5l1.5 1.5 3-3"/>
+            {% else %}
+            <path d="m3 10 18-7-7 18-3-8-8-3Zm8 3 5-5"/>
+            {% endif %}
+          </svg>
+        </button>
+        <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
+          <strong>{{milestone.label}}</strong>
+          {% if milestone.at %}
+          <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
+          <span>{{milestone.actor}}</span>
+          {% else %}
+          <span>{{milestone.status}}</span>
+          {% endif %}
+          {% for duration in durations if duration.milestone == milestone.key %}
+          <div class="quote-milestone-duration">
+            <span>{{duration.label}}</span>
+            <b>{{duration.elapsed}}</b>{% if duration.actor %} · {{duration.actor}}{% elif duration.case_only %} · Tiempo del expediente{% endif %}
+          </div>
+          {% endfor %}
+        </div>
       </li>
       {% endfor %}
     </ol>
-    {% if durations %}
-    <dl class="quote-durations">
-      {% for duration in durations %}
-      <div>
-        <dt>{{duration.label}}</dt>
-        <dd>{{duration.elapsed}}{% if duration.actor %} <span>· {{duration.actor}}</span>{% elif duration.case_only %} <span>· Tiempo del expediente</span>{% endif %}</dd>
-      </div>
-      {% endfor %}
-    </dl>
-    {% endif %}
   </section>
   <section class="record-data-section" aria-labelledby="record-data-heading">
   <div class="record-section-heading"><h2 id="record-data-heading">Ficha técnica</h2><p>Resumen de la solicitud, responsables y condiciones comerciales.</p></div>

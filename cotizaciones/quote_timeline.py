@@ -101,6 +101,7 @@ def build_quote_timeline(rows, request_status, workflow_status):
         row = events[key][1] if key in events else None
         milestones.append(
             {
+                "key": key,
                 "label": label,
                 "at": row["at"] if row else None,
                 "actor": (row["username"] or "Responsable sin registro")
@@ -129,6 +130,7 @@ def build_quote_timeline(rows, request_status, workflow_status):
         )
         durations.append(
             {
+                "milestone": end,
                 "label": label,
                 "elapsed": _elapsed_label(seconds),
                 "actor": first["username"] if same_estimator else None,

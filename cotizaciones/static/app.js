@@ -1,4 +1,48 @@
 (() => {
+  const timeline = document.querySelector("[data-quote-timeline]");
+  if (!timeline) return;
+
+  let active;
+  let pinned = false;
+  const setTooltip = (trigger, visible) => {
+    document.getElementById(trigger.getAttribute("aria-describedby")).hidden = !visible;
+    trigger.setAttribute("aria-expanded", String(visible));
+  };
+  const show = (trigger, keepOpen = false) => {
+    if (active) setTooltip(active, false);
+    active = trigger;
+    pinned = keepOpen;
+    if (active) setTooltip(active, true);
+  };
+
+  for (const trigger of timeline.querySelectorAll(".quote-milestone-trigger")) {
+    const milestone = trigger.parentElement;
+    milestone.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch" && !pinned) show(trigger);
+    });
+    milestone.addEventListener("pointerleave", () => {
+      if (active === trigger && !pinned && !trigger.matches(":focus-visible")) show();
+    });
+    trigger.addEventListener("focus", () => {
+      if (trigger.matches(":focus-visible")) show(trigger);
+    });
+    trigger.addEventListener("blur", () => {
+      if (active === trigger && !pinned) show();
+    });
+    trigger.addEventListener("click", () => {
+      if (active === trigger && pinned) show();
+      else show(trigger, true);
+    });
+  }
+  document.addEventListener("click", (event) => {
+    if (active && !active.parentElement.contains(event.target)) show();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && active) show();
+  });
+})();
+
+(() => {
   const toggle = document.querySelector("[data-password-toggle]");
   const password = document.getElementById(toggle?.getAttribute("aria-controls"));
   if (!toggle || !password) return;

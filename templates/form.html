@@ -106,6 +106,14 @@
     </section>
     {% else %}
     <div class="grid">
+      <div>
+        <label for="tipo-cotizacion">Tipo de cotización</label>
+        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
+          <option value="">Seleccionar tipo</option>
+          {% if values.get('tipo_cotizacion') and values.get('tipo_cotizacion') not in quote_types %}<option value="{{values.get('tipo_cotizacion')}}" selected>{{values.get('tipo_cotizacion')}} (valor histórico)</option>{% endif %}
+          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
+        </select>
+      </div>
       {% for key,label,kind in fields %}
       <div class="{{'wide' if kind=='textarea' else ''}}">
         <label for="{{key}}">{{label}}</label>
@@ -127,14 +135,6 @@
       {% endfor %}
     </div>
     <div class="grid" style="margin-top:17px">
-      <div>
-        <label for="tipo-cotizacion">Tipo de cotización</label>
-        <select id="tipo-cotizacion" name="tipo_cotizacion" required>
-          <option value="">Seleccionar tipo</option>
-          {% if values.get('tipo_cotizacion') and values.get('tipo_cotizacion') not in quote_types %}<option value="{{values.get('tipo_cotizacion')}}" selected>{{values.get('tipo_cotizacion')}} (valor histórico)</option>{% endif %}
-          {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
-        </select>
-      </div>
       <div>
         <label for="due-date">Fecha límite de entrega (opcional)</label>
         <input id="due-date" name="due_date" type="date" min="{{values.get('solicitud','')}}" value="{{values.get('due_date','')}}">

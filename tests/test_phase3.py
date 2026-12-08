@@ -441,6 +441,9 @@ class PhaseThreeTests(unittest.TestCase):
         )
         self.assertEqual(detail.count("Negocio compartido con"), 1)
         general_form = client.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
+        commercial_fields = ("tipo-cotizacion", "cliente", "vendedor", "fabrica", "area")
+        positions = [general_form.index(f'id="{key}"') for key in commercial_fields]
+        self.assertEqual(positions, sorted(positions))
         self.assertNotIn('name="fecha"', general_form)
         self.assertNotIn('name="solicitud"', general_form)
         self.assertIn('name="due_date"', general_form)
@@ -725,6 +728,8 @@ class PhaseThreeTests(unittest.TestCase):
             "</section>", 1
         )[0]
         self.assertEqual(timeline.count("<time datetime="), 5)
+        self.assertEqual(timeline.count('<button class="quote-milestone-trigger"'), 6)
+        self.assertEqual(timeline.count('role="tooltip" hidden'), 6)
         self.assertIn("Desde revisión hasta entrega", timeline)
         with self.app.app_context(), connection() as database:
             status = database.execute(
