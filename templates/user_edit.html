@@ -9,7 +9,7 @@
   {% if edited_user.must_change_password %}<span class="pill lock">Cambio de contraseña pendiente</span>{% else %}<span class="pill open">Contraseña configurada</span>{% endif %}
 </div>
 
-<section class="surface form-section">
+<section class="surface">
   <h2>Perfil y permisos</h2>
   <form method="post" action="{{url_for('admin.update_user_profile',user_id=edited_user.id)}}">
     <input type="hidden" name="csrf" value="{{csrf}}">
@@ -24,7 +24,7 @@
   </form>
 </section>
 
-<section class="surface form-section password-admin-panel">
+<section class="surface password-admin-panel">
   <h2>Restablecer contraseña</h2>
   <p class="muted">Defina una contraseña temporal. En su próximo ingreso, el usuario deberá crear una contraseña personal distinta.</p>
   <form method="post" action="{{url_for('admin.update_user_password',user_id=edited_user.id)}}">
