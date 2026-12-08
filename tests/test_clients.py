@@ -65,6 +65,39 @@ class ClientPortfolioTests(unittest.TestCase):
             database.execute("DELETE FROM client_sellers")
             database.execute("DELETE FROM clients")
 
+    def test_client_coverage_filter_ignores_disabled_sellers(self):
+        admin, _ = self.login("admin", "AdminPassword123!")
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """INSERT INTO clients(name,active,created_at,updated_at)
+                VALUES ('Cobertura pendiente',1,'',''), ('Cobertura vigente',1,'',''),
+                       ('Cliente archivado',0,'','')"""
+            )
+            seller_id = database.execute(
+                """INSERT INTO users(username,password_hash,role,is_active)
+                VALUES ('disabled-coverage','hash','usuario',0)"""
+            ).lastrowid
+            database.execute(
+                """INSERT INTO client_sellers(client_id,user_id)
+                SELECT id,? FROM clients WHERE name='Cobertura pendiente'""",
+                (seller_id,),
+            )
+            database.execute(
+                """INSERT INTO client_sellers(client_id,user_id)
+                SELECT clients.id,users.id FROM clients CROSS JOIN users
+                WHERE clients.name='Cobertura vigente' AND users.username='seller1@its.cl'"""
+            )
+
+        try:
+            page = admin.get("/clients?status=active&coverage=none").get_data(as_text=True)
+            self.assertIn("Cobertura pendiente", page)
+            self.assertNotIn("Cobertura vigente", page)
+            self.assertNotIn("Cliente archivado", page)
+            self.assertIn("Sin vendedor activo</span>", page)
+        finally:
+            with self.app.app_context(), connection() as database:
+                database.execute("DELETE FROM users WHERE id=?", (seller_id,))
+
     def test_clients_paginate_filtered_results_and_keep_edit_context(self):
         admin, token = self.login("admin", "AdminPassword123!")
         with self.app.app_context(), connection() as database:

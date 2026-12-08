@@ -1789,3 +1789,20 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .today-status-item,.commercial-metrics .home-metric {border-right:0;border-bottom:1px solid var(--its-border)}
   .commercial-metrics .home-metric:last-child {border-bottom:0}
 }
+
+.client-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.client-metric {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.client-metric strong { font-size: 1.75rem; line-height: 1.1; }
+.client-metric:hover, .client-metric:focus-visible { border-color: currentColor; }
+.client-metric-alert { background: #fff7e8; border-color: #e6bb79; color: #754407; }

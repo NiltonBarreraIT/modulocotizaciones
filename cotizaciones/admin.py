@@ -142,6 +142,16 @@ def _seller_options(database):
     ).fetchall()
 
 
+# Count only sellers who can currently work with the client.
+_ACTIVE_CLIENT_SELLERS = """(
+    SELECT count(*) FROM client_sellers AS assignment
+    JOIN users ON users.id=assignment.user_id
+    JOIN effective_user_roles AS access ON access.user_id=users.id
+    WHERE assignment.client_id=clients.id AND users.is_active=1
+    AND access.profile='usuario'
+)"""
+
+
 @bp.route("/clients", methods=["GET", "POST"])
 @bp.get("/clients/new", endpoint="new_client")
 @admin_required
@@ -201,6 +211,8 @@ def clients():
     search = request.args.get("q", "").strip()[:200]
     status = request.args.get("status", "")
     seller_id = request.args.get("seller_id", type=int)
+    coverage = request.args.get("coverage", "")
+    coverage_conditions = {"none": "=0", "single": "=1", "shared": ">1"}
     filters = []
     params = []
     if search:
@@ -222,9 +234,21 @@ def clients():
             "WHERE portfolio.client_id=clients.id AND portfolio.user_id=?)"
         )
         params.append(seller_id)
+    if coverage in coverage_conditions:
+        filters.append(f"{_ACTIVE_CLIENT_SELLERS}{coverage_conditions[coverage]}")
     where = "WHERE " + " AND ".join(filters) if filters else ""
     page_size = 25
     with connection() as database:
+        metrics = database.execute(
+            f"""SELECT count(*) AS active,
+                count(CASE WHEN seller_count=0 THEN 1 END) AS unassigned,
+                count(CASE WHEN seller_count=1 THEN 1 END) AS single,
+                count(CASE WHEN seller_count>1 THEN 1 END) AS shared
+            FROM (
+                SELECT {_ACTIVE_CLIENT_SELLERS} AS seller_count
+                FROM clients WHERE active=1
+            ) AS active_clients"""
+        ).fetchone()
         total = database.execute(
             f"SELECT count(*) FROM clients {where}", params
         ).fetchone()[0]
@@ -233,11 +257,9 @@ def clients():
         offset = (page - 1) * page_size
         rows = database.execute(
             f"""SELECT clients.id,clients.name,clients.tax_id,clients.active,
-            count(client_sellers.user_id) AS seller_count
-            FROM clients LEFT JOIN client_sellers
-            ON client_sellers.client_id=clients.id
+            {_ACTIVE_CLIENT_SELLERS} AS seller_count
+            FROM clients
             {where}
-            GROUP BY clients.id,clients.name,clients.tax_id,clients.active
             ORDER BY clients.active DESC,clients.name,clients.id
             LIMIT ? OFFSET ?""",
             [*params, page_size, offset],
@@ -246,6 +268,8 @@ def clients():
     return render_template(
         "clients.html",
         clients=rows,
+        metrics=metrics,
+        coverage=coverage,
         sellers=sellers,
         search=search,
         status=status,
@@ -258,7 +282,9 @@ def clients():
         last_result=offset + len(rows),
         list_filters={
             key: value
-            for key, value in {"q": search, "status": status, "seller_id": seller_id}.items()
+            for key, value in {
+                "q": search, "status": status, "seller_id": seller_id, "coverage": coverage
+            }.items()
             if value
         },
     )
@@ -272,7 +298,7 @@ def edit_client(client_id):
         "admin.clients",
         **{
             key: request.args[key]
-            for key in ("q", "status", "seller_id", "page")
+            for key in ("q", "status", "seller_id", "coverage", "page")
             if key in request.args
         },
     )

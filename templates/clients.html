@@ -10,24 +10,39 @@
   </div>
   <a class="btn" href="{{url_for('admin.new_client')}}">Agregar cliente</a>
 </section>
+<nav class="client-metrics" aria-label="Indicadores de clientes activos">
+  {% for label, value, filter in [
+    ('Clientes activos', metrics.active, ''),
+    ('Sin vendedor activo', metrics.unassigned, 'none'),
+    ('Con un vendedor activo', metrics.single, 'single'),
+    ('Con varios vendedores activos', metrics.shared, 'shared')
+  ] %}
+    <a class="surface client-metric{{' client-metric-alert' if filter == 'none' and value else ''}}"
+       href="{{url_for('admin.clients', status='active', coverage=filter or none)}}">
+      <span>{{label}}</span>
+      <strong>{{value}}</strong>
+    </a>
+  {% endfor %}
+</nav>
 <section class="surface">
   <form action="{{url_for('admin.clients')}}" method="get" role="search" aria-label="Buscar clientes">
     <div class="grid">
       <div><label for="client-search">Nombre o RUT</label><input id="client-search" type="search" name="q" value="{{search}}" maxlength="200" placeholder="Buscar cliente"></div>
       <div><label for="client-seller">Vendedor asociado</label><select id="client-seller" name="seller_id"><option value="">Todos</option>{% for seller in sellers %}<option value="{{seller.id}}"{{' selected' if seller.id == seller_id}}>{{seller.display_name}}</option>{% endfor %}</select></div>
       <div><label for="client-status">Estado</label><select id="client-status" name="status"><option value="">Todos</option><option value="active"{{' selected' if status == 'active'}}>Activo</option><option value="inactive"{{' selected' if status == 'inactive'}}>Inactivo</option></select></div>
+      <div><label for="client-coverage">Cobertura</label><select id="client-coverage" name="coverage"><option value="">Todas</option>{% for value, label in [('none', 'Sin vendedor activo'), ('single', 'Un vendedor activo'), ('shared', 'Varios vendedores activos')] %}<option value="{{value}}"{{' selected' if coverage == value}}>{{label}}</option>{% endfor %}</select></div>
     </div>
     <p><button type="submit">Buscar</button>{% if filtered %} <a class="btn secondary" href="{{url_for('admin.clients')}}">Limpiar filtros</a>{% endif %}</p>
   </form>
   <div class="scroll users-table-wrap">
     <table class="data-table users-table mobile-card-table">
-      <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores activos</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for client in clients %}
         <tr>
           <td data-label="Cliente"><strong>{{client.name}}</strong></td>
           <td data-label="RUT">{{client.tax_id or 'Sin registrar'}}</td>
-          <td data-label="Vendedores">{{client.seller_count}} asociados</td>
+          <td data-label="Vendedores activos">{{client.seller_count or "Sin vendedor activo"}}</td>
           <td data-label="Estado"><span class="pill {{'open' if client.active else 'lock'}}">{{'Activo' if client.active else 'Inactivo'}}</span></td>
           <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id,page=page if page > 1 else none,**list_filters)}}">Editar</a></td>
         </tr>
