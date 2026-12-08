@@ -192,19 +192,7 @@ def dashboard():
     status_counts = Counter(
         row["d"].get("estado") or "Sin estado" for row in commercial_rows
     )
-    active_totals = defaultdict(Decimal)
-    active_commercial_statuses = {"Activa"}
-    active_business_statuses = active_commercial_statuses
-    active_business_count = sum(
-        status_counts[status] for status in active_business_statuses
-    )
-    for row in commercial_rows:
-        if (
-            row["display_currency"]
-            and row["display_total"] is not None
-            and row["d"].get("estado") in active_commercial_statuses
-        ):
-            active_totals[row["display_currency"]] += row["display_total"]
+    active_business_count = status_counts["Activa"]
     pending_count = sum(
         row["request_status"] == "pendiente_asignacion" for row in enriched
     )
@@ -296,11 +284,6 @@ def dashboard():
         "dashboard.html",
         year_quote_count=commercial_total_quotes,
         commercial_breakdown=commercial_breakdown,
-        active_totals={
-            currency: active_totals[currency]
-            for currency in ("CLP", "USD", "EUR")
-            if active_totals[currency]
-        },
         available_years=available_years or [selected_year],
         selected_year=selected_year,
         win_rate=win_rate,

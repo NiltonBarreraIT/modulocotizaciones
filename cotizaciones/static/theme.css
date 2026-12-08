@@ -958,46 +958,10 @@ tbody tr:hover td {
   color: var(--its-muted);
 }
 
-.home-commercial-panel {
-  margin-bottom: 18px;
-}
-
 .home-commercial-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.8fr);
   gap: 28px;
-}
-
-.home-value-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.home-value-card {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid var(--its-border);
-  border-radius: 10px;
-  background: var(--its-surface-soft);
-}
-
-.home-value-card span,
-.home-value-card strong {
-  display: block;
-}
-
-.home-value-card span {
-  margin-bottom: 7px;
-  color: var(--its-muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.home-value-card strong {
-  overflow-wrap: anywhere;
-  color: var(--its-ink);
-  font-size: 22px;
 }
 
 .home-status-list {
@@ -1051,19 +1015,11 @@ tbody tr:hover td {
   .home-commercial-layout {
     grid-template-columns: 1fr;
   }
-
-  .home-value-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 850px) {
   .home-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-value-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1240,7 +1196,9 @@ tbody tr:hover td {
   }
 
   .mobile-card-table td.quote-version-author,
-  .mobile-card-table td.quote-list-estimator {
+  .mobile-card-table td.quote-list-estimator,
+  .mobile-card-table td.quote-list-type,
+  .mobile-card-table td.quote-list-commercial-status {
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--space-2);
   }
@@ -1251,6 +1209,7 @@ tbody tr:hover td {
   }
 
   .mobile-card-table td.quote-list-estimator {font-size:.8125rem}
+  .mobile-card-table td.quote-list-commercial-status {align-items:center}
   .mobile-card-table .quote-list-age-break {display:none}
   .mobile-card-table .quote-list-age .quote-list-age-separator {display:inline}
 
@@ -1322,7 +1281,6 @@ tbody tr:hover td {
     min-width: 0 !important;
   }
 
-  .home-value-card strong,
   .home-alert strong,
   .home-section-heading h2 {
     overflow-wrap: anywhere;
@@ -1506,7 +1464,6 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .dashboard-seller-amounts {display:grid;gap:var(--space-1);font-size:13px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .dashboard-seller-amounts span {color:var(--its-muted)}
 .dashboard-seller-count {font-size:20px;font-variant-numeric:tabular-nums}
-.home-value-card small {display:block;margin-top:var(--space-2);color:var(--its-muted)}
 
 /* Progressive quote filters */
 .filter-search-row {display:grid;grid-template-columns:minmax(280px,1fr) auto auto;align-items:end;gap:var(--space-2)}

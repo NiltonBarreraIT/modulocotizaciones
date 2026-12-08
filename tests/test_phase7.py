@@ -363,24 +363,20 @@ class PhaseSevenTests(unittest.TestCase):
             )
 
         dashboard = seller.get("/dashboard").get_data(as_text=True)
-        commercial_section = dashboard.split(
-            '<section class="panel home-commercial-panel">', 1
-        )[1].split('<section class="panel home-recent-panel">', 1)[0]
-        self.assertIn("CLP 585.000.000", commercial_section)
-        self.assertNotIn("CLP 1.000.000", commercial_section)
+        recent = dashboard.split('<section class="panel home-recent-panel">', 1)[1]
+        self.assertIn("CLP 585.000.000", recent)
         self.assertNotIn("USD 650.000,00", dashboard)
         self.assertIn("Indicadores comerciales · 2026", dashboard)
         self.assertIn("Cotizaciones del año", dashboard)
         self.assertIn("Tasa de adjudicación", dashboard)
         self.assertIn("Negocios abiertos", dashboard)
         self.assertIn("Distribución comercial · 2026", dashboard)
-        self.assertIn("Cartera activa · 2026", dashboard)
+        self.assertNotIn("Cartera activa", dashboard)
         self.assertNotIn("Pulso de solicitudes", dashboard)
         self.assertNotIn("Operación interna", dashboard)
         self.assertNotIn("Prioridades", dashboard)
         self.assertIn('name="year"', dashboard)
         self.assertIn('value="2026" selected', dashboard)
-        self.assertIn("Los valores no se suman ni se convierten", dashboard)
         self.assertIn("<th>Vendedor</th>", dashboard)
         self.assertIn("Mario Ahumada", dashboard)
         self.assertIn("<th>Etapa</th>", dashboard)
@@ -389,12 +385,9 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertNotIn("<th>Responsable</th>", dashboard)
 
         older_dashboard = seller.get("/dashboard?year=2025").get_data(as_text=True)
-        older_commercial_section = older_dashboard.split(
-            '<section class="panel home-commercial-panel">', 1
-        )[1].split('<section class="panel home-recent-panel">', 1)[0]
-        self.assertIn("Cartera activa · 2025", older_commercial_section)
-        self.assertIn("CLP 1.000.000", older_commercial_section)
-        self.assertNotIn("CLP 585.000.000", older_commercial_section)
+        self.assertIn("Indicadores comerciales · 2025", older_dashboard)
+        self.assertIn('value="2025" selected', older_dashboard)
+        self.assertNotIn("Cartera activa", older_dashboard)
 
     def test_dashboard_ranks_adjudicated_sellers_for_selected_year(self):
         seller, csrf = self.login("vendedor")
