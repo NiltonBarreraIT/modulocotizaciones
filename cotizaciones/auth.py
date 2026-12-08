@@ -2,6 +2,7 @@ import secrets
 from datetime import datetime, timedelta
 from functools import wraps
 
+from authlib.integrations.flask_client import OAuth
 from flask import (
     Blueprint,
     current_app,
@@ -17,7 +18,45 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .db import connection, iso, now
 
 bp = Blueprint("auth", __name__)
+oauth = OAuth()
 
+OAUTH_PROVIDERS = {
+    "google": {
+        "client_id": "GOOGLE_CLIENT_ID",
+        "client_secret": "GOOGLE_CLIENT_SECRET",
+        "metadata_url": "https://accounts.google.com/.well-known/openid-configuration",
+    },
+    "microsoft": {
+        "client_id": "MICROSOFT_CLIENT_ID",
+        "client_secret": "MICROSOFT_CLIENT_SECRET",
+    },
+}
+
+
+def init_oauth(app):
+    """Register the OIDC providers that have complete credentials."""
+    oauth.init_app(app)
+    for provider, settings in OAUTH_PROVIDERS.items():
+        client_id = app.config.get(settings["client_id"], "").strip()
+        client_secret = app.config.get(settings["client_secret"], "").strip()
+        if not client_id or not client_secret:
+            continue
+        metadata_url = settings.get("metadata_url")
+        if provider == "microsoft":
+            tenant_id = app.config.get("MICROSOFT_TENANT_ID", "").strip()
+            if not tenant_id:
+                continue
+            metadata_url = (
+                f"https://login.microsoftonline.com/{tenant_id}/v2.0/"
+                ".well-known/openid-configuration"
+            )
+        oauth.register(
+            name=provider,
+            client_id=client_id,
+            client_secret=client_secret,
+            server_metadata_url=metadata_url,
+            client_kwargs={"scope": "openid email profile"},
+        )
 
 def current_user():
     if "user_id" not in session:
@@ -177,6 +216,94 @@ def login():
                 {"Retry-After": str(lock_minutes * 60)},
             )
     return render_template("login.html")
+
+
+def _oauth_email(provider, userinfo):
+    email = userinfo.get("email")
+    if provider == "microsoft":
+        email = email or userinfo.get("preferred_username")
+    email = (email or "").strip().casefold()
+    if not email or "@" not in email:
+        return None
+    if provider == "google" and userinfo.get("email_verified") not in (True, "true"):
+        return None
+    allowed_domains = {
+        domain.strip().casefold()
+        for domain in current_app.config.get("OAUTH_ALLOWED_DOMAINS", "").split(",")
+        if domain.strip()
+    }
+    if allowed_domains and email.rsplit("@", 1)[1] not in allowed_domains:
+        return None
+    return email
+
+
+def _oauth_userinfo(client, token):
+    userinfo = token.get("userinfo")
+    if userinfo:
+        return userinfo
+    response = client.get("userinfo", token=token)
+    response.raise_for_status()
+    return response.json()
+
+
+@bp.get("/login/<provider>")
+def oauth_login(provider):
+    if provider not in OAUTH_PROVIDERS:
+        return redirect(url_for("auth.login"))
+    client = oauth.create_client(provider)
+    if client is None:
+        flash(
+            f"El acceso con {provider.title()} aún no está configurado.",
+            "error",
+        )
+        return redirect(url_for("auth.login"))
+    redirect_uri = url_for("auth.oauth_callback", provider=provider, _external=True)
+    return client.authorize_redirect(redirect_uri)
+
+
+@bp.get("/login/<provider>/callback")
+def oauth_callback(provider):
+    if provider not in OAUTH_PROVIDERS:
+        return redirect(url_for("auth.login"))
+    client = oauth.create_client(provider)
+    if client is None:
+        flash("El proveedor de acceso no está configurado.", "error")
+        return redirect(url_for("auth.login"))
+    try:
+        token = client.authorize_access_token()
+        userinfo = _oauth_userinfo(client, token)
+    except Exception:
+        current_app.logger.exception("No se pudo completar el acceso OIDC")
+        flash(
+            "No fue posible validar la cuenta corporativa. Intente nuevamente.",
+            "error",
+        )
+        return redirect(url_for("auth.login"))
+
+    email = _oauth_email(provider, userinfo)
+    if not email:
+        flash("La cuenta corporativa no entregó un correo autorizado.", "error")
+        return redirect(url_for("auth.login"))
+    with connection() as database:
+        user = database.execute(
+            """SELECT * FROM users
+            WHERE lower(email)=?
+            OR (email='' AND lower(username)=?)""",
+            (email, email),
+        ).fetchone()
+    if not user:
+        flash(
+            "La cuenta no está registrada en el portal. Contacte al administrador.",
+            "error",
+        )
+        return redirect(url_for("auth.login"))
+
+    session.clear()
+    session["user_id"] = user["id"]
+    session["csrf"] = secrets.token_urlsafe(32)
+    if user["must_change_password"]:
+        return redirect(url_for("auth.change_password"))
+    return redirect(url_for("dashboard.dashboard"))
 
 
 @bp.route("/change-password", methods=["GET", "POST"])

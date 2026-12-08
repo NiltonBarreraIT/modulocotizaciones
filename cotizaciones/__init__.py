@@ -57,6 +57,12 @@ def create_app(test_config=None):
         LOGIN_MAX_ATTEMPTS=_env_int("LOGIN_MAX_ATTEMPTS", 5),
         LOGIN_WINDOW_MINUTES=_env_int("LOGIN_WINDOW_MINUTES", 15),
         LOGIN_LOCK_MINUTES=_env_int("LOGIN_LOCK_MINUTES", 15),
+        GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID", ""),
+        GOOGLE_CLIENT_SECRET=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+        MICROSOFT_CLIENT_ID=os.environ.get("MICROSOFT_CLIENT_ID", ""),
+        MICROSOFT_CLIENT_SECRET=os.environ.get("MICROSOFT_CLIENT_SECRET", ""),
+        MICROSOFT_TENANT_ID=os.environ.get("MICROSOFT_TENANT_ID", ""),
+        OAUTH_ALLOWED_DOMAINS=os.environ.get("OAUTH_ALLOWED_DOMAINS", ""),
         IMPORT_MAX_ROWS=_env_int("IMPORT_MAX_ROWS", 5000),
         IMPORT_PREVIEW_ROWS=_env_int("IMPORT_PREVIEW_ROWS", 100),
         IMPORT_BATCH_HOURS=_env_int("IMPORT_BATCH_HOURS", 24),
@@ -72,6 +78,7 @@ def create_app(test_config=None):
             app.config["DATABASE_URL"] = None
 
     register_security(app)
+    auth.init_oauth(app)
     register_error_handlers(app)
     app.add_template_filter(format_local_datetime, "local_datetime")
     app.add_template_filter(format_local_date, "local_date")
