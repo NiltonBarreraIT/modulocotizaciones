@@ -21,11 +21,6 @@ bp = Blueprint("auth", __name__)
 oauth = OAuth()
 
 OAUTH_PROVIDERS = {
-    "google": {
-        "client_id": "GOOGLE_CLIENT_ID",
-        "client_secret": "GOOGLE_CLIENT_SECRET",
-        "metadata_url": "https://accounts.google.com/.well-known/openid-configuration",
-    },
     "microsoft": {
         "client_id": "MICROSOFT_CLIENT_ID",
         "client_secret": "MICROSOFT_CLIENT_SECRET",
@@ -218,14 +213,11 @@ def login():
     return render_template("login.html")
 
 
-def _oauth_email(provider, userinfo):
+def _oauth_email(userinfo):
     email = userinfo.get("email")
-    if provider == "microsoft":
-        email = email or userinfo.get("preferred_username")
+    email = email or userinfo.get("preferred_username")
     email = (email or "").strip().casefold()
     if not email or "@" not in email:
-        return None
-    if provider == "google" and userinfo.get("email_verified") not in (True, "true"):
         return None
     allowed_domains = {
         domain.strip().casefold()
@@ -280,7 +272,7 @@ def oauth_callback(provider):
         )
         return redirect(url_for("auth.login"))
 
-    email = _oauth_email(provider, userinfo)
+    email = _oauth_email(userinfo)
     if not email:
         flash("La cuenta corporativa no entregó un correo autorizado.", "error")
         return redirect(url_for("auth.login"))

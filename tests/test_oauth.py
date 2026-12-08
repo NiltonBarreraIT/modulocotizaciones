@@ -38,25 +38,23 @@ class OAuthLoginTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def test_login_shows_google_and_microsoft_actions(self):
+    def test_login_shows_only_microsoft_action(self):
         page = self.app.test_client().get("/login").get_data(as_text=True)
 
-        self.assertIn("O ingresa con tu cuenta corporativa", page)
-        self.assertIn('href="/login/google"', page)
+        self.assertIn("O ingresa con tu cuenta Microsoft", page)
+        self.assertNotIn('href="/login/google"', page)
         self.assertIn('href="/login/microsoft"', page)
-        self.assertIn("Ingresar con Google", page)
         self.assertIn("Ingresar con Microsoft", page)
 
-    def test_verified_google_email_logs_in_existing_user(self):
+    def test_microsoft_email_logs_in_existing_user(self):
         fake = FakeOAuthClient(
             {
-                "sub": "google-user-id",
-                "email": "ADMIN@I-TSOLUTIONS.CL",
-                "email_verified": True,
+                "sub": "microsoft-user-id",
+                "preferred_username": "ADMIN@I-TSOLUTIONS.CL",
             }
         )
         with patch("cotizaciones.auth.oauth.create_client", return_value=fake):
-            response = self.app.test_client().get("/login/google/callback")
+            response = self.app.test_client().get("/login/microsoft/callback")
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/dashboard")
@@ -64,14 +62,13 @@ class OAuthLoginTests(unittest.TestCase):
     def test_unknown_corporate_account_is_rejected(self):
         fake = FakeOAuthClient(
             {
-                "sub": "google-user-id",
-                "email": "unknown@i-tsolutions.cl",
-                "email_verified": True,
+                "sub": "microsoft-user-id",
+                "preferred_username": "unknown@i-tsolutions.cl",
             }
         )
         client = self.app.test_client()
         with patch("cotizaciones.auth.oauth.create_client", return_value=fake):
-            response = client.get("/login/google/callback", follow_redirects=True)
+            response = client.get("/login/microsoft/callback", follow_redirects=True)
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("La cuenta no está registrada en el portal", response.text)

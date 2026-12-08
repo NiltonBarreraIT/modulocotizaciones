@@ -56,7 +56,6 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 - `LOGIN_MAX_ATTEMPTS=5`: intentos fallidos antes del bloqueo.
 - `LOGIN_WINDOW_MINUTES=15`: ventana en la que se cuentan los intentos.
 - `LOGIN_LOCK_MINUTES=15`: duración del bloqueo temporal.
-- `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`: credenciales OIDC de Google.
 - `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` y `MICROSOFT_TENANT_ID`: credenciales de Microsoft Entra ID y tenant autorizado.
 - `OAUTH_ALLOWED_DOMAINS`: dominios corporativos permitidos, separados por coma (opcional).
 - `IMPORT_MAX_ROWS=5000`: filas máximas aceptadas por importación.
@@ -71,7 +70,7 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 
 Las cotizaciones aceptan montos no negativos, margen entre 0 y 100, fechas ISO válidas y únicamente los estados definidos por la aplicación. Las importaciones deben usar `.xlsx`, contener 19 columnas A–S y ubicar cliente y descripción en las columnas L y M.
 
-Para habilitar los botones corporativos, registre en cada proveedor las URLs de retorno `https://SU-DOMINIO/login/google/callback` y `https://SU-DOMINIO/login/microsoft/callback`. El portal no crea usuarios desde Google o Microsoft: sólo permite el acceso cuando el correo verificado coincide con el correo o nombre de usuario de una cuenta ya registrada. En producción use HTTPS, `COOKIE_SECURE=1` y un `SECRET_KEY` persistente.
+Para habilitar el acceso corporativo, registre en Microsoft Entra ID la URL de retorno `https://SU-DOMINIO/login/microsoft/callback`. El portal no crea usuarios desde Microsoft: sólo permite el acceso cuando el correo de la cuenta coincide con el correo o nombre de usuario de una cuenta ya registrada. En producción use HTTPS, `COOKIE_SECURE=1` y un `SECRET_KEY` persistente.
 
 La fábrica de aplicación aplica automáticamente las migraciones SQL pendientes y crea el administrador únicamente cuando la base está vacía. Para servidor Ubuntu, configurar HTTPS con Nginx, `COOKIE_SECURE=1`, una clave `SECRET_KEY` persistente, copias de seguridad de `cotizaciones.db` y de `UPLOAD_FOLDER`, y ejecutar `gunicorn -w 2 -b 127.0.0.1:5000 app:app`. Nunca exponer el servidor de desarrollo Flask directamente a Internet. Para despliegues de mayor escala, incorporar PostgreSQL, almacenamiento de objetos, respaldos automáticos y autenticación empresarial.
 

@@ -1372,7 +1372,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .login-divider {display:flex;align-items:center;gap:var(--space-3);margin:var(--space-6) 0 var(--space-4);color:var(--its-muted);font-size:13px;text-align:center}
 .login-divider::before,.login-divider::after {content:"";flex:1;height:1px;background:var(--its-border)}
 .login-divider span {max-width:22ch}
-.social-login-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.social-login-actions {display:grid;grid-template-columns:1fr;gap:10px}
 .social-login-button {display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:10px 14px;border:1px solid var(--its-border-strong);border-radius:var(--radius-control);background:#fff;color:var(--its-ink);font-weight:700;transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
 .social-login-button:hover {border-color:var(--color-action);background:var(--its-surface-soft);color:var(--its-ink)}
 .social-login-button:focus-visible {outline:3px solid var(--its-ring);outline-offset:2px}
@@ -1581,7 +1581,6 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .login-context h1 {font-size:30px}
   .login-context p {font-size:16px}
   .login-panel button {width:100%}
-  .social-login-actions {grid-template-columns:1fr}
   .dashboard-today-heading {align-items:stretch;flex-direction:column;padding:var(--space-4)}
   .today-status {grid-template-columns:1fr 1fr}
   .today-status-item {min-height:62px;padding:var(--space-3);border-bottom:1px solid var(--its-border)}
