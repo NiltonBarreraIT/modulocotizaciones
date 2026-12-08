@@ -173,7 +173,7 @@ class PhaseSixTests(unittest.TestCase):
         self.assertGreaterEqual(comment_count, 3)
 
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertNotIn("Datos generales", estimator_detail)
+        self.assertNotIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertNotIn(f'href="/quote/{quote_id}/commercial"', estimator_detail)
         self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 403)
         self.assertEqual(
@@ -202,7 +202,7 @@ class PhaseSixTests(unittest.TestCase):
         )
         self.assertEqual(correction.status_code, 302)
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn("Datos generales", estimator_detail)
+        self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
         self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 200)
         self.assertEqual(

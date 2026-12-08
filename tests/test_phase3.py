@@ -572,15 +572,25 @@ class PhaseThreeTests(unittest.TestCase):
         self.assign_estimator(quote_id)
         client, token = self.login("estimator")
         response = self.save_commercial(
-            client, token, quote_id, currency="CLP", profit_usd=""
+            client, token, quote_id, currency="CLP", profit_usd="38,30"
         )
         self.assertEqual(response.status_code, 302)
         with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                "SELECT data FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+            data = json.loads(quote["data"])
+            self.assertEqual(data["utilidad_usd"], "")
+            self.assertEqual(data["margen"], "18.50")
             database.execute(
                 "UPDATE quotes SET request_status='registrada' WHERE id=?",
                 (quote_id,),
             )
 
+        form = client.get(f"/quote/{quote_id}/commercial").get_data(as_text=True)
+        self.assertIn("<div data-usd-profit hidden>", form)
+        self.assertLess(form.index("Productos y servicios"), form.index(">% utilidad<"))
+        self.assertLess(form.index(">% utilidad<"), form.index("data-live-totals"))
         detail = client.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn("Monto CLP", detail)
         self.assertNotIn("Monto USD", detail)

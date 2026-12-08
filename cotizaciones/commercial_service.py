@@ -156,7 +156,7 @@ def parse_commercial_form(form):
     )
     profit_usd = (
         decimal_text(_decimal(profit_usd_value, "utilidad US$", grouped=True))
-        if profit_usd_value
+        if currency == "USD" and profit_usd_value
         else ""
     )
     shared_user_value = form.get("shared_user_id", "").strip()

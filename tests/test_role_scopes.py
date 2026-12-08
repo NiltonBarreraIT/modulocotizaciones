@@ -163,7 +163,7 @@ class RoleScopeTests(unittest.TestCase):
         seller, csrf = self.login("hector@its.cl")
         detail = seller.get(f"/quote/{self.hector_quote_id}").get_data(as_text=True)
         self.assertIn("Solo lectura", detail)
-        self.assertNotIn("Datos generales", detail)
+        self.assertNotIn(f'href="/quote/{self.hector_quote_id}/edit"', detail)
         self.assertNotIn("Actualizar estado", detail)
         self.assertNotIn("Subir archivo", detail)
         self.assertNotIn(">Comentar<", detail)

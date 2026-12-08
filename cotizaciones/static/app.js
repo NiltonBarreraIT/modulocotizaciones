@@ -327,6 +327,8 @@
   const items = form.querySelector("[data-items]");
   const itemTemplate = form.querySelector("[data-item-template]");
   const currencyInput = form.querySelector("[data-currency]");
+  const usdProfitField = form.querySelector("[data-usd-profit]");
+  const usdProfitInput = usdProfitField.querySelector("input");
   const globalDiscountInput = form.querySelector("[data-global-discount]");
   const liveTotals = form.querySelector("[data-live-totals]");
   const amountFormatters = new Map();
@@ -414,7 +416,15 @@
   form.addEventListener("input", (event) => {
     if (event.target.matches(calculationInputSelector)) scheduleRecalculate();
   });
-  currencyInput.addEventListener("change", scheduleRecalculate);
+  const updateProfitFields = () => {
+    const isUsd = currencyInput.value === "USD";
+    usdProfitField.hidden = !isUsd;
+    usdProfitInput.disabled = !isUsd;
+  };
+  currencyInput.addEventListener("change", () => {
+    updateProfitFields();
+    scheduleRecalculate();
+  });
   form.addEventListener("click", (event) => {
     const addButton = event.target.closest("[data-add-item]");
     if (addButton) {
@@ -428,5 +438,6 @@
       scheduleRecalculate();
     }
   });
+  updateProfitFields();
   recalculate();
 })();

@@ -20,13 +20,11 @@
     </div>
     </section>
     <section class="commercial-form-section" aria-labelledby="commercial-collaboration-heading">
-      <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Participantes y utilidad asociada al negocio.</p></div>
+      <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Participantes del negocio.</p></div>
       <div class="grid">
       <div><label>Negocio compartido con</label><select name="shared_user_id"><option value="">Sin negocio compartido</option>{% for shared_user in shared_sellers %}<option value="{{shared_user.id}}" {{'selected' if commercial.shared_user_id==shared_user.id else ''}}>{{shared_user.display_name}}{{' (' + shared_user.email + ')' if shared_user.email and shared_user.display_name != shared_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Seleccione al vendedor que comparte el negocio.</p></div>
       <div><label>Porcentaje compartido %</label><input type="number" min="0.01" max="100" step="0.01" name="shared_percent" value="{{commercial.shared_percent}}" placeholder="Ej.: 50,00"><p class="field-help muted">Obligatorio al seleccionar un negocio compartido.</p></div>
       <div><label>Apoyo Técnico PM</label><select name="technical_support_user_id"><option value="">Sin asignar</option>{% for technical_user in technical_users %}<option value="{{technical_user.id}}" {{'selected' if commercial.technical_support_user_id==technical_user.id else ''}}>{{technical_user.display_name}}{{' (' + technical_user.email + ')' if technical_user.email and technical_user.display_name != technical_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Usuario que brindó apoyo técnico al negocio.</p></div>
-      <div><label>% utilidad</label><input type="number" min="0" max="100" step="0.01" name="profit_percent" value="{{commercial.profit_percent}}" placeholder="Ingreso manual"></div>
-      <div><label>Utilidad US$</label><input type="text" inputmode="decimal" name="profit_usd" value="{{commercial.profit_usd}}" placeholder="Ingreso manual"></div>
     </div>
     </section>
     <section class="commercial-form-section" aria-labelledby="commercial-lines-heading">
@@ -37,7 +35,22 @@
     </tbody></table></div>
     <template data-item-template><tr data-item><td><select name="item_kind"><option value="producto">Producto</option><option value="servicio">Servicio</option></select></td><td><input name="item_description" maxlength="500"></td><td class="item-details"><textarea name="item_details" rows="4" maxlength="4000" placeholder="Una especificación por línea"></textarea></td><td><input type="number" min="0.0001" step="any" name="item_quantity" value="1" data-quantity></td><td><input type="text" inputmode="decimal" name="item_unit_price" value="0" data-price></td><td><input type="number" min="0" max="100" step="0.01" name="item_discount" value="0" data-discount></td><td class="money" data-line-total>0</td><td><button type="button" class="secondary" data-remove-item>Quitar</button></td></tr></template>
     <p><button type="button" class="secondary" data-add-item>+ Agregar línea</button></p>
-    <div class="commercial-total" data-live-totals>Subtotal: 0.00 · Descuento: 0.00 · Total neto: 0.00</div>
+    </section>
+    <section class="commercial-form-section commercial-summary" aria-labelledby="commercial-profit-heading">
+      <div class="commercial-profit">
+        <h2 id="commercial-profit-heading">Utilidad</h2>
+        <div class="commercial-profit-fields">
+          <div>
+            <label for="profit-percent">% utilidad</label>
+            <input id="profit-percent" type="number" min="0" max="100" step="0.01" name="profit_percent" value="{{commercial.profit_percent}}" placeholder="Ingreso manual">
+          </div>
+          <div data-usd-profit{% if commercial.currency != 'USD' %} hidden{% endif %}>
+            <label for="profit-usd">Utilidad US$</label>
+            <input id="profit-usd" type="text" inputmode="decimal" name="profit_usd" value="{{commercial.profit_usd if commercial.currency == 'USD' else ''}}" placeholder="Ingreso manual"{% if commercial.currency != 'USD' %} disabled{% endif %}>
+          </div>
+        </div>
+      </div>
+      <div class="commercial-total" data-live-totals>Subtotal {{commercial.currency}} {{format_amount(commercial.subtotal, commercial.currency)}} · Descuento {{format_amount(commercial.discount_total, commercial.currency)}} · Total neto {{format_amount(commercial.total, commercial.currency)}}</div>
     </section>
     <div class="form-actions"><button>Guardar detalle comercial</button><a class="btn secondary" href="{{url_for('quotes.detail',quote_id=q.id)}}">Cancelar</a></div>
   </form>
