@@ -8,6 +8,7 @@
     </div>
     <span class="pill">{{users|length}} usuarios</span>
   </div>
+  <a class="btn" href="{{url_for('admin.new_user')}}">Crear usuario</a>
 </section>
 <section class="surface">
   <div class="scroll users-table-wrap">
@@ -24,26 +25,10 @@
           <td><a class="btn secondary" href="{{url_for('admin.edit_user',user_id=u.id)}}">Editar</a></td>
         </tr>
       {% else %}
-        <tr><td colspan="6"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p><a href="#create-user">Crear usuario</a></div></td></tr>
+        <tr><td colspan="6"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-</section>
-<section class="surface form-section" id="create-user">
-  <h2>Crear usuario</h2>
-  <p class="muted">La contraseña será temporal y deberá cambiarse en el primer ingreso.</p>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{csrf}}">
-    <div class="grid">
-      <div><label>Nombre</label><input name="first_name" maxlength="100" required></div>
-      <div><label>Apellido</label><input name="last_name" maxlength="100" required></div>
-      <div><label>Correo</label><input name="email" type="email" maxlength="254" autocomplete="username" required></div>
-      <div><label>Número de teléfono</label><input name="phone" type="tel" maxlength="30" placeholder="+56 9 1234 5678" required></div>
-      <div><label>Contraseña temporal (mín. 12 caracteres)</label><input name="password" type="password" minlength="12" autocomplete="new-password" required></div>
-      <div><label>Rol</label><select name="role"><option value="usuario">Usuario</option><option value="cotizador">Cotizador</option><option value="admin">Administrador</option></select></div>
-    </div>
-    <div class="form-actions"><button>Crear usuario</button></div>
-  </form>
 </section>
 {% endblock %}

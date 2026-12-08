@@ -633,8 +633,11 @@ def _set_user_role(database, user_id, role, actor_id):
 
 
 @bp.route("/users", methods=["GET", "POST"])
+@bp.get("/users/new", endpoint="new_user")
 @admin_required
 def users():
+    if request.endpoint == "admin.new_user":
+        return render_template("user_new.html")
     if request.method == "POST":
         first_name, last_name, email, phone = _profile_form()
         password = request.form.get("password", "")
@@ -671,6 +674,14 @@ def users():
             flash("Usuario creado")
         except INTEGRITY_ERRORS:
             flash("Ya existe un usuario con ese correo", "error")
+            return render_template(
+                "user_new.html",
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                phone=phone,
+                role=role,
+            )
     with connection() as database:
         rows = database.execute(
             """SELECT users.id,users.username,users.first_name,users.last_name,

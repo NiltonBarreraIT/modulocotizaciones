@@ -160,6 +160,12 @@ class PhaseOneTests(unittest.TestCase):
 
     def test_admin_creates_and_updates_complete_user_profile(self):
         admin, token = self.login("admin", "AdminPassword123!")
+        listing = admin.get("/users").get_data(as_text=True)
+        self.assertIn('href="/users/new">Crear usuario</a>', listing)
+        self.assertNotIn('name="password"', listing)
+        form = admin.get("/users/new").get_data(as_text=True)
+        self.assertIn('name="password"', form)
+        self.assertIn('href="/users">Volver</a>', form)
         created = admin.post(
             "/users",
             data={
