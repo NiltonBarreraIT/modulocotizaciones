@@ -1240,9 +1240,8 @@ tbody tr:hover td {
   }
 
   .mobile-card-table td.quote-version-author {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    text-align: left;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--space-2);
   }
 
   .mobile-card-table td > * {
@@ -1743,6 +1742,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .setup-empty-state,.setup-steps {grid-template-columns:1fr}
   .quote-record-heading {grid-template-columns:1fr;padding:var(--space-5)}
   .quote-record-status {justify-content:flex-start;text-align:left}
+  .quote-record-status-detail {display:block}
+  .quote-record-status-separator {display:none}
   .quote-record-actions {align-items:stretch;flex-direction:column;padding:var(--space-4) var(--space-5)}
   .quote-record-actions .item-actions,.quote-record-actions .btn {width:100%}
   .quote-record-actions .btn {text-align:center}
@@ -1783,11 +1784,15 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 }
 
 @media (max-width:700px) {
-  .app-header {position:relative;min-height:60px;padding:0 16px}
-  .nav-toggle {display:inline-flex;min-height:44px}
+  .app-header {position:relative;min-height:60px;flex-wrap:nowrap;gap:var(--space-2);padding:0 16px}
+  .app-header .brand-link {min-width:0;gap:var(--space-2)}
+  .app-header .brand-logo {height:36px}
+  .app-header .brand-link span {font-size:clamp(.75rem, 3.75vw, .9375rem);line-height:1.2}
+  .nav-toggle {display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0}
+  .nav-toggle-icon {width:20px;height:2px;border-radius:2px;background:currentColor;box-shadow:0 -6px currentColor,0 6px currentColor}
   .js .app-navigation {display:none}
   .js .app-navigation.is-open {display:grid}
-  .app-navigation {position:absolute;z-index:30;top:60px;right:8px;left:8px;justify-items:stretch;padding:var(--space-3);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;box-shadow:0 14px 30px rgba(7,51,77,.2)}
+  .app-navigation {position:absolute;z-index:30;top:100%;right:16px;width:min(320px,calc(100% - 32px));justify-items:stretch;padding:var(--space-3);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;box-shadow:0 14px 30px rgba(7,51,77,.2)}
   .app-navigation a,.profile-menu {color:var(--color-ink)}
   .app-navigation a[aria-current="page"] {background:var(--its-surface-active);box-shadow:inset 3px 0 0 var(--color-action)}
   .profile-menu-panel {position:static;margin-top:var(--space-2);box-shadow:none}

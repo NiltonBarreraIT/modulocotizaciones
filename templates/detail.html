@@ -16,8 +16,15 @@
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
       {% if not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
-      <p class="muted">Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>{% if q.estimator_id and assignment.at %} · {{assignment_label}}: {{assignment.at|local_datetime}}{% endif %}</p>
-      <p class="muted">Antigüedad: <b>{{q.age_label}}</b>{% if q.due_date %} · Fecha límite: <b>{{q.due_date|local_date}}</b>{% elif q.target_at %} · Objetivo para tomar: <b>{{q.target_at|local_datetime}}</b>{% endif %}</p>
+      <p class="muted">
+        Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>
+        {% if q.estimator_id and assignment.at %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>{{assignment_label}}: {{assignment.at|local_datetime}}</span>{% endif %}
+      </p>
+      <p class="muted">
+        Antigüedad: <b>{{q.age_label}}</b>
+        {% if q.due_date %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>Fecha límite: <b>{{q.due_date|local_date}}</b></span>
+        {% elif q.target_at %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>Objetivo para tomar: <b>{{q.target_at|local_datetime}}</b></span>{% endif %}
+      </p>
     </div>
   </div>
   {% if can_edit or (not is_pending_request and items) %}<div class="quote-record-actions">

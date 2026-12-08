@@ -684,7 +684,8 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(result.status_code, 302)
 
         detail = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn("Cotizador: <b>Segundo Vendedor</b> · Asignado desde:", detail)
+        self.assertIn("Cotizador: <b>Segundo Vendedor</b>", detail)
+        self.assertIn("</span>Asignado desde:", detail)
         taken = detail.split('id="milestone-taken" role="tooltip" hidden>', 1)[1]
         taken = taken.split("</li>", 1)[0]
         self.assertIn("Primera toma", taken)

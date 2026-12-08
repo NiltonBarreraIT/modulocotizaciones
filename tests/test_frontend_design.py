@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("theme.css?v=20261208-layout", page)
+        self.assertIn("theme.css?v=20261208-mobile-header", page)
         self.assertIn("app.js?v=20261208-offer-profit", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
@@ -237,7 +237,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn(".mobile-scroll-hint", css)
         self.assertIn("overflow-x: auto", css)
         self.assertIn("@media (max-width:700px)", css)
-        self.assertIn(".nav-toggle {display:inline-flex;min-height:44px}", css)
+        self.assertRegex(css, r"\.nav-toggle \{[^}]*width:44px;min-height:44px")
 
     def test_shell_exposes_keyboard_skip_navigation(self):
         page = self.login().get("/dashboard").get_data(as_text=True)
