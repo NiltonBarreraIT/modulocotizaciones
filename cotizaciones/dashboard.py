@@ -91,7 +91,7 @@ def approvals():
                 estimator.username, 'Sin asignar') AS estimator_name,
             (SELECT max(at) FROM audit
              WHERE audit.quote_id=quotes.id AND audit.action='flujo'
-             AND audit.after LIKE '%en_revision%') AS requested_at
+             AND audit.after LIKE ?) AS requested_at
             FROM quotes
             JOIN users AS owner ON owner.id=quotes.owner_id
             LEFT JOIN users AS estimator ON estimator.id=quotes.estimator_id
@@ -101,7 +101,7 @@ def approvals():
                    AND quotes.approved_version=quotes.version
                    AND (? OR quotes.estimator_id=?))
             ORDER BY requested_at,quotes.id""",
-            (is_admin, is_admin, user["id"]),
+            ("%en_revision%", is_admin, is_admin, user["id"]),
         ).fetchall()
     pending = []
     approved = []
