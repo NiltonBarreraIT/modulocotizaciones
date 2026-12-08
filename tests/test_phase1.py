@@ -199,37 +199,33 @@ class PhaseOneTests(unittest.TestCase):
                 "SELECT user_id FROM audit WHERE action='eliminar_usuario'"
             ).fetchone()[0], admin_id)
 
-    def test_user_deletion_requires_active_portfolio_coverage(self):
+    def test_user_deletion_unassigns_clients_even_without_replacement(self):
         admin, token = self.login("admin", "AdminPassword123!")
         with self.app.app_context(), connection() as database:
-            sellers = database.execute(
-                "SELECT id FROM users WHERE username IN ('user1','user2') ORDER BY username"
-            ).fetchall()
-            seller_id, replacement_id = [seller["id"] for seller in sellers]
+            seller_id = database.execute(
+                "SELECT id FROM users WHERE username='user1'"
+            ).fetchone()["id"]
             client_id = database.execute(
                 "INSERT INTO clients(name,created_at,updated_at) VALUES(?,?,?)",
                 ("Cliente con cartera", iso(), iso()),
             ).lastrowid
-            database.executemany(
+            database.execute(
                 "INSERT INTO client_sellers(client_id,user_id) VALUES(?,?)",
-                [(client_id, seller_id), (client_id, replacement_id)],
+                (client_id, seller_id),
             )
-            database.execute("UPDATE users SET is_active=0 WHERE id=?", (replacement_id,))
 
-        path = f"/users/{seller_id}/delete"
-        blocked = admin.post(path, data={"csrf": token}, follow_redirects=True)
-        self.assertIn("otro vendedor activo", blocked.get_data(as_text=True))
-        self.assertIn("Cliente con cartera", blocked.get_data(as_text=True))
-        with self.app.app_context(), connection() as database:
-            database.execute("UPDATE users SET is_active=1 WHERE id=?", (replacement_id,))
-
-        removed = admin.post(path, data={"csrf": token}, follow_redirects=True)
+        removed = admin.post(
+            f"/users/{seller_id}/delete", data={"csrf": token}, follow_redirects=True
+        )
         self.assertIn("Usuario eliminado", removed.get_data(as_text=True))
         with self.app.app_context(), connection() as database:
-            remaining = database.execute(
-                "SELECT user_id FROM client_sellers WHERE client_id=?", (client_id,)
-            ).fetchall()
-        self.assertEqual([row["user_id"] for row in remaining], [replacement_id])
+            client = database.execute(
+                """SELECT clients.active, count(client_sellers.user_id) AS sellers
+                FROM clients LEFT JOIN client_sellers ON client_sellers.client_id=clients.id
+                WHERE clients.id=? GROUP BY clients.id, clients.active""",
+                (client_id,),
+            ).fetchone()
+        self.assertEqual((client["active"], client["sellers"]), (1, 0))
 
     def test_user_deactivation_revokes_sessions_and_preserves_activity(self):
         admin, token = self.login("admin", "AdminPassword123!")

@@ -785,7 +785,6 @@ def update_user_access(user_id, action):
         abort(403, "No puedes cambiar el acceso de tu propia cuenta")
     active = int(action == "enable")
     with connection() as database:
-        database.execute("BEGIN IMMEDIATE")
         user = database.execute(
             "SELECT username FROM users WHERE id=?", (user_id,)
         ).fetchone()
@@ -855,28 +854,6 @@ def delete_user(user_id):
             if links:
                 flash(
                     f"No se puede eliminar esta cuenta porque tiene {', '.join(links)}.",
-                    "error",
-                )
-                return redirect(url_for("admin.users"))
-            uncovered_clients = database.execute(
-                """SELECT clients.name
-                FROM client_sellers AS assigned
-                JOIN clients ON clients.id=assigned.client_id
-                WHERE assigned.user_id=? AND clients.active=1
-                AND NOT EXISTS (
-                    SELECT 1 FROM client_sellers AS replacement
-                    JOIN users ON users.id=replacement.user_id
-                    JOIN effective_user_roles AS access ON access.user_id=users.id
-                    WHERE replacement.client_id=clients.id AND replacement.user_id<>?
-                    AND users.is_active=1 AND access.profile='usuario'
-                )
-                ORDER BY clients.name""",
-                (user_id, user_id),
-            ).fetchall()
-            if uncovered_clients:
-                names = ", ".join(client["name"] for client in uncovered_clients)
-                flash(
-                    f"Asigna otro vendedor activo antes de eliminar la cuenta: {names}.",
                     "error",
                 )
                 return redirect(url_for("admin.users"))
