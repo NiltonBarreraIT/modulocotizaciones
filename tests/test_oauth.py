@@ -45,6 +45,10 @@ class OAuthLoginTests(unittest.TestCase):
         self.assertNotIn('href="/login/google"', page)
         self.assertIn('href="/login/microsoft"', page)
         self.assertIn("Ingresar con Microsoft", page)
+        self.assertIn('placeholder="Correo electrónico"', page)
+        self.assertIn('data-password-toggle', page)
+        self.assertIn('aria-label="Mostrar contraseña"', page)
+        self.assertIn('href="/forgot-password"', page)
 
     def test_microsoft_email_logs_in_existing_user(self):
         fake = FakeOAuthClient(

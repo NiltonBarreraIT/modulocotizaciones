@@ -10,9 +10,26 @@
     <h2>Iniciar sesión</h2>
     <form method="post">
       <input type="hidden" name="csrf" value="{{csrf}}">
-      <p><label for="username">Correo o usuario</label><input id="username" name="username" required autocomplete="username"></p>
-      <p><label for="password">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password"></p>
-      <button>Ingresar</button>
+      <div class="login-field">
+        <label class="sr-only" for="username">Correo electrónico</label>
+        <div class="login-control">
+          <svg class="login-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3V5Zm2 2v.5l7 4.7 7-4.7V7H5Zm14 10V9.9l-7 4.7-7-4.7V17h14Z"/></svg>
+          <input id="username" name="username" type="email" placeholder="Correo electrónico" required autocomplete="username" inputmode="email">
+        </div>
+      </div>
+      <div class="login-field">
+        <label class="sr-only" for="password">Contraseña</label>
+        <div class="login-control">
+          <svg class="login-control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v11H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm-2 2v7h10v-7H7Z"/></svg>
+          <input id="password" name="password" type="password" placeholder="Contraseña" required autocomplete="current-password">
+          <button class="login-password-toggle" type="button" data-password-toggle aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false">
+            <svg class="login-password-icon" viewBox="0 0 24 24" aria-hidden="true" data-password-hidden-icon><path d="M12 5c5.4 0 9.5 4.5 10 7-.5 2.5-4.6 7-10 7S2.5 14.5 2 12c.5-2.5 4.6-7 10-7Zm0 2c-3.9 0-7.1 3-7.9 5 .8 2 4 5 7.9 5s7.1-3 7.9-5c-.8-2-4-5-7.9-5Zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>
+            <svg class="login-password-icon" viewBox="0 0 24 24" aria-hidden="true" data-password-visible-icon hidden><path d="m4.7 3.3 16 16-1.4 1.4-3-3A10.7 10.7 0 0 1 12 19c-5.4 0-9.5-4.5-10-7 .3-1.3 1.5-3.1 3.3-4.5l-2-2 1.4-1.4Zm2 5.6A9.2 9.2 0 0 0 4.1 12c.8 2 4 5 7.9 5 .9 0 1.8-.2 2.6-.5l-1.7-1.7a3 3 0 0 1-3.7-3.7L6.7 8.9ZM12 5c5.4 0 9.5 4.5 10 7-.2 1-1 2.3-2.1 3.5l-1.4-1.4c.7-.8 1.2-1.5 1.4-2.1-.8-2-4-5-7.9-5-.7 0-1.3.1-1.9.3L8.5 5.7A11 11 0 0 1 12 5Z"/></svg>
+          </button>
+        </div>
+      </div>
+      <button type="submit">Ingresar</button>
+      <a class="login-recovery-link" href="{{url_for('auth.forgot_password')}}">¿Olvidaste tu contraseña?</a>
     </form>
     <div class="login-divider"><span>O ingresa con tu cuenta Microsoft</span></div>
     <div class="social-login-actions">

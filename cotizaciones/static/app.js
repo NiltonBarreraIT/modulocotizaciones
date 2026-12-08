@@ -1,4 +1,23 @@
 (() => {
+  const toggle = document.querySelector("[data-password-toggle]");
+  const password = document.getElementById(toggle?.getAttribute("aria-controls"));
+  if (!toggle || !password) return;
+
+  toggle.addEventListener("click", () => {
+    const showPassword = password.type === "password";
+    password.type = showPassword ? "text" : "password";
+    toggle.setAttribute("aria-pressed", String(showPassword));
+    toggle.setAttribute(
+      "aria-label",
+      showPassword ? "Ocultar contraseña" : "Mostrar contraseña",
+    );
+    toggle.querySelector("[data-password-hidden-icon]").hidden = showPassword;
+    toggle.querySelector("[data-password-visible-icon]").hidden = !showPassword;
+    password.focus();
+  });
+})();
+
+(() => {
   const picker = document.querySelector("[data-initial-attachments]");
   if (!picker) return;
 

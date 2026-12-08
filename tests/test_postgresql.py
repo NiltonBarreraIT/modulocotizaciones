@@ -1,10 +1,79 @@
+import sqlite3
 import unittest
 from unittest.mock import MagicMock
 
 from cotizaciones.db import CompatRow, Database, postgres_sql
+from scripts import migrate_sqlite_to_postgres as postgres_migration
 
 
 class PostgreSQLCompatibilityTests(unittest.TestCase):
+    def test_migrator_covers_current_schema_without_duplicate_tables(self):
+        tables = postgres_migration.TABLES
+        self.assertEqual(len(tables), len(set(tables)))
+        self.assertIn("clients", tables)
+        self.assertIn("client_sellers", tables)
+        self.assertLess(tables.index("users"), tables.index("quotes"))
+        self.assertLess(tables.index("clients"), tables.index("quotes"))
+        self.assertLess(tables.index("quotes"), tables.index("quote_items"))
+
+    def test_migrator_applies_every_postgresql_migration(self):
+        versions = [path.stem for path in postgres_migration.postgres_migration_files()]
+        self.assertEqual(versions, sorted(versions))
+        self.assertEqual(versions[-1], "009_foreign_key_indexes")
+
+        sqlite_versions = [
+            path.stem for path in postgres_migration.sqlite_migration_files()
+        ]
+        self.assertEqual(sqlite_versions, sorted(sqlite_versions))
+        self.assertEqual(sqlite_versions[-1], "027_password_resets")
+
+    def test_migrator_skips_tables_absent_from_legacy_sqlite(self):
+        source = sqlite3.connect(":memory:")
+        try:
+            self.assertIsNone(
+                postgres_migration.copy_table(source, MagicMock(), "clients")
+            )
+        finally:
+            source.close()
+
+    def test_migrator_updates_only_an_in_memory_copy_of_legacy_sqlite(self):
+        source = sqlite3.connect(":memory:")
+        try:
+            first_migration = postgres_migration.sqlite_migration_files()[0]
+            source.executescript(first_migration.read_text(encoding="utf-8"))
+            source.execute(
+                """CREATE TABLE schema_migrations(
+                version TEXT PRIMARY KEY,
+                applied_at TEXT NOT NULL
+                )"""
+            )
+            source.execute(
+                "INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)",
+                (first_migration.stem, "2026-01-01T00:00:00+00:00"),
+            )
+            source.commit()
+
+            staged = postgres_migration.current_sqlite_copy(source)
+            try:
+                latest = staged.execute(
+                    "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1"
+                ).fetchone()[0]
+                self.assertEqual(latest, "027_password_resets")
+                self.assertTrue(
+                    postgres_migration.sqlite_table_exists(
+                        staged, "password_reset_tokens"
+                    )
+                )
+            finally:
+                staged.close()
+
+            source_latest = source.execute(
+                "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1"
+            ).fetchone()[0]
+            self.assertEqual(source_latest, "001_initial")
+        finally:
+            source.close()
+
     def test_qmark_translation_preserves_quoted_question_marks(self):
         translated = postgres_sql(
             "SELECT '?' AS literal, value FROM example WHERE id=? AND note='it''s?'"

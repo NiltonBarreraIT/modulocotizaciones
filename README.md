@@ -43,7 +43,7 @@ python -m pip install -r requirements.txt
 python scripts/migrate_sqlite_to_postgres.py
 ```
 
-El destino debe estar vacío. El migrador comprueba primero la integridad de SQLite, crea el esquema PostgreSQL, preserva todos los identificadores, ajusta las secuencias y compara cantidad y huella SHA-256 del contenido de cada tabla. Si algo falla, la transacción PostgreSQL se revierte completa. No elimina ni modifica la base SQLite de origen.
+El destino debe estar vacío. El migrador comprueba primero la integridad de SQLite, actualiza una copia temporal en memoria hasta la última migración disponible, crea el esquema PostgreSQL completo, preserva todos los identificadores, ajusta las secuencias y compara cantidad y huella SHA-256 del contenido de cada tabla. Si algo falla, la transacción PostgreSQL se revierte completa. No elimina ni modifica la base SQLite de origen.
 
 Una vez terminada la copia, mantener `DATABASE_URL` en el servicio que ejecuta Gunicorn y arrancar la aplicación normalmente. Los adjuntos no están dentro de la base: `UPLOAD_FOLDER` debe apuntar a la copia persistente de `data/attachments`.
 
@@ -58,6 +58,10 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 - `LOGIN_LOCK_MINUTES=15`: duración del bloqueo temporal.
 - `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` y `MICROSOFT_TENANT_ID`: credenciales de Microsoft Entra ID y tenant autorizado.
 - `OAUTH_ALLOWED_DOMAINS`: dominios corporativos permitidos, separados por coma (opcional).
+- `MAIL_MICROSOFT_CLIENT_ID`, `MAIL_MICROSOFT_CLIENT_SECRET` y `MAIL_MICROSOFT_TENANT_ID`: credenciales de la aplicación Entra usada exclusivamente para enviar recuperaciones mediante Microsoft Graph.
+- `MAIL_SENDER_ADDRESS=no-reply@its-dataforge.online`: buzón autorizado para enviar recuperaciones.
+- `PASSWORD_RESET_BASE_URL=https://cotizaciones.its-dataforge.online`: origen HTTPS usado en los enlaces.
+- `PASSWORD_RESET_EXPIRY_MINUTES=15`: vigencia de cada enlace de un solo uso.
 - `IMPORT_MAX_ROWS=5000`: filas máximas aceptadas por importación.
 - `IMPORT_PREVIEW_ROWS=100`: filas mostradas en la previsualización.
 - `IMPORT_BATCH_HOURS=24`: vigencia de una importación pendiente de confirmar.
@@ -71,6 +75,8 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 Las cotizaciones aceptan montos no negativos, margen entre 0 y 100, fechas ISO válidas y únicamente los estados definidos por la aplicación. Las importaciones deben usar `.xlsx`, contener 19 columnas A–S y ubicar cliente y descripción en las columnas L y M.
 
 Para habilitar el acceso corporativo, registre en Microsoft Entra ID la URL de retorno `https://SU-DOMINIO/login/microsoft/callback`. El portal no crea usuarios desde Microsoft: sólo permite el acceso cuando el correo de la cuenta coincide con el correo o nombre de usuario de una cuenta ya registrada. En producción use HTTPS, `COOKIE_SECURE=1` y un `SECRET_KEY` persistente.
+
+La recuperación de la contraseña local envía un enlace de un solo uso mediante Microsoft Graph. Use una aplicación Entra separada con permiso de aplicación `Mail.Send`, consentimiento administrativo y acceso restringido al buzón definido en `MAIL_SENDER_ADDRESS`. No reutilice la aplicación de inicio de sesión para otorgarle permisos de correo. Los tokens expiran, se almacenan únicamente como hash y al restablecer la contraseña se invalidan las sesiones anteriores del usuario.
 
 La fábrica de aplicación aplica automáticamente las migraciones SQL pendientes y crea el administrador únicamente cuando la base está vacía. Para servidor Ubuntu, configurar HTTPS con Nginx, `COOKIE_SECURE=1`, una clave `SECRET_KEY` persistente, copias de seguridad de `cotizaciones.db` y de `UPLOAD_FOLDER`, y ejecutar `gunicorn -w 2 -b 127.0.0.1:5000 app:app`. Nunca exponer el servidor de desarrollo Flask directamente a Internet. Para despliegues de mayor escala, incorporar PostgreSQL, almacenamiento de objetos, respaldos automáticos y autenticación empresarial.
 

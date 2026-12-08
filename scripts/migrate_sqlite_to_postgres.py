@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -13,11 +14,16 @@ from psycopg import sql
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SQLITE = PROJECT_ROOT / "cotizaciones.db"
-POSTGRES_SCHEMA = PROJECT_ROOT / "migrations_postgresql" / "001_initial.sql"
+POSTGRES_MIGRATIONS = PROJECT_ROOT / "migrations_postgresql"
+SQLITE_MIGRATIONS = PROJECT_ROOT / "migrations"
 
 TABLES = (
     "users",
     "login_attempts",
+    "clients",
+    "client_sellers",
+    "password_reset_tokens",
+    "password_reset_requests",
     "quotes",
     "audit",
     "import_batches",
@@ -34,8 +40,11 @@ TABLES = (
 
 IDENTITY_TABLES = (
     "users",
+    "clients",
     "quotes",
     "audit",
+    "password_reset_tokens",
+    "password_reset_requests",
     "quote_items",
     "quote_versions",
     "quote_comments",
@@ -43,6 +52,13 @@ IDENTITY_TABLES = (
     "quote_deliveries",
     "catalog_entries",
 )
+
+CATALOG_SEEDS = {
+    ("tipo_cotizacion", "Referencial"),
+    ("tipo_cotizacion", "Comercial"),
+    ("tipo_cotizacion", "Técnica-Comercial"),
+    ("tipo_cotizacion", "Técnica"),
+}
 
 
 def arguments():
@@ -70,6 +86,57 @@ def sqlite_columns(database, table):
     return [row[1] for row in database.execute(f'PRAGMA table_info("{table}")')]
 
 
+def sqlite_table_exists(database, table):
+    return (
+        database.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        ).fetchone()
+        is not None
+    )
+
+
+def postgres_migration_files():
+    return sorted(POSTGRES_MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))
+
+
+def sqlite_migration_files():
+    return sorted(SQLITE_MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))
+
+
+def current_sqlite_copy(source):
+    staged = sqlite3.connect(":memory:")
+    source.backup(staged)
+    staged.execute("PRAGMA foreign_keys=ON")
+    staged.execute(
+        """CREATE TABLE IF NOT EXISTS schema_migrations(
+        version TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
+        )"""
+    )
+    for migration in sqlite_migration_files():
+        version = migration.stem
+        if staged.execute(
+            "SELECT 1 FROM schema_migrations WHERE version=?", (version,)
+        ).fetchone():
+            continue
+        escaped_version = version.replace("'", "''")
+        applied_at = datetime.now(UTC).isoformat(timespec="seconds")
+        escaped_applied_at = applied_at.replace("'", "''")
+        staged.executescript(
+            "BEGIN IMMEDIATE;\n"
+            + migration.read_text(encoding="utf-8")
+            + "\nINSERT INTO schema_migrations(version,applied_at) "
+            + f"VALUES('{escaped_version}','{escaped_applied_at}');\nCOMMIT;"
+        )
+    foreign_key_errors = staged.execute("PRAGMA foreign_key_check").fetchall()
+    if foreign_key_errors:
+        staged.close()
+        raise RuntimeError(
+            "La copia SQLite actualizada no superó la comprobación de claves foráneas."
+        )
+    return staged
+
+
 def rows_digest(rows):
     serialized = [
         json.dumps(list(row), ensure_ascii=False, separators=(",", ":"), default=str)
@@ -83,12 +150,35 @@ def rows_digest(rows):
     return digest.hexdigest()
 
 
+def target_table_exists(target, table):
+    with target.cursor() as cursor:
+        cursor.execute("SELECT to_regclass(%s)", (f"public.{table}",))
+        return cursor.fetchone()[0] is not None
+
+
 def ensure_empty_target(target):
     occupied = []
     with target.cursor() as cursor:
         for table in TABLES:
             if table == "quote_number_sequence":
+                cursor.execute("SELECT to_regclass(%s)", (f"public.{table}",))
+                if cursor.fetchone()[0] is None:
+                    continue
+                cursor.execute("SELECT current_value FROM quote_number_sequence")
+                values = [row[0] for row in cursor.fetchall()]
+                if values not in ([], [0]):
+                    occupied.append(
+                        f"quote_number_sequence={len(values)} (valor no inicial)"
+                    )
                 continue
+            cursor.execute("SELECT to_regclass(%s)", (f"public.{table}",))
+            if cursor.fetchone()[0] is None:
+                continue
+            if table == "catalog_entries":
+                cursor.execute("SELECT kind,value FROM catalog_entries")
+                catalog_rows = set(cursor.fetchall())
+                if catalog_rows.issubset(CATALOG_SEEDS):
+                    continue
             cursor.execute(
                 sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
             )
@@ -101,7 +191,42 @@ def ensure_empty_target(target):
         )
 
 
+def apply_postgres_migrations(target):
+    with target.cursor() as cursor:
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS schema_migrations(
+            version TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL
+            )"""
+        )
+        for migration in postgres_migration_files():
+            version = migration.stem
+            cursor.execute(
+                "SELECT 1 FROM schema_migrations WHERE version=%s", (version,)
+            )
+            if cursor.fetchone():
+                continue
+            cursor.execute(migration.read_text(encoding="utf-8"))
+            cursor.execute(
+                """INSERT INTO schema_migrations(version,applied_at)
+                VALUES(%s,%s)""",
+                (version, datetime.now(UTC).isoformat(timespec="seconds")),
+            )
+
+
+def prepare_target_for_copy(source, target):
+    with target.cursor() as cursor:
+        if target_table_exists(target, "quote_number_sequence"):
+            cursor.execute("DELETE FROM quote_number_sequence")
+        if sqlite_table_exists(source, "catalog_entries") and target_table_exists(
+            target, "catalog_entries"
+        ):
+            cursor.execute("DELETE FROM catalog_entries")
+
+
 def copy_table(source, target, table):
+    if not sqlite_table_exists(source, table):
+        return None
     columns = sqlite_columns(source, table)
     source_rows = source.execute(
         f'SELECT {", ".join(f'"{column}"' for column in columns)} FROM "{table}"'
@@ -142,6 +267,8 @@ def copy_table(source, target, table):
 def reset_identities(target):
     with target.cursor() as cursor:
         for table in IDENTITY_TABLES:
+            if not target_table_exists(target, table):
+                continue
             statement = sql.SQL(
                 """SELECT setval(
                     pg_get_serial_sequence(%s, 'id'),
@@ -162,42 +289,39 @@ def migrate(sqlite_path, postgres_url):
         raise RuntimeError(f"No existe la base SQLite: {sqlite_path}")
 
     source_uri = sqlite_path.as_uri() + "?mode=ro"
-    source = sqlite3.connect(source_uri, uri=True)
+    original = sqlite3.connect(source_uri, uri=True)
     try:
-        integrity = source.execute("PRAGMA integrity_check").fetchone()[0]
-        foreign_key_errors = source.execute("PRAGMA foreign_key_check").fetchall()
+        integrity = original.execute("PRAGMA integrity_check").fetchone()[0]
+        foreign_key_errors = original.execute("PRAGMA foreign_key_check").fetchall()
         if integrity != "ok" or foreign_key_errors:
             raise RuntimeError(
                 "La base SQLite no superó las comprobaciones de integridad."
             )
 
-        with psycopg.connect(postgres_url, application_name="its-migration") as target:
-            with target.cursor() as cursor:
-                cursor.execute(
-                    """CREATE TABLE IF NOT EXISTS schema_migrations(
-                    version TEXT PRIMARY KEY,
-                    applied_at TEXT NOT NULL
-                    )"""
-                )
-                cursor.execute(POSTGRES_SCHEMA.read_text(encoding="utf-8"))
-            ensure_empty_target(target)
+        source = current_sqlite_copy(original)
+        try:
+            with psycopg.connect(
+                postgres_url, application_name="its-migration"
+            ) as target:
+                ensure_empty_target(target)
+                apply_postgres_migrations(target)
+                prepare_target_for_copy(source, target)
 
-            counts = {}
-            for table in TABLES:
-                counts[table] = copy_table(source, target, table)
-                print(f"{table}: {counts[table]} registros verificados")
+                counts = {}
+                for table in TABLES:
+                    count = copy_table(source, target, table)
+                    if count is None:
+                        print(f"{table}: no existe en SQLite; se omite")
+                        continue
+                    counts[table] = count
+                    print(f"{table}: {count} registros verificados")
 
-            reset_identities(target)
-            with target.cursor() as cursor:
-                cursor.execute(
-                    """INSERT INTO schema_migrations(version,applied_at)
-                    VALUES('001_initial',to_char(now() AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS+00:00'))
-                    ON CONFLICT(version) DO NOTHING"""
-                )
+                reset_identities(target)
+        finally:
+            source.close()
         return counts
     finally:
-        source.close()
+        original.close()
 
 
 def main():

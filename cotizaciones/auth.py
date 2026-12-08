@@ -1,3 +1,4 @@
+import hashlib
 import secrets
 from datetime import datetime, timedelta
 from functools import wraps
@@ -16,6 +17,7 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import connection, iso, now
+from .password_reset import MailDeliveryError, send_password_reset_email
 
 bp = Blueprint("auth", __name__)
 oauth = OAuth()
@@ -53,13 +55,14 @@ def init_oauth(app):
             client_kwargs={"scope": "openid email profile"},
         )
 
+
 def current_user():
     if "user_id" not in session:
         return None
     with connection() as database:
-        return database.execute(
+        user = database.execute(
             """SELECT users.id,users.username,users.email,users.phone,
-            users.must_change_password,
+            users.must_change_password,users.auth_version,
             COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
                 users.username) AS display_name,
             CASE WHEN quote_estimators.user_id IS NOT NULL
@@ -69,6 +72,10 @@ def current_user():
             WHERE users.id=?""",
             (session["user_id"],),
         ).fetchone()
+    if user and session.get("auth_version", 0) != user["auth_version"]:
+        session.clear()
+        return None
+    return user
 
 
 def login_required(function):
@@ -101,6 +108,8 @@ def require_password_change():
     """Keep users with a temporary password inside the change flow."""
     if "user_id" not in session or request.endpoint in (
         "auth.change_password",
+        "auth.forgot_password",
+        "auth.reset_password",
         "auth.logout",
         "static",
     ):
@@ -192,6 +201,7 @@ def login():
             _clear_login_failures(key)
             session.clear()
             session["user_id"] = user["id"]
+            session["auth_version"] = user["auth_version"]
             session["csrf"] = secrets.token_urlsafe(32)
             if user["must_change_password"]:
                 return redirect(url_for("auth.change_password"))
@@ -211,6 +221,178 @@ def login():
                 {"Retry-After": str(lock_minutes * 60)},
             )
     return render_template("login.html")
+
+
+def _reset_request_keys(email):
+    values = [f"email|{email}"]
+    ip = request.remote_addr or "unknown"
+    if ip not in ("127.0.0.1", "::1", "unknown"):
+        values.append(f"ip|{ip}")
+    return [hashlib.sha256(value.encode()).hexdigest() for value in values]
+
+
+def _record_reset_request(email):
+    current_time = now()
+    cutoff = iso(
+        current_time
+        - timedelta(minutes=current_app.config["PASSWORD_RESET_WINDOW_MINUTES"])
+    )
+    keys = _reset_request_keys(email)
+    with connection() as database:
+        database.execute(
+            "DELETE FROM password_reset_requests WHERE requested_at<?",
+            (iso(current_time - timedelta(days=1)),),
+        )
+        limited = any(
+            database.execute(
+                """SELECT count(*) FROM password_reset_requests
+                WHERE request_key=? AND requested_at>=?""",
+                (key, cutoff),
+            ).fetchone()[0]
+            >= current_app.config["PASSWORD_RESET_MAX_REQUESTS"]
+            for key in keys
+        )
+        if limited:
+            return False
+        database.executemany(
+            """INSERT INTO password_reset_requests(request_key,requested_at)
+            VALUES(?,?)""",
+            [(key, iso(current_time)) for key in keys],
+        )
+    return True
+
+
+def _create_reset_token(user_id):
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    current_time = now()
+    expires_at = current_time + timedelta(
+        minutes=current_app.config["PASSWORD_RESET_EXPIRY_MINUTES"]
+    )
+    with connection() as database:
+        database.execute(
+            """UPDATE password_reset_tokens SET used_at=?
+            WHERE user_id=? AND used_at IS NULL""",
+            (iso(current_time), user_id),
+        )
+        database.execute(
+            """INSERT INTO password_reset_tokens(
+            user_id,token_hash,created_at,expires_at,used_at
+            ) VALUES(?,?,?,?,NULL)""",
+            (user_id, token_hash, iso(current_time), iso(expires_at)),
+        )
+    return token
+
+
+def _reset_link(token):
+    base_url = current_app.config.get("PASSWORD_RESET_BASE_URL", "").strip()
+    if not base_url:
+        if not current_app.config.get("TESTING"):
+            raise MailDeliveryError("PASSWORD_RESET_BASE_URL no está configurado")
+        base_url = request.url_root
+    return f"{base_url.rstrip('/')}{url_for('auth.reset_password', token=token)}"
+
+
+@bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    submitted = False
+    if request.method == "POST":
+        submitted = True
+        email = request.form.get("email", "").strip().casefold()
+        if email and _record_reset_request(email):
+            with connection() as database:
+                user = database.execute(
+                    """SELECT id,email FROM users
+                    WHERE lower(email)=?
+                    OR (email='' AND lower(username)=?)""",
+                    (email, email),
+                ).fetchone()
+            if user:
+                token = _create_reset_token(user["id"])
+                try:
+                    send_password_reset_email(
+                        email,
+                        _reset_link(token),
+                        current_app.config["PASSWORD_RESET_EXPIRY_MINUTES"],
+                    )
+                except MailDeliveryError:
+                    current_app.logger.exception(
+                        "No se pudo enviar recuperación para user_id=%s", user["id"]
+                    )
+                    with connection() as database:
+                        database.execute(
+                            """UPDATE password_reset_tokens SET used_at=?
+                            WHERE token_hash=?""",
+                            (iso(), hashlib.sha256(token.encode()).hexdigest()),
+                        )
+        return render_template("forgot_password.html", submitted=submitted)
+    return render_template("forgot_password.html", submitted=submitted)
+
+
+def _reset_token_user(token):
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with connection() as database:
+        row = database.execute(
+            """SELECT password_reset_tokens.id AS token_id,users.*
+            FROM password_reset_tokens JOIN users
+            ON users.id=password_reset_tokens.user_id
+            WHERE password_reset_tokens.token_hash=?
+            AND password_reset_tokens.used_at IS NULL
+            AND password_reset_tokens.expires_at>?""",
+            (token_hash, iso()),
+        ).fetchone()
+    return row
+
+
+@bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    user = _reset_token_user(token)
+    if not user:
+        flash("El enlace no es válido o ya expiró. Solicite uno nuevo.", "error")
+        return redirect(url_for("auth.forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirmation = request.form.get("password_confirmation", "")
+        error = None
+        if len(password) < 12:
+            error = "La nueva contraseña debe tener al menos 12 caracteres."
+        elif password != confirmation:
+            error = "Las contraseñas no coinciden."
+        elif check_password_hash(user["password_hash"], password):
+            error = "La nueva contraseña debe ser distinta de la actual."
+        if error:
+            flash(error, "error")
+            return render_template("reset_password.html", token=token), 400
+
+        timestamp = iso()
+        with connection() as database:
+            consumed = database.execute(
+                """UPDATE password_reset_tokens SET used_at=?
+                WHERE id=? AND used_at IS NULL AND expires_at>?""",
+                (timestamp, user["token_id"], timestamp),
+            )
+            if consumed.rowcount != 1:
+                flash("El enlace ya fue utilizado. Solicite uno nuevo.", "error")
+                return redirect(url_for("auth.forgot_password"))
+            database.execute(
+                """UPDATE users SET password_hash=?,must_change_password=0,
+                auth_version=auth_version+1 WHERE id=?""",
+                (generate_password_hash(password), user["id"]),
+            )
+            database.execute(
+                """UPDATE password_reset_tokens SET used_at=?
+                WHERE user_id=? AND used_at IS NULL""",
+                (timestamp, user["id"]),
+            )
+            database.execute(
+                """INSERT INTO audit(quote_id,user_id,action,at,before,after)
+                VALUES(NULL,?,?,?,?,?)""",
+                (user["id"], "restablecer_contrasena", timestamp, None, None),
+            )
+        session.clear()
+        flash("Contraseña actualizada. Ya puede iniciar sesión.")
+        return redirect(url_for("auth.login"))
+    return render_template("reset_password.html", token=token)
 
 
 def _oauth_email(userinfo):
@@ -292,6 +474,7 @@ def oauth_callback(provider):
 
     session.clear()
     session["user_id"] = user["id"]
+    session["auth_version"] = user["auth_version"]
     session["csrf"] = secrets.token_urlsafe(32)
     if user["must_change_password"]:
         return redirect(url_for("auth.change_password"))
@@ -325,7 +508,8 @@ def change_password():
                     error = "La nueva contraseña debe ser distinta de la temporal."
                 else:
                     database.execute(
-                        """UPDATE users SET password_hash=?,must_change_password=0
+                        """UPDATE users SET password_hash=?,must_change_password=0,
+                        auth_version=auth_version+1
                         WHERE id=?""",
                         (generate_password_hash(password), user["id"]),
                     )
@@ -334,6 +518,7 @@ def change_password():
             return render_template("change_password.html"), 400
 
         session["csrf"] = secrets.token_urlsafe(32)
+        session["auth_version"] = user["auth_version"] + 1
         flash("Contraseña actualizada. Ya puede usar la plataforma.")
         return redirect(url_for("dashboard.dashboard"))
 

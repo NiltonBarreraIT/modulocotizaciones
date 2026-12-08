@@ -30,6 +30,8 @@ _ID_TABLES = {
     "quote_versions",
     "quotes",
     "users",
+    "password_reset_requests",
+    "password_reset_tokens",
 }
 
 

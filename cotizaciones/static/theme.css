@@ -1368,7 +1368,21 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .login-context p {max-width:56ch;color:var(--its-muted);font-size:18px}
 .login-logo {display:block;width:112px;height:auto;object-fit:contain}
 .login-panel {margin:0}
+.login-panel form {display:grid;gap:var(--space-4)}
 .login-panel form>button {min-width:110px}
+.login-recovery-link {justify-self:start;font-size:13px;font-weight:600}
+.login-field {margin:0}
+.login-control {display:flex;align-items:center;min-height:56px;border:1px solid var(--its-border-strong);border-radius:10px;background:var(--its-surface-soft);transition:border-color 160ms ease,box-shadow 160ms ease,background-color 160ms ease}
+.login-control:hover {border-color:var(--color-action);background:#fff}
+.login-control:focus-within {border-color:var(--color-action);background:#fff;box-shadow:0 0 0 3px var(--its-ring)}
+.login-control input,.login-control input:hover,.login-control input:focus {min-width:0;border:0;outline:0;background:transparent;box-shadow:none}
+.login-control input {height:54px;padding:12px;color:var(--its-ink)}
+.login-control input::placeholder {color:var(--its-muted);opacity:1}
+.login-control-icon {width:18px;height:18px;margin-left:14px;flex:0 0 18px;fill:var(--its-muted)}
+.login-password-toggle {display:grid;width:44px;min-width:44px;height:44px;margin-right:5px;padding:0;place-items:center;border-radius:50%;background:transparent;color:var(--its-muted)}
+.login-password-toggle:hover {background:var(--its-surface-active);color:var(--color-action)}
+.login-password-toggle:focus-visible {outline:3px solid var(--its-ring);outline-offset:0}
+.login-password-icon {width:20px;height:20px;fill:currentColor}
 .login-divider {display:flex;align-items:center;gap:var(--space-3);margin:var(--space-6) 0 var(--space-4);color:var(--its-muted);font-size:13px;text-align:center}
 .login-divider::before,.login-divider::after {content:"";flex:1;height:1px;background:var(--its-border)}
 .login-divider span {max-width:22ch}
@@ -1377,6 +1391,13 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .social-login-button:hover {border-color:var(--color-action);background:var(--its-surface-soft);color:var(--its-ink)}
 .social-login-button:focus-visible {outline:3px solid var(--its-ring);outline-offset:2px}
 .social-login-icon {width:19px;height:19px;flex:0 0 19px}
+.recovery-layout {display:grid;min-height:calc(100vh - 116px);place-items:center;padding:var(--space-8) 0}
+.recovery-panel {width:min(100%,480px);margin:0;border-top:3px solid var(--color-action)}
+.recovery-panel h1 {margin-bottom:var(--space-2)}
+.recovery-panel>p {margin:0 0 var(--space-6);color:var(--its-muted)}
+.recovery-form {display:grid;gap:var(--space-4)}
+.recovery-form button {justify-self:start}
+.recovery-back-link {display:inline-block;margin-top:var(--space-4);font-size:14px;font-weight:600}
 
 /* Operational dashboard */
 .dashboard-today {margin-bottom:var(--space-6);border-top:4px solid var(--color-action);border-bottom:1px solid var(--its-border);background:#fff}
@@ -1580,7 +1601,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .login-layout {grid-template-columns:1fr;align-content:center;gap:var(--space-6);min-height:calc(100vh - 92px)}
   .login-context h1 {font-size:30px}
   .login-context p {font-size:16px}
-  .login-panel button {width:100%}
+  .login-panel form>button[type="submit"] {width:100%}
   .dashboard-today-heading {align-items:stretch;flex-direction:column;padding:var(--space-4)}
   .today-status {grid-template-columns:1fr 1fr}
   .today-status-item {min-height:62px;padding:var(--space-3);border-bottom:1px solid var(--its-border)}

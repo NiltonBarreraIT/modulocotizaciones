@@ -93,6 +93,7 @@ class PhaseOneTests(unittest.TestCase):
                 "024_quote_client_contact_name",
                 "025_quote_types_catalog",
                 "026_seller_commercial_statuses",
+                "027_password_resets",
             ],
         )
 

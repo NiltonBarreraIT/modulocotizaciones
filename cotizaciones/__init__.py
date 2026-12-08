@@ -61,6 +61,18 @@ def create_app(test_config=None):
         MICROSOFT_CLIENT_SECRET=os.environ.get("MICROSOFT_CLIENT_SECRET", ""),
         MICROSOFT_TENANT_ID=os.environ.get("MICROSOFT_TENANT_ID", ""),
         OAUTH_ALLOWED_DOMAINS=os.environ.get("OAUTH_ALLOWED_DOMAINS", ""),
+        MAIL_MICROSOFT_CLIENT_ID=os.environ.get("MAIL_MICROSOFT_CLIENT_ID", ""),
+        MAIL_MICROSOFT_CLIENT_SECRET=os.environ.get(
+            "MAIL_MICROSOFT_CLIENT_SECRET", ""
+        ),
+        MAIL_MICROSOFT_TENANT_ID=os.environ.get("MAIL_MICROSOFT_TENANT_ID", ""),
+        MAIL_SENDER_ADDRESS=os.environ.get(
+            "MAIL_SENDER_ADDRESS", "no-reply@its-dataforge.online"
+        ),
+        PASSWORD_RESET_BASE_URL=os.environ.get("PASSWORD_RESET_BASE_URL", ""),
+        PASSWORD_RESET_EXPIRY_MINUTES=_env_int("PASSWORD_RESET_EXPIRY_MINUTES", 15),
+        PASSWORD_RESET_WINDOW_MINUTES=_env_int("PASSWORD_RESET_WINDOW_MINUTES", 15),
+        PASSWORD_RESET_MAX_REQUESTS=_env_int("PASSWORD_RESET_MAX_REQUESTS", 5),
         IMPORT_MAX_ROWS=_env_int("IMPORT_MAX_ROWS", 5000),
         IMPORT_PREVIEW_ROWS=_env_int("IMPORT_PREVIEW_ROWS", 100),
         IMPORT_BATCH_HOURS=_env_int("IMPORT_BATCH_HOURS", 24),
