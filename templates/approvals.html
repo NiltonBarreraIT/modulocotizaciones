@@ -27,9 +27,20 @@
             <div class="approval-action-layout">
               <div class="approval-decision-buttons">
                 <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
-                <button type="submit" form="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
+                <button type="button" popovertarget="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
               </div>
-              <form id="reject-quote-{{q.id}}" class="approval-reject-reason" method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" maxlength="1000" placeholder="Motivo del rechazo" aria-label="Motivo del rechazo" required></form>
+              <div id="reject-quote-{{q.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="reject-label-{{q.id}}">
+                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}">
+                  <input type="hidden" name="csrf" value="{{csrf}}">
+                  <input type="hidden" name="action" value="reject">
+                  <label id="reject-label-{{q.id}}" for="reject-reason-{{q.id}}">Motivo del rechazo</label>
+                  <textarea id="reject-reason-{{q.id}}" name="reason" rows="4" maxlength="1000" required autofocus></textarea>
+                  <div class="approval-decision-buttons">
+                    <button type="button" popovertarget="reject-quote-{{q.id}}" popovertargetaction="hide" class="secondary">Cancelar</button>
+                    <button type="submit" class="reject-button">Confirmar rechazo</button>
+                  </div>
+                </form>
+              </div>
             </div>
           </td>
         </tr>

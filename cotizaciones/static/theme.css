@@ -173,9 +173,19 @@ main {
 .approval-row-actions {min-width:270px}
 .approval-action-layout {display:grid;gap:8px}
 .approval-decision-buttons {display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.approval-decision-buttons form,.approval-reject-reason {margin:0}
-.approval-decision-buttons button,.approval-reject-reason input {width:100%}
-.approval-reject-reason input {min-width:0}
+.approval-decision-buttons form,.approval-reject-popover form {margin:0}
+.approval-decision-buttons button {width:100%}
+.approval-reject-popover {
+  width: min(28rem, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--its-border);
+  border-radius: var(--radius-panel);
+  color: var(--color-ink);
+  background: white;
+  box-shadow: 0 14px 30px #07334d33;
+}
+.approval-reject-popover::backdrop {background: #07334d33}
+.approval-reject-popover textarea {margin-bottom: 12px; resize: vertical}
 
 .card {
   border-radius: var(--radius-panel);

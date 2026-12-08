@@ -811,8 +811,19 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("$ 32", approvals)
         self.assertIn("$ 207", approvals)
         self.assertIn('class="approval-decision-buttons"', approvals)
-        self.assertIn(f'form="reject-quote-{quote_id}"', approvals)
-        self.assertIn(f'id="reject-quote-{quote_id}"', approvals)
+        self.assertIn(
+            f'type="button" popovertarget="reject-quote-{quote_id}"', approvals
+        )
+        self.assertIn(
+            f'id="reject-quote-{quote_id}" class="approval-reject-popover" popover',
+            approvals,
+        )
+        self.assertIn('name="reason" rows="4" maxlength="1000" required', approvals)
+        missing_reason = admin.post(
+            f"/quote/{quote_id}/workflow",
+            data={"csrf": admin_token, "action": "reject", "reason": " "},
+        )
+        self.assertEqual(missing_reason.status_code, 400)
         approved = admin.post(
             f"/quote/{quote_id}/workflow",
             data={"csrf": admin_token, "action": "approve"},
