@@ -187,6 +187,26 @@ main {
   box-shadow: 0 14px 30px #07334d33;
 }
 .approval-reject-popover::backdrop {background: #07334d33}
+.user-actions-popover {
+  width: max-content;
+  min-width: 9rem;
+  padding: var(--space-2);
+  border: 1px solid var(--its-border);
+  border-radius: var(--radius-control);
+  background: var(--its-surface);
+  box-shadow: 0 8px 20px rgba(7, 51, 77, .16);
+}
+.user-actions-popover:popover-open {display:grid;gap:var(--space-1)}
+.user-actions-popover form {margin:0}
+.user-actions-popover .btn,.user-actions-popover button {width:100%;text-align:left}
+@supports (position-area: block-end span-inline-start) {
+  .user-actions-popover {
+    inset: auto;
+    margin: 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+  }
+}
 .approval-reject-popover textarea {margin-bottom: 12px; resize: vertical}
 .approval-table .approval-actions-heading {vertical-align:middle}
 .approval-help-trigger {width:28px;height:28px;min-height:28px;margin-inline-start:8px;padding:0;border-radius:50%}
