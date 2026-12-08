@@ -1,16 +1,15 @@
 {% extends 'base.html' %}
 {% block content %}
-{% if me.role == 'admin' %}
 <section class="page-heading">
-  <div class="toolbar"><div><h1>Ofertas pendientes de aprobación</h1><p class="muted">Ofertas enviadas a revisión por el equipo cotizador.</p></div><span class="pill {{'overdue' if pending else 'open'}}">{{pending|length}} pendiente(s)</span></div>
+  <div class="toolbar"><h1>Ofertas en revisión y por enviar</h1>{% if me.role == 'admin' %}<span class="pill {{'overdue' if pending_count else 'open'}}">{{pending_count}} pendiente(s) de aprobación</span>{% endif %}</div>
 </section>
 <section class="surface">
   <div class="scroll">
     <table class="data-table approval-table mobile-card-table">
       <thead><tr><th>Solicitud</th><th>Cliente</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final CLP</th><th>Acciones</th></tr></thead>
       <tbody>
-      {% for q in pending %}
-        <tr>
+      {% for q in offers %}
+        <tr id="offer-{{q.id}}">
           <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
           <td data-label="Cliente">{{q.d.cliente or '—'}}</td>
           <td data-label="Vendedor">{{q.seller_name}}</td>
@@ -24,65 +23,87 @@
           <td data-label="Utilidad CLP" class="money financial-cell">{{'$ ' + format_amount(q.clp_breakdown.profit_clp,'CLP') if q.clp_breakdown else '—'}}</td>
           <td data-label="Valor final CLP" class="money financial-cell final-value">{{'$ ' + format_amount(q.clp_breakdown.final_clp,'CLP') if q.clp_breakdown else '—'}}</td>
           <td data-label="Acciones" class="approval-row-actions">
+            {% if q.workflow_status == 'en_revision' %}
             <div class="approval-action-layout">
               <div class="approval-decision-buttons">
                 <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
                 <button type="button" popovertarget="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
+                <button type="button" popovertarget="return-quote-{{q.id}}" class="secondary">Devolver</button>
               </div>
-              <div id="reject-quote-{{q.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="reject-label-{{q.id}}">
+              {% for action, prompt, confirmation, style in [
+                ('reject', 'Motivo del rechazo', 'Confirmar rechazo', 'reject-button'),
+                ('return', '¿Qué debe corregir el cotizador?', 'Confirmar devolución', 'secondary')
+              ] %}
+              <div id="{{action}}-quote-{{q.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="{{action}}-label-{{q.id}}">
                 <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}">
                   <input type="hidden" name="csrf" value="{{csrf}}">
-                  <input type="hidden" name="action" value="reject">
-                  <label id="reject-label-{{q.id}}" for="reject-reason-{{q.id}}">Motivo del rechazo</label>
-                  <textarea id="reject-reason-{{q.id}}" name="reason" rows="4" maxlength="1000" required autofocus></textarea>
+                  <input type="hidden" name="action" value="{{action}}">
+                  <label id="{{action}}-label-{{q.id}}" for="{{action}}-reason-{{q.id}}">{{prompt}}</label>
+                  <textarea id="{{action}}-reason-{{q.id}}" name="reason" rows="4" maxlength="1000" required autofocus></textarea>
                   <div class="approval-decision-buttons">
-                    <button type="button" popovertarget="reject-quote-{{q.id}}" popovertargetaction="hide" class="secondary">Cancelar</button>
-                    <button type="submit" class="reject-button">Confirmar rechazo</button>
+                    <button type="button" popovertarget="{{action}}-quote-{{q.id}}" popovertargetaction="hide" class="secondary">Cancelar</button>
+                    <button type="submit" class="{{style}}">{{confirmation}}</button>
                   </div>
                 </form>
               </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <div class="approval-decision-buttons">
+              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
+              {% if me.role == 'admin' %}
+              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
+              {% endif %}
+            </div>
+            {% endif %}
+            <button type="button" class="secondary approval-help-trigger" popovertarget="offer-help-{{q.id}}" aria-label="Ayuda sobre las acciones de {{q.number}}">?</button>
+            <div id="offer-help-{{q.id}}" class="approval-reject-popover approval-help" popover role="dialog" aria-labelledby="offer-help-heading-{{q.id}}">
+              <h2 id="offer-help-heading-{{q.id}}">Acciones de la oferta</h2>
+              <dl>
+                {% if q.workflow_status == 'en_revision' %}
+                <dt>Aprobar</dt><dd>Autoriza esta versión y habilita Marcar enviada.</dd>
+                <dt>Devolver</dt><dd>Vuelve a borrador y pide una observación para que el cotizador haga los ajustes.</dd>
+                <dt>Rechazar</dt><dd>Registra el rechazo de esta versión y su motivo. El cotizador puede corregirla y volver a enviarla a revisión.</dd>
+                {% else %}
+                <dt>Marcar enviada</dt><dd>Registra la entrega al vendedor y cambia el estado comercial a Activa.</dd>
+                {% if me.role == 'admin' %}
+                <dt>Reabrir borrador</dt><dd>Devuelve la oferta aprobada a borrador para editarla y solicitar una nueva aprobación.</dd>
+                {% endif %}
+                {% endif %}
+              </dl>
+              <button type="button" class="secondary" popovertarget="offer-help-{{q.id}}" popovertargetaction="hide">Cerrar</button>
             </div>
           </td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin revisiones pendientes</strong><p>Las ofertas enviadas por los cotizadores aparecerán aquí.</p></div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin ofertas en revisión o pendientes de envío</strong></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if me.role == 'admin' %}
+<section class="page-heading" aria-labelledby="approved-offers-heading">
+  <h2 id="approved-offers-heading">Historial de aprobaciones</h2>
+</section>
+<section class="surface">
+  <div class="scroll">
+    <table class="data-table mobile-card-table">
+      <thead><tr><th>Solicitud</th><th>Versión</th><th>Fecha de aprobación</th><th>Aprobada por</th></tr></thead>
+      <tbody>
+      {% for q in history %}
+        <tr>
+          <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
+          <td data-label="Versión">{{q.version or '—'}}</td>
+          <td data-label="Fecha de aprobación">{{q.at|local_datetime if q.at else '—'}}</td>
+          <td data-label="Aprobada por">{{q.approved_by or '—'}}</td>
+        </tr>
+      {% else %}
+        <tr class="mobile-empty-row"><td colspan="4"><div class="empty-state"><strong>Sin aprobaciones registradas</strong></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </section>
 {% endif %}
-<section class="page-heading" aria-labelledby="approved-offers-heading">
-  <h{{'2' if me.role == 'admin' else '1'}} id="approved-offers-heading">Ofertas aprobadas pendientes de envío</h{{'2' if me.role == 'admin' else '1'}}>
-</section>
-<section class="surface">
-  <div class="scroll">
-    <table class="data-table mobile-card-table">
-      <thead><tr><th>Solicitud</th><th>Cliente</th><th>Cotizador</th><th>Versión</th><th>Aprobada</th><th>Acciones</th></tr></thead>
-      <tbody>
-      {% for q in approved %}
-        <tr>
-          <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
-          <td data-label="Cliente">{{q.d.cliente or '—'}}</td>
-          <td data-label="Cotizador">{{q.estimator_name}}</td>
-          <td data-label="Versión">{{q.version}}</td>
-          <td data-label="Aprobada">{{q.approved_at|local_datetime if q.approved_at else '—'}}</td>
-          <td data-label="Acciones" class="approval-row-actions">
-            <div class="approval-action-layout">
-              <div class="approval-decision-buttons">
-                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
-                {% if me.role == 'admin' %}
-                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
-                {% endif %}
-              </div>
-            </div>
-          </td>
-        </tr>
-      {% else %}
-        <tr class="mobile-empty-row"><td colspan="6"><div class="empty-state"><strong>Sin ofertas aprobadas pendientes de envío</strong></div></td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
 {% endblock %}

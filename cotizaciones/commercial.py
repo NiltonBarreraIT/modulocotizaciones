@@ -456,9 +456,13 @@ def workflow(quote_id):
             new_request_status = "entregada"
             quote_data["fecha"] = local_today().isoformat()
             quote_data["estado"] = "Activa"
-        elif action == "reopen":
-            if user["role"] != "admin":
+        elif action in ("reopen", "return"):
+            if user["role"] != "admin" or (
+                action == "return" and old_status != "en_revision"
+            ):
                 abort(403)
+            if action == "return" and not request.form.get("reason", "").strip():
+                abort(400, "Debe indicar qué debe corregir el cotizador")
             new_status = "borrador"
             updates = {
                 "approved_by": None,
@@ -499,7 +503,10 @@ def workflow(quote_id):
                 "flujo",
                 iso(),
                 json.dumps({"workflow_status": old_status}),
-                json.dumps({"workflow_status": new_status}),
+                json.dumps(
+                    {"workflow_status": new_status, "version": fresh["version"],
+                     "action": action}
+                ),
             ),
         )
         reason = request.form.get("reason", "").strip()

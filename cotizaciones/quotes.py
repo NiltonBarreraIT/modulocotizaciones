@@ -468,6 +468,8 @@ def build_audit_events(rows):
                 "rechazada": "Rechazó la cotización",
                 "enviada": "Marcó la cotización como enviada",
             }.get(new_status, "Actualizó el flujo de aprobación")
+            if new_status == "borrador" and after.get("action") == "return":
+                event["summary"] = "Devolvió la cotización al cotizador"
             event["changes"].append(
                 {
                     "label": "Flujo de aprobación",

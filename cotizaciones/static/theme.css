@@ -186,6 +186,9 @@ main {
 }
 .approval-reject-popover::backdrop {background: #07334d33}
 .approval-reject-popover textarea {margin-bottom: 12px; resize: vertical}
+.approval-help-trigger {margin-top:8px;min-width:44px;min-height:44px;padding:0}
+.approval-help dt {font-weight:700}
+.approval-help dd {margin:0 0 12px;color:var(--color-muted)}
 
 .card {
   border-radius: var(--radius-panel);

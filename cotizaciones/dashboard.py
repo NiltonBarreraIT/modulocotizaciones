@@ -103,16 +103,24 @@ def approvals():
             ORDER BY requested_at,quotes.id""",
             ("%en_revision%", is_admin, is_admin, user["id"]),
         ).fetchall()
-    pending = []
-    approved = []
+        history = database.execute(
+            """SELECT quotes.id,quotes.number,audit.at,users.username AS approved_by,
+                      json_extract(audit.after,'$.version') AS version
+            FROM audit JOIN quotes ON quotes.id=audit.quote_id
+            LEFT JOIN users ON users.id=audit.user_id
+            WHERE audit.action='flujo'
+              AND json_extract(audit.after,'$.workflow_status')='aprobada'
+            ORDER BY audit.at DESC,audit.id DESC"""
+        ).fetchall() if is_admin else []
+    offers = []
     for row in rows:
         quote = dict(row) | {"d": json.loads(row["data"])}
         quote["clp_breakdown"] = _approval_clp_breakdown(quote)
-        if row["workflow_status"] == "en_revision":
-            pending.append(quote)
-        else:
-            approved.append(quote)
-    return render_template("approvals.html", pending=pending, approved=approved)
+        offers.append(quote)
+    pending_count = sum(quote["workflow_status"] == "en_revision" for quote in offers)
+    return render_template(
+        "approvals.html", offers=offers, pending_count=pending_count, history=history
+    )
 
 
 @bp.route("/dashboard")

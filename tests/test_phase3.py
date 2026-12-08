@@ -755,6 +755,24 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Pendiente", review)
         self.assertNotIn("<time datetime=", review)
         self.assertIn("envió la cotización a revisión", detail)
+        resubmitted = admin.post(workflow_url, data={"csrf": token, "action": "submit"})
+        self.assertEqual(resubmitted.status_code, 302)
+        approvals = admin.get("/approvals").get_data(as_text=True)
+        self.assertIn(f'popovertarget="return-quote-{quote_id}"', approvals)
+        missing_reason = admin.post(
+            workflow_url, data={"csrf": token, "action": "return", "reason": " "}
+        )
+        self.assertEqual(missing_reason.status_code, 400)
+        returned = admin.post(
+            workflow_url,
+            data={"csrf": token, "action": "return", "reason": "Corregir el plazo"},
+        )
+        self.assertEqual(returned.status_code, 302)
+        estimator, _ = self.login("estimator")
+        detail = estimator.get(detail_url).get_data(as_text=True)
+        self.assertIn("devolvió la cotización al cotizador", detail)
+        self.assertIn("Corregir el plazo", detail)
+        self.assertIn("Solicitar aprobación", detail)
 
     def test_approval_workflow_locks_and_sends_approved_version(self):
         owner, owner_token = self.login()
@@ -795,7 +813,11 @@ class PhaseThreeTests(unittest.TestCase):
 
         admin, admin_token = self.login("admin", "AdminPassword123!")
         approvals = admin.get("/approvals").get_data(as_text=True)
-        self.assertIn("Ofertas pendientes de aprobación", approvals)
+        self.assertIn("Ofertas en revisión y por enviar", approvals)
+        self.assertIn(f'id="offer-{quote_id}"', approvals)
+        self.assertIn(f'popovertarget="offer-help-{quote_id}"', approvals)
+        self.assertIn("<dt>Devolver</dt>", approvals)
+        self.assertIn("<dt>Rechazar</dt>", approvals)
         self.assertIn("Cliente comercial", approvals)
         self.assertIn("1 pendiente(s)", approvals)
         self.assertIn("Aprobaciones", approvals)
@@ -841,9 +863,11 @@ class PhaseThreeTests(unittest.TestCase):
         approvals = admin.get("/approvals").get_data(as_text=True)
         self.assertIn("0 pendiente(s)", approvals)
         self.assertIn("Cliente comercial", approvals)
-        self.assertIn("Ofertas aprobadas pendientes de envío", approvals)
-        self.assertIn("Marcar enviada", approvals)
-        self.assertIn("Reabrir borrador", approvals)
+        offer = approvals.split(f'id="offer-{quote_id}"', 1)[1].split("</tr>", 1)[0]
+        self.assertIn("Marcar enviada", offer)
+        self.assertIn("Reabrir borrador", offer)
+        self.assertNotIn(">Aprobar<", offer)
+        self.assertIn("Historial de aprobaciones", approvals)
         record = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Marcar enviada", record)
         self.assertNotIn("Reabrir borrador", record)
@@ -856,6 +880,11 @@ class PhaseThreeTests(unittest.TestCase):
             data={"csrf": estimator_token, "action": "send"},
         )
         self.assertEqual(sent.status_code, 302)
+        approvals = admin.get("/approvals").get_data(as_text=True)
+        self.assertNotIn(f'id="offer-{quote_id}"', approvals)
+        history = approvals.split("Historial de aprobaciones", 1)[1]
+        self.assertIn(f'href="/quote/{quote_id}"', history)
+        self.assertIn('<td data-label="Versión">2</td>', history)
         delivered_detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
         timeline = delivered_detail.split("data-quote-timeline", 1)[1].split(
             "</section>", 1
