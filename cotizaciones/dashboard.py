@@ -104,12 +104,12 @@ def approvals():
             ("%en_revision%", is_admin, is_admin, user["id"]),
         ).fetchall()
         history = database.execute(
-            """SELECT quotes.id,quotes.number,audit.at,users.username AS approved_by,
+            """SELECT quotes.id,quotes.number,audit.at,users.username AS sent_by,
                       json_extract(audit.after,'$.version') AS version
             FROM audit JOIN quotes ON quotes.id=audit.quote_id
             LEFT JOIN users ON users.id=audit.user_id
             WHERE audit.action='flujo'
-              AND json_extract(audit.after,'$.workflow_status')='aprobada'
+              AND json_extract(audit.after,'$.workflow_status')='enviada'
             ORDER BY audit.at DESC,audit.id DESC"""
         ).fetchall() if is_admin else []
     offers = []

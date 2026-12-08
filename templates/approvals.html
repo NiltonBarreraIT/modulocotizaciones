@@ -1,8 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
-<section class="page-heading">
-  <div class="toolbar"><h1>Ofertas en revisión y por enviar</h1>{% if me.role == 'admin' %}<span class="pill {{'overdue' if pending_count else 'open'}}">{{pending_count}} pendiente(s) de aprobación</span>{% endif %}<button type="button" class="secondary approval-help-trigger approval-help-mobile" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></div>
-</section>
+<section class="page-heading approval-section" aria-labelledby="offers-heading">
+  <div class="toolbar"><h1 id="offers-heading">Ofertas en revisión y por enviar</h1>{% if me.role == 'admin' %}<span class="pill {{'overdue' if pending_count else 'open'}}">{{pending_count}} pendiente(s) de aprobación</span>{% endif %}<button type="button" class="secondary approval-help-trigger approval-help-mobile" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></div>
 <div id="approval-help" class="approval-reject-popover approval-help" popover role="dialog" aria-labelledby="approval-help-heading">
   <h2 id="approval-help-heading">Acciones de la oferta</h2>
   <dl>
@@ -18,7 +17,6 @@
   </dl>
   <button type="button" class="secondary" popovertarget="approval-help" popovertargetaction="hide">Cerrar</button>
 </div>
-<section class="surface">
   <div class="scroll">
     <table class="data-table approval-table mobile-card-table">
       <thead><tr><th>Solicitud</th><th>Cliente</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final CLP</th><th scope="col" class="approval-actions-heading"><span>Acciones</span><button type="button" class="secondary approval-help-trigger" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></th></tr></thead>
@@ -82,23 +80,21 @@
   </div>
 </section>
 {% if me.role == 'admin' %}
-<section class="page-heading" aria-labelledby="approved-offers-heading">
-  <h2 id="approved-offers-heading">Historial de aprobaciones</h2>
-</section>
-<section class="surface">
+<section class="page-heading approval-section" aria-labelledby="approved-offers-heading">
+  <h2 id="approved-offers-heading">Historial de envíos</h2>
   <div class="scroll">
     <table class="data-table mobile-card-table">
-      <thead><tr><th>Solicitud</th><th>Versión</th><th>Fecha de aprobación</th><th>Aprobada por</th></tr></thead>
+      <thead><tr><th>Solicitud</th><th>Versión</th><th>Fecha de envío</th><th>Enviada por</th></tr></thead>
       <tbody>
       {% for q in history %}
         <tr>
           <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
           <td data-label="Versión">{{q.version or '—'}}</td>
-          <td data-label="Fecha de aprobación">{{q.at|local_datetime if q.at else '—'}}</td>
-          <td data-label="Aprobada por">{{q.approved_by or '—'}}</td>
+          <td data-label="Fecha de envío">{{q.at|local_datetime if q.at else '—'}}</td>
+          <td data-label="Enviada por">{{q.sent_by or '—'}}</td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="4"><div class="empty-state"><strong>Sin aprobaciones registradas</strong></div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="4"><div class="empty-state"><strong>Sin envíos registrados</strong></div></td></tr>
       {% endfor %}
       </tbody>
     </table>

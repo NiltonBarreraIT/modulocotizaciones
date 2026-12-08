@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("theme.css?v=20261208-approval-button-size", page)
+        self.assertIn("theme.css?v=20261208-approval-sections", page)
         self.assertIn("app.js?v=20261208-offer-profit", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
@@ -163,7 +163,7 @@ class FrontendDesignTests(unittest.TestCase):
     def test_secondary_admin_pages_use_shared_document_structure(self):
         client = self.login()
 
-        for path in ("/clients", "/users", "/catalogs", "/import", "/approvals"):
+        for path in ("/clients", "/users", "/catalogs", "/import"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn('class="page-heading', page, path)
             self.assertIn('class="surface', page, path)
@@ -171,6 +171,12 @@ class FrontendDesignTests(unittest.TestCase):
         for path in ("/clients", "/users", "/catalogs", "/approvals"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn('class="data-table', page, path)
+        approvals = client.get("/approvals").get_data(as_text=True)
+        for heading in ("offers-heading", "approved-offers-heading"):
+            section = approvals.split(
+                f'class="page-heading approval-section" aria-labelledby="{heading}">', 1
+            )[1].split("</section>", 1)[0]
+            self.assertLess(section.index(f'id="{heading}"'), section.index("<table"))
 
     def test_master_catalogs_use_parallel_read_only_tables(self):
         page = self.login().get("/catalogs").get_data(as_text=True)

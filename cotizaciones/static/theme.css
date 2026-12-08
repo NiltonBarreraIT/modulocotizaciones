@@ -163,6 +163,8 @@ main {
 .empty-state strong {display:block;margin-bottom:var(--space-1);color:var(--color-ink)}
 .empty-state p {margin:0}
 
+.page-heading.approval-section {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
+.approval-section h1,.approval-section > h2 {margin:0}
 .approval-table {min-width:1680px}
 .approval-table th {vertical-align:bottom;white-space:nowrap}
 .approval-table td {vertical-align:middle}

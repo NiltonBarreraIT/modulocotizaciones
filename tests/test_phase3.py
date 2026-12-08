@@ -893,7 +893,9 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Marcar enviada", offer)
         self.assertIn("Reabrir borrador", offer)
         self.assertNotIn(">Aprobar<", offer)
-        self.assertIn("Historial de aprobaciones", approvals)
+        history = approvals.split("Historial de envíos", 1)[1]
+        self.assertIn("Sin envíos registrados", history)
+        self.assertNotIn(f'href="/quote/{quote_id}"', history)
         record = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Marcar enviada", record)
         self.assertNotIn("Reabrir borrador", record)
@@ -908,7 +910,8 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(sent.status_code, 302)
         approvals = admin.get("/approvals").get_data(as_text=True)
         self.assertNotIn(f'id="offer-{quote_id}"', approvals)
-        history = approvals.split("Historial de aprobaciones", 1)[1]
+        history = approvals.split("Historial de envíos", 1)[1]
+        self.assertEqual(history.count(f'href="/quote/{quote_id}"'), 1)
         self.assertIn(f'href="/quote/{quote_id}"', history)
         self.assertIn('<td data-label="Versión">2</td>', history)
         delivered_detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
