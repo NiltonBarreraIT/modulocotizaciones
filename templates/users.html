@@ -34,7 +34,7 @@
             <button type="button" class="reject-button" popovertarget="delete-user-{{u.id}}">Eliminar</button>
             <div id="delete-user-{{u.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="delete-user-title-{{u.id}}">
               <h2 id="delete-user-title-{{u.id}}">Eliminar usuario</h2>
-              <p>Se eliminará la cuenta de <strong>{{u.email or u.username}}</strong>. Esta acción es permanente.</p>
+              <p>Se eliminará la cuenta de <strong>{{u.email or u.username}}</strong>. Esta acción es permanente y quitará sus asignaciones de cartera.</p>
               <form method="post" action="{{url_for('admin.delete_user',user_id=u.id)}}">
                 <input type="hidden" name="csrf" value="{{csrf}}">
                 <div class="approval-decision-buttons">
