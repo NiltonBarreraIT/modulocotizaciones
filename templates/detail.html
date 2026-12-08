@@ -224,7 +224,20 @@
 
 <section class="panel">
   <h2>Versiones</h2>
-  <div class="scroll"><table><thead><tr><th>Versión</th><th>Fecha</th><th>Autor</th></tr></thead><tbody>{% for version in versions %}<tr><td><a href="{{url_for('commercial.version_detail',quote_id=q.id,version=version.version)}}">Versión {{version.version}}</a></td><td>{{version.created_at|local_datetime}}</td><td>{{version.username or 'Sistema'}}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Versión</th><th>Fecha</th><th>Autor</th></tr></thead>
+      <tbody>
+        {% for version in versions %}
+        <tr>
+          <td><a href="{{url_for('commercial.version_detail',quote_id=q.id,version=version.version)}}">Versión {{version.version}}</a></td>
+          <td>{{version.created_at|local_datetime}}</td>
+          <td class="quote-version-author">{{version.username or 'Sistema'}}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 
 <section class="panel">
