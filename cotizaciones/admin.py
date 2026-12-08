@@ -607,15 +607,80 @@ def _profile_form():
     return first_name, last_name, email, phone
 
 
-def _set_user_role(database, user_id, role, actor_id):
-    if role not in ("admin", "usuario", "cotizador"):
+def _get_system_role(database, code):
+    code = {"usuario": "vendedor", "admin": "superadmin"}.get(code, code)
+    role = database.execute(
+        "SELECT code,name,profile FROM system_roles WHERE code=?", (code,)
+    ).fetchone()
+    if not role:
         abort(400, "Rol inválido")
-    if user_id == actor_id and role != "admin":
+    return role
+
+
+def _role_options(database):
+    return database.execute(
+        "SELECT code,name,description,profile FROM system_roles ORDER BY name,code"
+    ).fetchall()
+
+
+ROLE_PROFILES = {
+    "usuario": "Vendedor",
+    "cotizador": "Cotizador",
+    "admin": "Gerente comercial",
+}
+
+
+@bp.route("/catalogs/roles", methods=["GET", "POST"])
+@admin_required
+def system_roles():
+    actor = current_user()
+    with connection() as database:
+        if request.method == "POST":
+            code = request.form.get("code", "").strip()
+            name = " ".join(request.form.get("name", "").split())
+            description = request.form.get("description", "").strip()
+            if not name or len(name) > 100 or len(description) > 500:
+                abort(400, "El nombre o la descripción del rol no son válidos")
+            database.execute("BEGIN IMMEDIATE")
+            if code:
+                previous = dict(_get_system_role(database, code))
+                code = previous["code"]
+                database.execute(
+                    "UPDATE system_roles SET name=?,description=? WHERE code=?",
+                    (name, description, code),
+                )
+            else:
+                profile = request.form.get("profile", "")
+                if profile not in ROLE_PROFILES:
+                    abort(400, "Perfil de permisos inválido")
+                previous = None
+                code = f"rol_{secrets.token_hex(8)}"
+                database.execute(
+                    "INSERT INTO system_roles(code,name,description,profile) "
+                    "VALUES(?,?,?,?)",
+                    (code, name, description, profile),
+                )
+            _audit_catalog(
+                database,
+                actor["id"],
+                "guardar_rol",
+                previous,
+                {"code": code, "name": name, "description": description},
+            )
+            flash("Rol guardado")
+            return redirect(url_for("admin.system_roles"))
+        roles = _role_options(database)
+    return render_template("roles.html", roles=roles, profiles=ROLE_PROFILES)
+
+
+def _set_user_role(database, user_id, role, actor_id):
+    role = _get_system_role(database, role)
+    if user_id == actor_id and role["code"] != "superadmin":
         abort(400, "El administrador conectado no puede quitarse su propio rol")
     target = database.execute("SELECT id FROM users WHERE id=?", (user_id,)).fetchone()
     if not target:
         abort(404)
-    if role != "cotizador":
+    if role["profile"] != "cotizador":
         active_assignments = database.execute(
             """SELECT count(*) FROM quotes WHERE estimator_id=?
             AND request_status='en_cotizacion'""",
@@ -625,10 +690,10 @@ def _set_user_role(database, user_id, role, actor_id):
             abort(400, "Reasigne las solicitudes activas antes de cambiar este rol")
     database.execute("DELETE FROM quote_estimators WHERE user_id=?", (user_id,))
     database.execute(
-        "UPDATE users SET role=? WHERE id=?",
-        ("usuario" if role == "cotizador" else role, user_id),
+        "UPDATE users SET role=?,access_role=? WHERE id=?",
+        ("admin" if role["profile"] == "admin" else "usuario", role["code"], user_id),
     )
-    if role == "cotizador":
+    if role["profile"] == "cotizador":
         database.execute("INSERT INTO quote_estimators(user_id) VALUES(?)", (user_id,))
 
 
@@ -637,36 +702,35 @@ def _set_user_role(database, user_id, role, actor_id):
 @admin_required
 def users():
     if request.endpoint == "admin.new_user":
-        return render_template("user_new.html")
+        with connection() as database:
+            return render_template("user_new.html", roles=_role_options(database))
     if request.method == "POST":
         first_name, last_name, email, phone = _profile_form()
         password = request.form.get("password", "")
-        role = request.form.get("role", "usuario")
-        if len(password) < 12 or role not in (
-            "admin",
-            "usuario",
-            "cotizador",
-        ):
+        role_code = request.form.get("role", "vendedor")
+        if len(password) < 12:
             abort(400, "Usuario obligatorio y contraseña de 12 caracteres mínimo")
         try:
             with connection() as database:
+                role = _get_system_role(database, role_code)
                 cursor = database.execute(
                     """INSERT INTO users(
                     username,password_hash,role,first_name,last_name,email,phone,
-                    must_change_password
-                    ) VALUES(?,?,?,?,?,?,?,?)""",
+                    must_change_password,access_role
+                    ) VALUES(?,?,?,?,?,?,?,?,?)""",
                     (
                         email,
                         generate_password_hash(password),
-                        "usuario" if role == "cotizador" else role,
+                        "admin" if role["profile"] == "admin" else "usuario",
                         first_name,
                         last_name,
                         email,
                         phone,
                         1,
+                        role["code"],
                     ),
                 )
-                if role == "cotizador":
+                if role["profile"] == "cotizador":
                     database.execute(
                         "INSERT INTO quote_estimators(user_id) VALUES(?)",
                         (cursor.lastrowid,),
@@ -674,22 +738,23 @@ def users():
             flash("Usuario creado")
         except INTEGRITY_ERRORS:
             flash("Ya existe un usuario con ese correo", "error")
-            return render_template(
-                "user_new.html",
-                first_name=first_name,
-                last_name=last_name,
-                email=email,
-                phone=phone,
-                role=role,
-            )
+            with connection() as database:
+                return render_template(
+                    "user_new.html",
+                    first_name=first_name,
+                    last_name=last_name,
+                    email=email,
+                    phone=phone,
+                    role=role_code,
+                    roles=_role_options(database),
+                )
     with connection() as database:
         rows = database.execute(
             """SELECT users.id,users.username,users.first_name,users.last_name,
             users.email,users.phone,users.must_change_password,
-            CASE WHEN quote_estimators.user_id IS NOT NULL
-                THEN 'cotizador' ELSE users.role END AS role
-            FROM users LEFT JOIN quote_estimators
-            ON quote_estimators.user_id=users.id ORDER BY users.id"""
+            access.name AS role_name
+            FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
+            ORDER BY users.id"""
         ).fetchall()
     return render_template("users.html", users=rows)
 
@@ -701,15 +766,15 @@ def edit_user(user_id):
         user = database.execute(
             """SELECT users.id,users.username,users.first_name,users.last_name,
             users.email,users.phone,users.must_change_password,
-            CASE WHEN quote_estimators.user_id IS NOT NULL
-                THEN 'cotizador' ELSE users.role END AS role
-            FROM users LEFT JOIN quote_estimators
-            ON quote_estimators.user_id=users.id WHERE users.id=?""",
+            access.code AS role
+            FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
+            WHERE users.id=?""",
             (user_id,),
         ).fetchone()
+        roles = _role_options(database)
     if not user:
         abort(404)
-    return render_template("user_edit.html", edited_user=user)
+    return render_template("user_edit.html", edited_user=user, roles=roles)
 
 
 @bp.route("/users/<int:user_id>/role", methods=["POST"])

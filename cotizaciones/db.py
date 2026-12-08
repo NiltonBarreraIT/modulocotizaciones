@@ -286,10 +286,12 @@ def migrate_database():
                 "Establezca ADMIN_PASSWORD antes de iniciar por primera vez."
             )
         database.execute(
-            "INSERT INTO users(username,password_hash,role) VALUES(?,?,?)",
+            "INSERT INTO users(username,password_hash,role,access_role) "
+            "VALUES(?,?,?,?)",
             (
                 current_app.config.get("ADMIN_USER", "admin"),
                 generate_password_hash(password),
                 "admin",
+                "superadmin",
             ),
         )

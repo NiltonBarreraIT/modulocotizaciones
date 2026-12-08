@@ -65,10 +65,8 @@ def current_user():
             users.must_change_password,users.auth_version,
             COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
                 users.username) AS display_name,
-            CASE WHEN quote_estimators.user_id IS NOT NULL
-                THEN 'cotizador' ELSE users.role END AS role
-            FROM users LEFT JOIN quote_estimators
-            ON quote_estimators.user_id=users.id
+            access.profile AS role, access.code AS role_code, access.name AS role_name
+            FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
             WHERE users.id=?""",
             (session["user_id"],),
         ).fetchone()
@@ -94,7 +92,7 @@ def admin_required(function):
         user = current_user()
         if not user:
             return redirect(url_for("auth.login"))
-        if user["role"] != "admin":
+        if user["role_code"] != "superadmin":
             from flask import abort
 
             abort(403)

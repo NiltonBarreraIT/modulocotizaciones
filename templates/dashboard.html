@@ -50,7 +50,7 @@
 {% endif %}
 {% endif %}
 
-{% if not recent and me.role=='admin' %}
+{% if not recent and me.role_code=='superadmin' %}
 <section class="panel setup-empty-state" data-empty-setup>
   <div><h2>Prepara la plataforma para la primera solicitud</h2><p>Completa estos pasos en orden para habilitar el flujo comercial.</p></div>
   <ol class="setup-steps">

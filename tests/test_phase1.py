@@ -94,6 +94,7 @@ class PhaseOneTests(unittest.TestCase):
                 "025_quote_types_catalog",
                 "026_seller_commercial_statuses",
                 "027_password_resets",
+                "028_system_roles",
             ],
         )
 
@@ -157,6 +158,41 @@ class PhaseOneTests(unittest.TestCase):
         self.assertEqual(other.get(quote_path).status_code, 403)
         self.assertEqual(admin.get(quote_path).status_code, 200)
         self.assertEqual(other.get("/users").status_code, 403)
+
+    def test_commercial_manager_has_approvals_but_no_system_administration(self):
+        admin, token = self.login("admin", "AdminPassword123!")
+        created_role = admin.post(
+            "/catalogs/roles",
+            data={"csrf": token, "name": "Jefatura comercial", "profile": "admin"},
+        )
+        self.assertEqual(created_role.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            role_code = database.execute(
+                "SELECT code FROM system_roles WHERE name=?", ("Jefatura comercial",)
+            ).fetchone()[0]
+            database.execute(
+                "INSERT INTO users(username,password_hash,role,access_role) "
+                "VALUES(?,?,?,?)",
+                (
+                    "gerente@i-tsolutions.cl",
+                    generate_password_hash("ManagerPassword123!"),
+                    "admin",
+                    role_code,
+                ),
+            )
+        manager, manager_token = self.login(
+            "gerente@i-tsolutions.cl", "ManagerPassword123!"
+        )
+        approvals = manager.get("/approvals")
+        self.assertEqual(approvals.status_code, 200)
+        self.assertIn("Jefatura comercial", approvals.get_data(as_text=True))
+        for path in ("/users", "/clients", "/catalogs", "/catalogs/roles"):
+            self.assertEqual(manager.get(path).status_code, 403)
+        denied = manager.post(
+            "/catalogs/roles",
+            data={"csrf": manager_token, "code": "superadmin", "name": "Cambio"},
+        )
+        self.assertEqual(denied.status_code, 403)
 
     def test_admin_creates_and_updates_complete_user_profile(self):
         admin, token = self.login("admin", "AdminPassword123!")

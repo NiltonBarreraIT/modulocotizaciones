@@ -18,6 +18,7 @@ POSTGRES_MIGRATIONS = PROJECT_ROOT / "migrations_postgresql"
 SQLITE_MIGRATIONS = PROJECT_ROOT / "migrations"
 
 TABLES = (
+    "system_roles",
     "users",
     "login_attempts",
     "clients",
@@ -179,6 +180,28 @@ def ensure_empty_target(target):
                 catalog_rows = set(cursor.fetchall())
                 if catalog_rows.issubset(CATALOG_SEEDS):
                     continue
+            if table == "system_roles":
+                cursor.execute("SELECT code,name,description,profile FROM system_roles")
+                seeded_roles = {
+                    (
+                        "vendedor", "Vendedor",
+                        "Ingresa solicitudes y consulta su cartera.", "usuario",
+                    ),
+                    (
+                        "cotizador", "Cotizador",
+                        "Prepara ofertas y solicita aprobación.", "cotizador",
+                    ),
+                    (
+                        "gerente_comercial", "Gerente comercial",
+                        "Gestiona el flujo comercial y las aprobaciones.", "admin",
+                    ),
+                    (
+                        "superadmin", "Superadministrador",
+                        "Administra el sistema y el flujo comercial.", "admin",
+                    ),
+                }
+                if set(cursor.fetchall()).issubset(seeded_roles):
+                    continue
             cursor.execute(
                 sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
             )
@@ -222,6 +245,10 @@ def prepare_target_for_copy(source, target):
             target, "catalog_entries"
         ):
             cursor.execute("DELETE FROM catalog_entries")
+        if sqlite_table_exists(source, "system_roles") and target_table_exists(
+            target, "system_roles"
+        ):
+            cursor.execute("DELETE FROM system_roles")
 
 
 def copy_table(source, target, table):

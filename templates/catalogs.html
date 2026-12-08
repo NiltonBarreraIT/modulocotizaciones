@@ -61,5 +61,10 @@
     </div>
   </details>
 {% endfor %}
+  <section class="surface catalog-panel">
+    <h2>Roles y permisos</h2>
+    <p class="muted">Administra los nombres y perfiles de acceso de los usuarios.</p>
+    <a class="btn secondary" href="{{url_for('admin.system_roles')}}">Gestionar roles</a>
+  </section>
 </div>
 {% endblock %}

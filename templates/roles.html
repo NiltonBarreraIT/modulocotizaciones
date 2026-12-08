@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-heading">
+  <h1>Roles y permisos</h1>
+  <a class="btn secondary" href="{{url_for('admin.catalogs')}}">Volver a Catálogos</a>
+</section>
+<div class="catalogs-grid">
+  {% for role in roles %}
+  <details class="surface catalog-panel">
+    <summary class="catalog-card-summary"><h2>{{role.name}}</h2></summary>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <input type="hidden" name="code" value="{{role.code}}">
+      <label>Nombre visible <input name="name" value="{{role.name}}" maxlength="100" required></label>
+      <label>Descripción <textarea name="description" maxlength="500" rows="2">{{role.description}}</textarea></label>
+      <p class="muted">Perfil de permisos: {{'Acceso completo' if role.code == 'superadmin' else profiles[role.profile]}}</p>
+      <button>Guardar nombre y descripción</button>
+    </form>
+  </details>
+  {% endfor %}
+  <details class="surface catalog-panel">
+    <summary class="catalog-card-summary"><h2>Crear rol</h2></summary>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <label>Nombre visible <input name="name" maxlength="100" required></label>
+      <label>Descripción <textarea name="description" maxlength="500" rows="2"></textarea></label>
+      <label>Perfil de permisos <select name="profile" required>
+        {% for code, title in profiles.items() %}<option value="{{code}}">{{title}}</option>{% endfor %}
+      </select></label>
+      <button>Crear rol</button>
+    </form>
+  </details>
+</div>
+{% endblock %}
