@@ -680,8 +680,13 @@ class PhaseThreeTests(unittest.TestCase):
         review = review.split("</div>", 1)[0]
         self.assertIn("<time datetime=", review)
         self.assertIn("<span>admin</span>", review)
-        self.assertIn('name="action" value="approve"', detail)
+        for action in ("approve", "reject", "reopen"):
+            self.assertNotIn(f'name="action" value="{action}"', detail)
         self.assertNotIn("Solicitar aprobación", detail)
+        approvals = admin.get("/approvals").get_data(as_text=True)
+        self.assertIn(f'action="{workflow_url}"', approvals)
+        self.assertIn('name="action" value="approve"', approvals)
+        self.assertIn('name="action" value="reject"', approvals)
         approved = admin.post(workflow_url, data={"csrf": token, "action": "approve"})
         self.assertEqual(approved.status_code, 302)
 

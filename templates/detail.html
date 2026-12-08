@@ -42,17 +42,7 @@
   </form>
   {% if q.d.estado=='Ganada' and q.d.get('orden_compra') %}<p class="muted"><b>Orden de compra:</b> {{q.d.orden_compra}}</p>{% endif %}
   {% endif %}
-  {% if not is_pending_request %}
-  {% if me.role=='admin' and q.workflow_status=='en_revision' %}
-  <div class="approval-panel" data-action-group="workflow" data-workflow-version="{{q.version}}">
-    <div class="approval-copy"><b>Revisión administrativa · Versión {{q.version}}</b><span>Aprueba esta versión o devuélvela al cotizador indicando el motivo.</span></div>
-    <div class="approval-actions">
-      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
-      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}" class="reject-form"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reject"><input name="reason" placeholder="Escribe el motivo del rechazo" aria-label="Motivo del rechazo" required><button class="reject-button">Rechazar</button></form>
-      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
-    </div>
-  </div>
-  {% else %}
+  {% if not is_pending_request and q.workflow_status != 'en_revision' %}
   <div class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
     <span class="workflow-version">Acciones sobre la versión {{q.version}}</span>
     <div class="item-actions">
@@ -61,7 +51,6 @@
       {% if me.role=='admin' and q.workflow_status!='borrador' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>{% endif %}
     </div>
   </div>
-  {% endif %}
   {% endif %}
   </div>{% endif %}
   <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
