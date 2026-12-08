@@ -64,7 +64,8 @@
   {% endif %}
   {% endif %}
   </div>{% endif %}
-  <section class="quote-timeline" data-quote-timeline aria-label="Seguimiento de la cotización">
+  <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
+    <div class="record-section-heading"><h2 id="quote-timeline-heading">Avance de cotización</h2></div>
     {% set milestone_labels = {
       'received': 'Solicitud ingresada',
       'taken': 'Solicitud tomada',

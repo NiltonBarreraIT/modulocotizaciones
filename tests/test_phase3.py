@@ -560,7 +560,8 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(data["vendedor"], "Ana Comercial")
         detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertLess(
-            detail.index("Seguimiento de la cotización"), detail.index("Ficha técnica")
+            detail.index('<h2 id="quote-timeline-heading">Avance de cotización</h2>'),
+            detail.index("Ficha técnica"),
         )
         self.assertIn("Datos comerciales guardados", detail)
         self.assertIn("actualizó los datos comerciales", detail)
