@@ -94,9 +94,17 @@ def editable(quote, user):
     return False
 
 
+LEGACY_NUMBER_PREFIX = "ITS-LEG-"
+
+
+def is_legacy_quote(quote):
+    return quote["number"].startswith(LEGACY_NUMBER_PREFIX)
+
+
 def can_request_approval(quote, user):
     return (
-        quote["request_status"] != "pendiente_asignacion"
+        not is_legacy_quote(quote)
+        and quote["request_status"] != "pendiente_asignacion"
         and quote["workflow_status"] == "borrador"
         and editable(quote, user)
     )
@@ -108,7 +116,7 @@ def _normalized_seller(value):
 
 def belongs_to_seller(quote, user):
     """Support current ownership and historical imports assigned by seller name."""
-    if quote["owner_id"] == user["id"]:
+    if not is_legacy_quote(quote) and quote["owner_id"] == user["id"]:
         return True
     data = json.loads(quote["data"])
     assigned_seller = _normalized_seller(data.get("vendedor"))
@@ -121,7 +129,10 @@ def belongs_to_seller(quote, user):
 
 
 def can_manage_commercial_status(quote, user):
-    if quote["workflow_status"] not in ("aprobada", "enviada"):
+    if is_legacy_quote(quote):
+        if json.loads(quote["data"]).get("estado") != "Activa":
+            return False
+    elif quote["workflow_status"] not in ("aprobada", "enviada"):
         return False
     return user["role"] == "admin" or (
         user["role"] == "usuario" and belongs_to_seller(quote, user)
@@ -150,9 +161,14 @@ def seller_scope_sql(user, table="quotes"):
     """Return a portable SQL predicate for a salesperson's visible quotes."""
     seller_field = f"json_extract({table}.data,'$.vendedor')"
     return (
-        f"({table}.owner_id=? OR "
+        f"(({table}.owner_id=? AND {table}.number NOT LIKE ?) OR "
         f"lower(trim(COALESCE({seller_field},''))) IN (lower(trim(?)),lower(trim(?))))",
-        [user["id"], user["display_name"], user["username"]],
+        [
+            user["id"],
+            LEGACY_NUMBER_PREFIX + "%",
+            user["display_name"],
+            user["username"],
+        ],
     )
 
 
@@ -172,6 +188,7 @@ def load_quote(quote):
     review_deadline = delivery_review_deadline(quote)
     loaded = quote_data | {
         "d": json.loads(quote["data"]),
+        "is_legacy": is_legacy_quote(quote),
         "deadline": deadline(quote),
         "estimator_name": quote_data.get("estimator_name"),
         "request_status_label": REQUEST_STATUS_LABELS.get(
@@ -623,6 +640,7 @@ def _validated_due_date(value, request_date=""):
 def index():
     user = current_user()
     filters = {
+        "origen": request.args.get("origen", "").strip(),
         "q": request.args.get("q", "").strip(),
         "cliente": request.args.get("cliente", "").strip(),
         "vendedor": request.args.get("vendedor", "").strip(),
@@ -642,6 +660,8 @@ def index():
         abort(400, "Estado de solicitud inválido")
     if filters["timing"] not in ("", "atrasadas"):
         abort(400, "Situación de plazo inválida")
+    if filters["origen"] not in ("", "legado"):
+        abort(400, "Origen inválido")
     try:
         page = max(1, int(request.args.get("page", "1")))
     except ValueError:
@@ -653,6 +673,9 @@ def index():
         seller_condition, seller_parameters = seller_scope_sql(user)
         conditions.append(seller_condition)
         parameters.extend(seller_parameters)
+    if filters["origen"] == "legado":
+        conditions.append("number LIKE ?")
+        parameters.append(LEGACY_NUMBER_PREFIX + "%")
     if filters["q"]:
         pattern = f"%{filters['q'].lower()}%"
         conditions.append(
@@ -708,6 +731,7 @@ def index():
 
     active_filters = {key: value for key, value in filters.items() if value}
     filter_labels = {
+        "origen": "Origen",
         "q": "Búsqueda",
         "cliente": "Cliente",
         "vendedor": "Vendedor",
@@ -719,6 +743,7 @@ def index():
         "hasta": "Hasta",
     }
     filter_display_values = {
+        "origen": "Legado",
         "request_status": REQUEST_STATUS_LABELS.get(filters["request_status"], ""),
         "timing": "Atrasadas" if filters["timing"] == "atrasadas" else "",
     }
@@ -1037,14 +1062,14 @@ def update_commercial_status(quote_id):
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
-            "SELECT data,workflow_status FROM quotes WHERE id=?", (quote_id,)
+            "SELECT * FROM quotes WHERE id=?", (quote_id,)
         ).fetchone()
         if not fresh:
             abort(404)
         data = json.loads(fresh["data"])
         old_status = data.get("estado", "")
-        if fresh["workflow_status"] not in ("aprobada", "enviada"):
-            abort(409, "La cotización debe estar aprobada")
+        if not can_manage_commercial_status(fresh, user):
+            abort(409, "La cotización ya no permite cambios de estado comercial")
         if new_status == old_status:
             flash("El estado comercial no cambió")
             return redirect(url_for("quotes.detail", quote_id=quote_id))

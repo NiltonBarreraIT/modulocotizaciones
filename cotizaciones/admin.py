@@ -415,8 +415,8 @@ def normalize_import_status(value):
             "adjudicada": "Ganada",
             "ganado": "Ganada",
             "perdido": "Perdida",
-            "postergado": "Activa",
-            "postergada": "Activa",
+            "postergado": "Anulada",
+            "postergada": "Anulada",
             "anulado": "Anulada",
             "anulada": "Anulada",
         }

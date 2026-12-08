@@ -389,6 +389,61 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn('value="2025" selected', older_dashboard)
         self.assertNotIn("Cartera activa", older_dashboard)
 
+    def test_seller_can_follow_up_only_assigned_legacy_quotes(self):
+        seller, csrf = self.login("vendedor")
+        assigned = self.create_request(seller, csrf, "Legado asignado", "2025-06-10")
+        other = self.create_request(seller, csrf, "Legado de otro", "2025-06-10")
+        with self.app.app_context(), connection() as database:
+            for quote_id, number, salesperson in (
+                (assigned, "ITS-LEG-000101", " VENDEDOR "),
+                (other, "ITS-LEG-000102", "otro"),
+            ):
+                row = database.execute(
+                    "SELECT data FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()
+                data = json.loads(row["data"]) | {
+                    "estado": "Activa",
+                    "vendedor": salesperson,
+                }
+                database.execute(
+                    "UPDATE quotes SET number=?,data=?,request_status='registrada' "
+                    "WHERE id=?",
+                    (number, json.dumps(data), quote_id),
+                )
+
+        dashboard = seller.get("/dashboard").get_data(as_text=True)
+        self.assertIn("Mis cotizaciones del Legado", dashboard)
+        self.assertIn("ITS-LEG-000101", dashboard)
+        self.assertNotIn("ITS-LEG-000102", dashboard)
+        listing = seller.get("/?origen=legado").get_data(as_text=True)
+        self.assertIn("ITS-LEG-000101", listing)
+        self.assertNotIn("ITS-LEG-000102", listing)
+
+        detail = seller.get(f"/quote/{assigned}").get_data(as_text=True)
+        self.assertIn("Actualizar estado", detail)
+        self.assertIn("Respaldo del Legado", detail)
+        self.assertNotIn("Solicitar aprobación", detail)
+        admin, admin_csrf = self.login("admin")
+        admin_detail = admin.get(f"/quote/{assigned}").get_data(as_text=True)
+        self.assertNotIn("Solicitar aprobación", admin_detail)
+        self.assertEqual(
+            admin.post(
+                f"/quote/{assigned}/workflow",
+                data={"csrf": admin_csrf, "action": "submit"},
+            ).status_code,
+            403,
+        )
+        form = {"csrf": csrf, "estado": "Perdida", "justificacion": "Proceso cerrado"}
+        self.assertEqual(
+            seller.post(f"/quote/{other}/commercial-status", data=form).status_code,
+            403,
+        )
+        self.assertEqual(
+            seller.post(f"/quote/{assigned}/commercial-status", data=form).status_code,
+            302,
+        )
+        self.assertIn("Perdida", seller.get("/dashboard").get_data(as_text=True))
+
     def test_dashboard_ranks_adjudicated_sellers_for_selected_year(self):
         seller, csrf = self.login("vendedor")
         ranked_quotes = [

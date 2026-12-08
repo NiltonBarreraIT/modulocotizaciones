@@ -248,8 +248,8 @@ def request_workflow(quote_id):
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
-            """SELECT quotes.request_status,quotes.estimator_id,quotes.owner_id,
-            quotes.workflow_status,
+            """SELECT quotes.number,quotes.request_status,quotes.estimator_id,
+            quotes.owner_id,quotes.workflow_status,
             quotes.data,(SELECT delivered_at FROM quote_deliveries
             WHERE quote_deliveries.quote_id=quotes.id
             ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at

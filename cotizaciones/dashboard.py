@@ -9,7 +9,7 @@ from .auth import current_user, login_required
 from .constants import STATUSES
 from .db import connection
 from .deadlines import ACTIVE_DUE_STATUSES, local_today, quote_timing
-from .quotes import belongs_to_seller
+from .quotes import belongs_to_seller, is_legacy_quote
 
 bp = Blueprint("dashboard", __name__)
 
@@ -168,6 +168,11 @@ def dashboard():
         if user["role"] == "usuario"
         else global_enriched
     )
+    seller_legacy = (
+        [row for row in enriched if is_legacy_quote(row)]
+        if user["role"] == "usuario"
+        else []
+    )
 
     available_years = sorted(
         {row["commercial_year"] for row in enriched if row["commercial_year"]},
@@ -296,4 +301,6 @@ def dashboard():
         overdue_count=len(overdue),
         priority=priority[:8],
         recent=enriched[:8],
+        seller_legacy=seller_legacy[:8],
+        seller_legacy_count=len(seller_legacy),
     )

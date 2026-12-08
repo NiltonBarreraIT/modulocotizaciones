@@ -15,7 +15,7 @@
       <span class="pill {{'open' if can_edit else 'lock'}}">{{'Cerrada por rechazo' if is_rejected else 'Edición habilitada' if can_edit else 'Solo lectura' if me.role=='usuario' else 'Edición bloqueada'}}</span>
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
-      {% if not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
+      {% if q.is_legacy %}<span class="pill workflow">Respaldo del Legado</span>{% elif not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
       <p class="muted">
         Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>
         {% if q.estimator_id and assignment.at %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>{{assignment_label}}: {{assignment.at|local_datetime}}</span>{% endif %}

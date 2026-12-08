@@ -40,6 +40,8 @@ class PhaseZeroTests(unittest.TestCase):
     def test_import_preserves_annulled_status_aliases(self):
         self.assertEqual(normalize_import_status("Anulada"), "Anulada")
         self.assertEqual(normalize_import_status("Anulado"), "Anulada")
+        self.assertEqual(normalize_import_status("Postergada"), "Anulada")
+        self.assertEqual(normalize_import_status("Abierta"), "Activa")
 
     def csrf(self, client):
         client.get("/login")

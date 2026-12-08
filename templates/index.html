@@ -12,6 +12,7 @@
       <button>Buscar</button>
     </div>
     <div id="secondary-filters" class="filter-panel" data-filter-panel>
+      <div><label for="origen">Origen</label><select id="origen" name="origen"><option value="">Todos</option><option value="legado" {{'selected' if filters.origen=='legado' else ''}}>Legado</option></select></div>
       <div><label for="cliente">Cliente</label><input id="cliente" name="cliente" placeholder="Nombre del cliente" value="{{filters.cliente}}"></div>
       <div><label for="vendedor">Vendedor</label><input id="vendedor" name="vendedor" placeholder="Nombre del vendedor" value="{{filters.vendedor}}"></div>
       <div><label for="cotizador">Cotizador</label><input id="cotizador" name="cotizador" placeholder="Nombre del cotizador" value="{{filters.cotizador}}"></div>
