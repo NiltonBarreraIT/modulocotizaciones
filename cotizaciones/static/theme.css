@@ -170,7 +170,7 @@ main {
 .approval-table .financial-heading {background:#d7f0e6;color:#105c43;text-align:right}
 .approval-table .financial-cell {background:#f5fbf8}
 .approval-table .final-value {color:var(--its-success);font-weight:800}
-.approval-row-actions {min-width:270px}
+.approval-row-actions {min-width:400px}
 .approval-action-layout {display:grid;gap:8px}
 .approval-decision-buttons {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .approval-decision-buttons form,.approval-reject-popover form {margin:0}
@@ -189,12 +189,17 @@ main {
 .approval-table .approval-actions-heading {vertical-align:middle}
 .approval-help-trigger {width:28px;height:28px;min-height:28px;margin-inline-start:8px;padding:0;border-radius:50%}
 .approval-help-mobile {display:none}
-.approval-review-buttons {grid-template-columns:repeat(3,minmax(0,1fr))}
-.approval-review-buttons button {padding-inline:5px;white-space:nowrap}
+.approval-row-buttons {grid-template-columns:repeat(3,minmax(0,1fr))}
+.approval-row-buttons button {
+  height:44px;
+  padding:0 5px;
+  white-space:nowrap;
+}
 @media (max-width:760px) {
   .approval-help-mobile {display:inline-block;width:44px;height:44px}
   .mobile-card-table .approval-row-actions {min-width:0;grid-template-columns:minmax(0,1fr)}
   .mobile-card-table .approval-row-actions > div {width:100%}
+  .approval-row-buttons button {white-space:normal;line-height:1.2}
 }
 .approval-help dt {font-weight:700}
 .approval-help dd {margin:0 0 12px;color:var(--color-muted)}

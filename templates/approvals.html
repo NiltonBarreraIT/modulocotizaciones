@@ -40,7 +40,7 @@
           <td data-label="Acciones" class="approval-row-actions">
             {% if q.workflow_status == 'en_revision' %}
             <div class="approval-action-layout">
-              <div class="approval-decision-buttons approval-review-buttons">
+              <div class="approval-decision-buttons approval-row-buttons">
                 <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
                 <button type="button" popovertarget="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
                 <button type="button" popovertarget="return-quote-{{q.id}}" class="secondary">Devolver</button>
@@ -65,7 +65,7 @@
               {% endfor %}
             </div>
             {% else %}
-            <div class="approval-decision-buttons">
+            <div class="approval-decision-buttons approval-row-buttons">
               <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
               {% if me.role == 'admin' %}
               <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
