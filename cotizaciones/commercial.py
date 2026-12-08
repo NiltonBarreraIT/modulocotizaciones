@@ -30,6 +30,7 @@ from .deadlines import local_today
 from .offer_docx import build_offer_docx
 from .quotes import (
     can_access_quote,
+    can_request_approval,
     can_request_correction,
     editable,
     get_quote,
@@ -405,10 +406,10 @@ def workflow(quote_id):
         quote_data = json.loads(fresh["data"])
         new_request_status = fresh["request_status"]
         if action == "submit":
-            if user["role"] != "cotizador" or fresh["estimator_id"] != user["id"]:
-                abort(403, "Solo el cotizador asignado puede solicitar aprobación")
             if old_status not in ("borrador", "rechazada"):
                 abort(400, "Solo los borradores pueden enviarse a revisión")
+            if not can_request_approval(fresh, user):
+                abort(403, "No tiene permiso para enviar esta cotización a revisión")
             item_count = database.execute(
                 "SELECT count(*) FROM quote_items WHERE quote_id=?", (quote_id,)
             ).fetchone()[0]

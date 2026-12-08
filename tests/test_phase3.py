@@ -658,6 +658,45 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn('value="150.000"', form)
         self.assertIn('value="250.000"', form)
 
+    def test_admin_can_submit_and_then_approve_the_offer_they_prepared(self):
+        owner, owner_token = self.login()
+        quote_id = self.create_quote(owner, owner_token)
+        self.assign_estimator(quote_id)
+        admin, token = self.login("admin", "AdminPassword123!")
+        self.assertEqual(self.save_commercial(admin, token, quote_id).status_code, 302)
+        workflow_url = f"/quote/{quote_id}/workflow"
+        detail_url = f"/quote/{quote_id}"
+
+        detail = admin.get(detail_url).get_data(as_text=True)
+        self.assertIn("Solicitar aprobación", detail)
+        self.assertNotIn('name="action" value="approve"', detail)
+        premature = admin.post(workflow_url, data={"csrf": token, "action": "approve"})
+        self.assertEqual(premature.status_code, 403)
+
+        submitted = admin.post(workflow_url, data={"csrf": token, "action": "submit"})
+        self.assertEqual(submitted.status_code, 302)
+        detail = admin.get(detail_url).get_data(as_text=True)
+        review = detail.split('id="milestone-review" role="tooltip" hidden>', 1)[1]
+        review = review.split("</div>", 1)[0]
+        self.assertIn("<time datetime=", review)
+        self.assertIn("<span>admin</span>", review)
+        self.assertIn('name="action" value="approve"', detail)
+        self.assertNotIn("Solicitar aprobación", detail)
+        approved = admin.post(workflow_url, data={"csrf": token, "action": "approve"})
+        self.assertEqual(approved.status_code, 302)
+
+        with self.app.app_context(), connection() as database:
+            events = database.execute(
+                "SELECT user_id,after FROM audit WHERE quote_id=? AND action='flujo' "
+                "ORDER BY id",
+                (quote_id,),
+            ).fetchall()
+        self.assertEqual([row["user_id"] for row in events], [self.user_ids["admin"]] * 2)
+        self.assertEqual(
+            [json.loads(row["after"])["workflow_status"] for row in events],
+            ["en_revision", "aprobada"],
+        )
+
     def test_approval_workflow_locks_and_sends_approved_version(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token)

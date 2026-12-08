@@ -56,7 +56,7 @@
   <div class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
     <span class="workflow-version">Acciones sobre la versión {{q.version}}</span>
     <div class="item-actions">
-      {% if me.role=='cotizador' and q.estimator_id==me.id and q.workflow_status in ['borrador','rechazada'] %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>{% endif %}
+      {% if can_request_approval %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>{% endif %}
       {% if me.role!='usuario' and q.workflow_status=='aprobada' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>{% endif %}
       {% if me.role=='admin' and q.workflow_status!='borrador' %}<form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>{% endif %}
     </div>

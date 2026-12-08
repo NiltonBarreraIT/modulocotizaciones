@@ -94,6 +94,14 @@ def editable(quote, user):
     return False
 
 
+def can_request_approval(quote, user):
+    return (
+        quote["request_status"] != "pendiente_asignacion"
+        and quote["workflow_status"] in ("borrador", "rechazada")
+        and editable(quote, user)
+    )
+
+
 def _normalized_seller(value):
     return " ".join(str(value or "").split()).casefold()
 
@@ -927,6 +935,7 @@ def detail(quote_id):
         milestones=milestones,
         durations=durations,
         can_edit=editable(quote, user),
+        can_request_approval=can_request_approval(quote, user),
         can_request_correction=can_request_correction(quote, user),
         commercial=commercial,
         items=items,
