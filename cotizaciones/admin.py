@@ -751,7 +751,7 @@ def users():
     with connection() as database:
         rows = database.execute(
             """SELECT users.id,users.username,users.first_name,users.last_name,
-            users.email,users.phone,users.must_change_password,
+            users.email,users.phone,users.must_change_password,users.is_active,
             access.name AS role_name
             FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
             ORDER BY users.id"""
@@ -775,6 +775,41 @@ def edit_user(user_id):
     if not user:
         abort(404)
     return render_template("user_edit.html", edited_user=user, roles=roles)
+
+
+@bp.post("/users/<int:user_id>/access/<any(disable,enable):action>")
+@admin_required
+def update_user_access(user_id, action):
+    actor = current_user()
+    if user_id == actor["id"]:
+        abort(403, "No puedes cambiar el acceso de tu propia cuenta")
+    active = int(action == "enable")
+    with connection() as database:
+        user = database.execute(
+            "SELECT username FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+        if not user:
+            abort(404)
+        updated = database.execute(
+            """UPDATE users SET is_active=?, auth_version=auth_version+1
+            WHERE id=? AND is_active<>?""",
+            (active, user_id, active),
+        )
+        if updated.rowcount:
+            database.execute(
+                """UPDATE password_reset_tokens SET used_at=?
+                WHERE user_id=? AND used_at IS NULL""",
+                (iso(), user_id),
+            )
+            _audit_catalog(
+                database,
+                actor["id"],
+                "reactivar_usuario" if active else "desactivar_usuario",
+                {"id": user_id, "username": user["username"], "is_active": 1 - active},
+                {"id": user_id, "username": user["username"], "is_active": active},
+            )
+    flash("Usuario reactivado" if active else "Usuario desactivado")
+    return redirect(url_for("admin.users"))
 
 
 @bp.post("/users/<int:user_id>/delete")

@@ -95,6 +95,7 @@ class PhaseOneTests(unittest.TestCase):
                 "026_seller_commercial_statuses",
                 "027_password_resets",
                 "028_system_roles",
+                "029_user_active",
             ],
         )
 
@@ -197,6 +198,55 @@ class PhaseOneTests(unittest.TestCase):
             self.assertEqual(database.execute(
                 "SELECT user_id FROM audit WHERE action='eliminar_usuario'"
             ).fetchone()[0], admin_id)
+
+    def test_user_deactivation_revokes_sessions_and_preserves_activity(self):
+        admin, token = self.login("admin", "AdminPassword123!")
+        seller, seller_token = self.login("user1", "UserPassword123!")
+        with self.app.app_context(), connection() as database:
+            user_id = database.execute(
+                "SELECT id FROM users WHERE username='user1'"
+            ).fetchone()[0]
+            database.execute(
+                "INSERT INTO audit(user_id,action,at) VALUES(?,?,?)",
+                (user_id, "actividad", iso()),
+            )
+
+        path = f"/users/{user_id}/access"
+        self.assertEqual(
+            seller.post(f"{path}/disable", data={"csrf": seller_token}).status_code, 403
+        )
+        self.assertEqual(
+            admin.post(f"{path}/disable", data={"csrf": token}).status_code, 302
+        )
+        self.assertIn("Desactivado", admin.get("/users").get_data(as_text=True))
+        blocked = self.app.test_client()
+        blocked.get("/login")
+        with blocked.session_transaction() as session:
+            blocked_token = session["csrf"]
+        blocked.post(
+            "/login",
+            data={
+                "csrf": blocked_token,
+                "username": "user1",
+                "password": "UserPassword123!",
+            },
+        )
+        with blocked.session_transaction() as session:
+            self.assertNotIn("user_id", session)
+        self.assertEqual(
+            admin.post(f"{path}/enable", data={"csrf": token}).status_code, 302
+        )
+        self.assertEqual(seller.get("/").status_code, 302)
+        restored, _ = self.login("user1", "UserPassword123!")
+        with restored.session_transaction() as session:
+            self.assertEqual(session["user_id"], user_id)
+        with self.app.app_context(), connection() as database:
+            self.assertIsNotNone(
+                database.execute(
+                    "SELECT id FROM audit WHERE user_id=? AND action='actividad'",
+                    (user_id,),
+                ).fetchone()
+            )
 
     def test_commercial_manager_has_approvals_but_no_system_administration(self):
         admin, token = self.login("admin", "AdminPassword123!")

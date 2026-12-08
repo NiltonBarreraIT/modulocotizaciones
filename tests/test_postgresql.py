@@ -43,7 +43,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
     def test_migrator_applies_every_postgresql_migration(self):
         versions = [path.stem for path in postgres_migration.postgres_migration_files()]
         self.assertEqual(versions, sorted(versions))
-        self.assertEqual(versions[-1], "010_system_roles")
+        self.assertEqual(versions[-1], "011_user_active")
 
         sqlite_versions = [
             path.stem for path in postgres_migration.sqlite_migration_files()

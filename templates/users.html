@@ -13,7 +13,7 @@
 <section class="surface">
   <div class="scroll users-table-wrap">
     <table class="data-table users-table mobile-card-table">
-      <thead><tr><th>Usuario</th><th>Correo</th><th>Teléfono</th><th>Rol</th><th>Contraseña</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Usuario</th><th>Correo</th><th>Teléfono</th><th>Rol</th><th>Contraseña</th><th>Acceso</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for u in users %}
         <tr>
@@ -22,9 +22,15 @@
           <td>{{u.phone or 'Sin registrar'}}</td>
           <td><span class="pill">{{u.role_name}}</span></td>
           <td>{% if u.must_change_password %}<span class="pill lock">Cambio pendiente</span>{% else %}<span class="pill open">Configurada</span>{% endif %}</td>
+          <td><span class="pill {{'open' if u.is_active else 'lock'}}">{{'Activo' if u.is_active else 'Desactivado'}}</span></td>
           <td>
             <a class="btn secondary" href="{{url_for('admin.edit_user',user_id=u.id)}}">Editar</a>
             {% if u.id != me.id %}
+            <form class="inline" style="display:inline" method="post"
+                  action="{{url_for('admin.update_user_access', user_id=u.id, action='disable' if u.is_active else 'enable')}}">
+              <input type="hidden" name="csrf" value="{{csrf}}">
+              <button type="submit" class="secondary">{{'Desactivar' if u.is_active else 'Reactivar'}}</button>
+            </form>
             <button type="button" class="reject-button" popovertarget="delete-user-{{u.id}}">Eliminar</button>
             <div id="delete-user-{{u.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="delete-user-title-{{u.id}}">
               <h2 id="delete-user-title-{{u.id}}">Eliminar usuario</h2>
@@ -41,7 +47,7 @@
           </td>
         </tr>
       {% else %}
-        <tr><td colspan="6"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p></div></td></tr>
+        <tr><td colspan="7"><div class="empty-state"><strong>Sin usuarios registrados</strong><p>Crea un perfil para asignarle acceso y responsabilidades.</p></div></td></tr>
       {% endfor %}
       </tbody>
     </table>

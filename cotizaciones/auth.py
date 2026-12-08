@@ -67,10 +67,10 @@ def current_user():
                 users.username) AS display_name,
             access.profile AS role, access.code AS role_code, access.name AS role_name
             FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
-            WHERE users.id=?""",
+            WHERE users.id=? AND users.is_active=1""",
             (session["user_id"],),
         ).fetchone()
-    if user and session.get("auth_version", 0) != user["auth_version"]:
+    if not user or session.get("auth_version", 0) != user["auth_version"]:
         session.clear()
         return None
     return user
@@ -191,7 +191,7 @@ def login():
 
         with connection() as database:
             user = database.execute(
-                "SELECT * FROM users WHERE username=?", (username,)
+                "SELECT * FROM users WHERE username=? AND is_active=1", (username,)
             ).fetchone()
         if user and check_password_hash(
             user["password_hash"], request.form.get("password", "")
@@ -301,7 +301,7 @@ def forgot_password():
             with connection() as database:
                 user = database.execute(
                     """SELECT id,email FROM users
-                    WHERE lower(email)=?
+                    WHERE lower(email)=? AND is_active=1
                     OR (email='' AND lower(username)=?)""",
                     (email, email),
                 ).fetchone()
@@ -335,6 +335,7 @@ def _reset_token_user(token):
             FROM password_reset_tokens JOIN users
             ON users.id=password_reset_tokens.user_id
             WHERE password_reset_tokens.token_hash=?
+            AND users.is_active=1
             AND password_reset_tokens.used_at IS NULL
             AND password_reset_tokens.expires_at>?""",
             (token_hash, iso()),
@@ -459,7 +460,7 @@ def oauth_callback(provider):
     with connection() as database:
         user = database.execute(
             """SELECT * FROM users
-            WHERE lower(email)=?
+            WHERE lower(email)=? AND is_active=1
             OR (email='' AND lower(username)=?)""",
             (email, email),
         ).fetchone()
