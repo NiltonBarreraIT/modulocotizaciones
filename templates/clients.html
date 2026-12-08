@@ -6,7 +6,7 @@
       <h1>Clientes y carteras</h1>
       <p class="muted">Solo los vendedores asociados podrán generar solicitudes para cada cliente.</p>
     </div>
-    <span class="pill">{{clients|length}} {{'resultado(s)' if filtered else 'clientes'}}</span>
+    <span class="pill">{{total}} {{'resultado(s)' if filtered else 'clientes'}}</span>
   </div>
   <a class="btn" href="{{url_for('admin.new_client')}}">Agregar cliente</a>
 </section>
@@ -29,7 +29,7 @@
           <td data-label="RUT">{{client.tax_id or 'Sin registrar'}}</td>
           <td data-label="Vendedores">{{client.seller_count}} asociados</td>
           <td data-label="Estado"><span class="pill {{'open' if client.active else 'lock'}}">{{'Activo' if client.active else 'Inactivo'}}</span></td>
-          <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id)}}">Editar</a></td>
+          <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id,page=page if page > 1 else none,**list_filters)}}">Editar</a></td>
         </tr>
       {% else %}
         <tr class="mobile-empty-row"><td colspan="5"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p>{% endif %}</div></td></tr>
@@ -37,5 +37,12 @@
       </tbody>
     </table>
   </div>
+  {% if total %}
+  <nav class="catalog-pagination" aria-label="Paginación de clientes">
+    <div>{% if page > 1 %}<a class="btn secondary" href="{{url_for('admin.clients',page=page-1,**list_filters)}}">← Anterior</a>{% endif %}</div>
+    <span>Mostrando {{first_result}}–{{last_result}} de {{total}} clientes · Página {{page}} de {{total_pages}}</span>
+    <div>{% if page < total_pages %}<a class="btn secondary" href="{{url_for('admin.clients',page=page+1,**list_filters)}}">Siguiente →</a>{% endif %}</div>
+  </nav>
+  {% endif %}
 </section>
 {% endblock %}

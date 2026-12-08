@@ -223,7 +223,14 @@ def clients():
         )
         params.append(seller_id)
     where = "WHERE " + " AND ".join(filters) if filters else ""
+    page_size = 25
     with connection() as database:
+        total = database.execute(
+            f"SELECT count(*) FROM clients {where}", params
+        ).fetchone()[0]
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        page = min(max(1, request.args.get("page", 1, type=int)), total_pages)
+        offset = (page - 1) * page_size
         rows = database.execute(
             f"""SELECT clients.id,clients.name,clients.tax_id,clients.active,
             count(client_sellers.user_id) AS seller_count
@@ -231,8 +238,9 @@ def clients():
             ON client_sellers.client_id=clients.id
             {where}
             GROUP BY clients.id,clients.name,clients.tax_id,clients.active
-            ORDER BY clients.active DESC,clients.name""",
-            params,
+            ORDER BY clients.active DESC,clients.name,clients.id
+            LIMIT ? OFFSET ?""",
+            [*params, page_size, offset],
         ).fetchall()
         sellers = _seller_options(database)
     return render_template(
@@ -243,6 +251,16 @@ def clients():
         status=status,
         seller_id=seller_id,
         filtered=bool(filters),
+        total=total,
+        page=page,
+        total_pages=total_pages,
+        first_result=offset + 1 if total else 0,
+        last_result=offset + len(rows),
+        list_filters={
+            key: value
+            for key, value in {"q": search, "status": status, "seller_id": seller_id}.items()
+            if value
+        },
     )
 
 
@@ -250,6 +268,14 @@ def clients():
 @admin_required
 def edit_client(client_id):
     actor = current_user()
+    list_url = url_for(
+        "admin.clients",
+        **{
+            key: request.args[key]
+            for key in ("q", "status", "seller_id", "page")
+            if key in request.args
+        },
+    )
     if request.method == "POST":
         name, tax_id, seller_ids = _client_form()
         active = 1 if request.form.get("active") == "1" else 0
@@ -289,7 +315,7 @@ def edit_client(client_id):
                     ),
                 )
             flash("Cliente y vendedores asociados actualizados")
-            return redirect(url_for("admin.clients"))
+            return redirect(list_url)
         except INTEGRITY_ERRORS:
             flash("Ya existe un cliente con esa razón social o RUT", "error")
 
@@ -307,7 +333,8 @@ def edit_client(client_id):
         }
         sellers = _seller_options(database)
     return render_template(
-        "client_edit.html", client=client, sellers=sellers, assigned=assigned
+        "client_edit.html", client=client, sellers=sellers, assigned=assigned,
+        list_url=list_url,
     )
 
 

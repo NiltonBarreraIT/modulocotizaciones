@@ -65,6 +65,34 @@ class ClientPortfolioTests(unittest.TestCase):
             database.execute("DELETE FROM client_sellers")
             database.execute("DELETE FROM clients")
 
+    def test_clients_paginate_filtered_results_and_keep_edit_context(self):
+        admin, token = self.login("admin", "AdminPassword123!")
+        with self.app.app_context(), connection() as database:
+            database.executemany(
+                "INSERT INTO clients(name,tax_id,active,created_at,updated_at) "
+                "VALUES(?,'',1,'2026-12-08','2026-12-08')",
+                [(f'Cartera {index:02d}',) for index in range(1, 28)],
+            )
+            client_id = database.execute(
+                "SELECT id FROM clients WHERE name='Cartera 26'"
+            ).fetchone()[0]
+        first = admin.get("/clients?q=Cartera&status=active").get_data(as_text=True)
+        self.assertIn("Mostrando 1–25 de 27 clientes", first)
+        self.assertNotIn("Cartera 26", first)
+        query = "q=Cartera&status=active&page=2"
+        second = admin.get(f"/clients?{query}").get_data(as_text=True)
+        self.assertIn("Mostrando 26–27 de 27 clientes", second)
+        self.assertIn("Cartera 26", second)
+        self.assertNotIn("Cartera 25", second)
+        edit_url = f"/clients/{client_id}/edit?{query}"
+        edit = admin.get(edit_url).get_data(as_text=True)
+        self.assertIn('href="/clients?q=Cartera&amp;status=active&amp;page=2"', edit)
+        saved = admin.post(
+            edit_url,
+            data={"csrf": token, "name": "Cartera 26", "active": "1"},
+        )
+        self.assertTrue(saved.location.endswith(f"/clients?{query}"))
+
     def test_admin_assigns_clients_and_server_enforces_portfolio(self):
         admin, token = self.login("admin", "AdminPassword123!")
         listing = admin.get("/clients").get_data(as_text=True)
