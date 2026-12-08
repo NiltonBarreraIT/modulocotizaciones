@@ -1461,7 +1461,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .initial-attachment-actions [data-attachment-count] {font-size:.8125rem;white-space:nowrap}
 @media(max-width:700px){.form-section-heading{grid-template-columns:1fr;gap:var(--space-2)}.form-actions>*{flex:1}.initial-attachment-row{grid-template-columns:1fr}.initial-attachment-row .attachment-remove{justify-self:start}.initial-attachment-actions{justify-content:space-between}}
 
-.quote-record {padding:0;overflow:hidden;border-top:4px solid var(--color-action)}
+.quote-record {--quote-section-inset:32px;padding:0;overflow:hidden;border-top:4px solid var(--color-action)}
 .quote-record-heading {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(22rem,.8fr);gap:var(--space-6);padding:var(--space-6)}
 .quote-record-back {display:inline-block;margin-bottom:var(--space-2);font-size:.875rem;font-weight:700}
 .quote-record-back::before {content:"← ";}
@@ -1499,7 +1499,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .record-description {display:grid;grid-template-columns:minmax(10rem,.25fr) minmax(0,1.75fr);gap:var(--space-5);padding:var(--space-4) var(--space-5);background:var(--its-surface-active)}
 .record-description h3 {margin:0;color:var(--color-ink);font-size:.9375rem}
 .record-description .request-description {font-size:.875rem}
-.quote-record>.record-data-section {padding:28px 32px 32px}
+.quote-record>.record-data-section {padding:28px var(--quote-section-inset) 32px}
 .quote-record .record-section-heading {margin-bottom:22px}
 .quote-record .record-facts {overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-panel)}
 .quote-record .record-facts>.record-fact-group {padding:20px 22px}
@@ -1530,7 +1530,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 [data-activity-timeline] .activity:last-child::after {display:none}
 
 .quote-timeline {
-  padding: 22px 32px 0;
+  padding: 22px var(--quote-section-inset) 0;
 }
 
 .quote-milestones {
@@ -1642,7 +1642,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 }
 
 @media (max-width: 650px) {
-  .quote-timeline { padding: 18px 12px 0; }
+  .quote-timeline { padding-top: 18px; }
+  .quote-milestones { margin-inline: calc(12px - var(--quote-section-inset)); }
   .quote-milestone { position: static; }
   .quote-milestone-label { font-size: .6875rem; }
   .quote-milestone-trigger { position: relative; width: min(100%, 44px); }
@@ -1695,7 +1696,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .record-fact-group,.record-fact-group:first-child {padding:var(--space-4) 0;border-top:1px solid var(--color-border);border-left:0}
   .record-fact-group:first-child {border-top:0}
   .record-description {grid-template-columns:1fr;gap:var(--space-2);margin:0 calc(-1 * var(--space-5));padding:var(--space-4) var(--space-5)}
-  .quote-record>.record-data-section {padding:22px 20px 24px}
+  .quote-record {--quote-section-inset:20px}
+  .quote-record>.record-data-section {padding-block:22px 24px}
   .quote-record .record-facts>.record-fact-group {padding:18px}
   .record-key-facts {grid-template-columns:repeat(2,minmax(0,1fr))}
   .record-key-facts>div:nth-child(3) {border-top:1px solid var(--color-border);border-left:0}
