@@ -1090,7 +1090,6 @@ def edit(quote_id):
             "Edición restringida: ventana de 24 horas vencida o usuario no autorizado",
         )
     current_data = json.loads(quote["data"])
-    available_statuses = allowed_statuses(current_data.get("estado", ""), user)
     if request.method == "POST":
         request_only_fields = {
             "csrf",
@@ -1118,6 +1117,7 @@ def edit(quote_id):
         )
         for key in COMMERCIAL_SUMMARY_FIELDS:
             data[key] = current_data.get(key, "")
+        data["vendedor"] = current_data.get("vendedor", "")
         selected_client_id = quote["client_id"]
         client_contact_name = quote["client_contact_name"]
         client_email = quote["client_email"]
@@ -1247,7 +1247,11 @@ def edit(quote_id):
             "client_phone": quote["client_phone"],
         },
         title="Editar " + quote["number"],
-        allowed_statuses=available_statuses,
+        fields=[
+            field
+            for field in FIELDS
+            if field[0] == "fecha" or field[0] not in COMMERCIAL_SUMMARY_FIELDS
+        ],
         is_request_form=quote["request_status"] == "pendiente_asignacion",
         catalogs=catalogs,
         client_options=request_clients(user, quote["client_id"]),

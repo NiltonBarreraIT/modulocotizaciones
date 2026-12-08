@@ -5,7 +5,7 @@
   {% if is_request_form %}
   <p class="muted">Registra lo solicitado por el cliente. La solicitud quedará pendiente para que un cotizador la tome.</p>
   {% else %}
-  <p class="muted">Cliente y descripción son obligatorios. Fecha de cotización, montos, utilidad y estado se administran desde el flujo y el detalle comercial.</p>
+  <p class="muted">Cliente y descripción son obligatorios.</p>
   {% endif %}
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{csrf}}">
@@ -109,12 +109,12 @@
       {% for key,label,kind in fields %}
       <div class="{{'wide' if kind=='textarea' else ''}}">
         <label for="{{key}}">{{label}}</label>
-        {% if key in ['fecha','clp','usd','eur','margen','utilidad_usd','estado'] %}
-          <input id="{{key}}" name="{{key}}" type="{{'date' if kind=='date' else 'number' if kind=='number' else 'text'}}" value="{{values.get(key,'')}}" readonly>
+        {% if key == 'fecha' %}
+          <input id="{{key}}" name="{{key}}" type="date" value="{{values.get(key,'')}}" readonly>
+        {% elif key == 'vendedor' %}
+          <input id="{{key}}" type="text" value="{{values.get(key,'')}}" readonly>
         {% elif kind=='textarea' %}
           <textarea id="{{key}}" name="{{key}}" rows="3" {{'required' if key in ['cliente','descripcion'] else ''}}>{{values.get(key,'')}}</textarea>
-        {% elif kind=='select' %}
-          <select id="{{key}}" name="{{key}}"><option value="">Seleccionar</option>{% for status in allowed_statuses %}<option value="{{status}}" {{'selected' if values.get(key)==status else ''}}>{{status}}</option>{% endfor %}</select>
         {% elif key in ['area','fabrica'] %}
           <select id="{{key}}" name="{{key}}">
             <option value="">Seleccionar {{label|lower}}</option>

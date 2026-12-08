@@ -442,8 +442,9 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(detail.count("Negocio compartido con"), 1)
         general_form = client.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
         self.assertIn('id="fecha" name="fecha" type="date"', general_form)
-        self.assertIn('id="usd" name="usd" type="number"', general_form)
-        self.assertIn('value="207.00" readonly', general_form)
+        self.assertIn('value="Ana Comercial" readonly', general_form)
+        for key in ("clp", "usd", "eur", "margen", "utilidad_usd", "estado"):
+            self.assertNotIn(f'<label for="{key}">', general_form)
         self.assertEqual(client.get(f"/quote/{quote_id}/version/1").status_code, 200)
         version_two = client.get(f"/quote/{quote_id}/version/2")
         self.assertEqual(version_two.status_code, 200)
@@ -527,6 +528,31 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertNotIn("Impuesto", generated_text)
         self.assertNotIn("SQM S.A.", generated_text)
         self.assertNotIn("FLUJÓMETRO ELECTROMAGNÉTICO", generated_text)
+
+    def test_commercial_data_edit_preserves_seller(self):
+        seller, seller_token = self.login()
+        quote_id = self.create_quote(seller, seller_token)
+        self.assign_estimator(quote_id)
+        estimator, token = self.login("estimator")
+
+        response = estimator.post(
+            f"/quote/{quote_id}/edit",
+            data={
+                "csrf": token,
+                "version": "1",
+                "cliente": "Cliente comercial",
+                "descripcion": "Descripción actualizada",
+                "vendedor": "Otro vendedor",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                "SELECT data FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+        data = json.loads(quote["data"])
+        self.assertEqual(data["descripcion"], "Descripción actualizada")
+        self.assertEqual(data["vendedor"], "Ana Comercial")
 
     def test_detail_only_shows_values_for_selected_clp_currency(self):
         owner, owner_token = self.login()
