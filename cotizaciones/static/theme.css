@@ -186,7 +186,16 @@ main {
 }
 .approval-reject-popover::backdrop {background: #07334d33}
 .approval-reject-popover textarea {margin-bottom: 12px; resize: vertical}
-.approval-help-trigger {margin-top:8px;min-width:44px;min-height:44px;padding:0}
+.approval-table .approval-actions-heading {vertical-align:middle}
+.approval-help-trigger {width:28px;height:28px;min-height:28px;margin-inline-start:8px;padding:0;border-radius:50%}
+.approval-help-mobile {display:none}
+.approval-review-buttons {grid-template-columns:repeat(3,minmax(0,1fr))}
+.approval-review-buttons button {padding-inline:5px;white-space:nowrap}
+@media (max-width:760px) {
+  .approval-help-mobile {display:inline-block;width:44px;height:44px}
+  .mobile-card-table .approval-row-actions {min-width:0;grid-template-columns:minmax(0,1fr)}
+  .mobile-card-table .approval-row-actions > div {width:100%}
+}
 .approval-help dt {font-weight:700}
 .approval-help dd {margin:0 0 12px;color:var(--color-muted)}
 
