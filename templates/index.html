@@ -43,7 +43,7 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="btn">Tomar solicitud</button>
       </form>
-      {% endif %}
+      {% else %}
       <button type="button" class="secondary quote-list-menu-trigger" popovertarget="quote-actions-{{ q.id }}" aria-label="Acciones para {{ q.number }}">Acciones <span aria-hidden="true">▾</span></button>
       <div id="quote-actions-{{ q.id }}" class="user-actions-popover" popover>
         <a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id) }}" aria-label="Ver cotización {{ q.number }}">Ver cotización</a>
@@ -56,6 +56,7 @@
         {% if can_correct %}{{ correction_trigger(q) }}{% endif %}
       </div>
       {% if can_correct %}{{ correction_dialog(q, csrf) }}{% endif %}
+      {% endif %}
     </td></tr>{% else %}<tr><td colspan="11">{% if active_filter_chips %}<div class="home-empty-state compact" data-empty-state="filtered"><strong>Sin coincidencias</strong><p>Ajusta los filtros o vuelve al listado completo para continuar.</p><a class="btn secondary" href="{{url_for('quotes.index')}}">Limpiar filtros</a></div>{% else %}<div class="home-empty-state compact" data-empty-state="quotes"><strong>Aún no hay solicitudes</strong><p>Registra la primera solicitud para iniciar el flujo de cotización.</p><a class="btn" href="{{url_for('quotes.create')}}">Nueva solicitud</a></div>{% endif %}</td></tr>{% endfor %}</tbody>
   </table>
   <div class="pagination"><div>{% if previous_url %}<a class="btn secondary" href="{{previous_url}}">← Anterior</a>{% endif %}</div><span>Página {{page}} de {{total_pages}}</span><div>{% if next_url %}<a class="btn secondary" href="{{next_url}}">Siguiente →</a>{% endif %}</div></div>

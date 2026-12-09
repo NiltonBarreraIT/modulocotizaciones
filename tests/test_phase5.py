@@ -86,25 +86,23 @@ class PhaseFiveTests(unittest.TestCase):
 
         jean_inbox = jean.get("/").get_data(as_text=True)
         self.assertIn("Cliente asignación", jean_inbox)
-        self.assertIn(f'popovertarget="quote-actions-{quote_id}"', jean_inbox)
-        self.assertIn(
-            f'id="quote-actions-{quote_id}" class="user-actions-popover" popover',
-            jean_inbox,
+        actions_trigger = f'popovertarget="quote-actions-{quote_id}"'
+        actions_menu = (
+            f'id="quote-actions-{quote_id}" class="user-actions-popover" popover'
         )
-        self.assertIn(
-            f'href="/quote/{quote_id}" aria-label="Ver cotización', jean_inbox
-        )
+        self.assertNotIn(actions_trigger, jean_inbox)
+        self.assertNotIn(actions_menu, jean_inbox)
         take_form = f'<form method="post" action="/quote/{quote_id}/take"'
         self.assertIn(take_form, jean_inbox)
-        self.assertLess(
-            jean_inbox.index(take_form),
-            jean_inbox.index(f'popovertarget="quote-actions-{quote_id}"'),
-        )
         taken = jean.post(f"/quote/{quote_id}/take", data={"csrf": jean_token})
         self.assertEqual(taken.status_code, 302)
         assigned_inbox = jean.get("/").get_data(as_text=True)
-        self.assertIn(">Ver cotización</a>", assigned_inbox)
-        self.assertNotIn(">Tomar solicitud</button>", assigned_inbox)
+        self.assertIn(actions_trigger, assigned_inbox)
+        self.assertIn(actions_menu, assigned_inbox)
+        self.assertIn(
+            f'href="/quote/{quote_id}" aria-label="Ver cotización', assigned_inbox
+        )
+        self.assertNotIn(take_form, assigned_inbox)
 
         with self.app.app_context(), connection() as database:
             quote = database.execute(
