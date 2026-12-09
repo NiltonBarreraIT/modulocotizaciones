@@ -24,12 +24,13 @@
       <div><label>Descuento global %</label><input type="number" min="0" max="100" step="0.01" name="global_discount" value="{{commercial.global_discount}}" data-global-discount></div>
       <div><label>Vigencia en días</label><input type="number" min="1" max="3650" name="validity_days" value="{{commercial.validity_days}}"></div>
     </div>
-    <div class="grid">
+    <div class="commercial-offer-numbers">
       <div><label>Condiciones de pago</label><textarea name="payment_terms" rows="2">{{commercial.payment_terms}}</textarea></div>
       <div><label>Notas para la cotización</label><textarea name="notes" rows="2">{{commercial.notes}}</textarea></div>
       <div><label>Plazo de entrega</label><textarea name="delivery_time" rows="2" placeholder="Ej.: 4 semanas desde la recepción de la orden de compra">{{commercial.delivery_time}}</textarea></div>
-      <div class="wide"><label>Alcance de suministros</label><textarea name="supply_scope" rows="3" maxlength="4000" placeholder="Ej.: Suministro de 5 transmisores de pH">{{commercial.supply_scope}}</textarea></div>
+      <div><label for="delivery-location">Lugar de entrega</label><input id="delivery-location" name="delivery_location" maxlength="250" value="{{commercial.delivery_location}}" placeholder="Ej.: Bodega del cliente, Santiago"></div>
     </div>
+    <div><label>Alcance de suministros</label><textarea name="supply_scope" rows="3" maxlength="4000" placeholder="Ej.: Suministro de 5 transmisores de pH">{{commercial.supply_scope}}</textarea></div>
     </section>
     <section class="commercial-form-section" aria-labelledby="commercial-collaboration-heading">
       <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Participantes del negocio.</p></div>

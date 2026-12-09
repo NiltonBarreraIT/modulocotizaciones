@@ -97,6 +97,7 @@ class PhaseOneTests(unittest.TestCase):
                 "027_password_resets",
                 "028_system_roles",
                 "029_user_active",
+                "030_commercial_delivery_location",
             ],
         )
 

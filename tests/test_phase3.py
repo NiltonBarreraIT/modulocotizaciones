@@ -338,6 +338,7 @@ class PhaseThreeTests(unittest.TestCase):
                 "payment_terms": "50% anticipo, saldo contra entrega",
                 "notes": "Incluye instalación remota.",
                 "delivery_time": "4 semanas desde la orden de compra",
+                "delivery_location": "Bodega del cliente, Santiago",
                 "supply_scope": "Suministro de 2 equipos y servicio de instalación",
                 "profit_percent": "18,50",
                 "profit_usd": profit_usd,
@@ -540,6 +541,8 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("Notas para la cotización", generated_text)
         self.assertIn("Incluye instalación remota.", generated_text)
         self.assertIn("4 semanas desde la orden de compra", generated_text)
+        self.assertIn("Bodega del cliente, Santiago", generated_text)
+        self.assertIn("Bodega del cliente, Santiago", detail)
         with ZipFile(BytesIO(word.data)) as package:
             document_xml = package.read("word/document.xml").decode("utf-8")
             embedded_fonts = [

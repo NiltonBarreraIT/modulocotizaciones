@@ -71,6 +71,7 @@ def default_commercial():
         "payment_terms": "",
         "notes": "",
         "delivery_time": "",
+        "delivery_location": "",
         "supply_scope": "",
         "profit_percent": "",
         "profit_usd": "",
@@ -252,6 +253,7 @@ def parse_commercial_form(form):
         "payment_terms": form.get("payment_terms", "").strip()[:1000],
         "notes": form.get("notes", "").strip()[:4000],
         "delivery_time": form.get("delivery_time", "").strip()[:1000],
+        "delivery_location": form.get("delivery_location", "").strip()[:250],
         "supply_scope": form.get("supply_scope", "").strip()[:4000],
         "profit_percent": profit_percent,
         "profit_usd": profit_usd,
@@ -267,10 +269,11 @@ def save_commercial(database, quote_id, commercial, items):
     database.execute(
         """INSERT INTO quote_commercial(
         quote_id,currency,global_discount,tax_percent,validity_days,
-        payment_terms,notes,delivery_time,supply_scope,profit_percent,profit_usd,
+        payment_terms,notes,delivery_time,delivery_location,supply_scope,
+        profit_percent,profit_usd,
         shared_user_id,shared_percent,technical_support_user_id,
         subtotal,discount_total,tax_total,total,updated_at
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(quote_id) DO UPDATE SET
         currency=excluded.currency,
         global_discount=excluded.global_discount,
@@ -279,6 +282,7 @@ def save_commercial(database, quote_id, commercial, items):
         payment_terms=excluded.payment_terms,
         notes=excluded.notes,
         delivery_time=excluded.delivery_time,
+        delivery_location=excluded.delivery_location,
         supply_scope=excluded.supply_scope,
         profit_percent=excluded.profit_percent,
         profit_usd=excluded.profit_usd,
@@ -299,6 +303,7 @@ def save_commercial(database, quote_id, commercial, items):
             commercial["payment_terms"],
             commercial["notes"],
             commercial["delivery_time"],
+            commercial["delivery_location"],
             commercial["supply_scope"],
             commercial["profit_percent"],
             commercial["profit_usd"],

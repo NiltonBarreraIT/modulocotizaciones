@@ -352,7 +352,10 @@ def _document_xml(quote, commercial, items, source_xml):
         (lambda text: text.strip() == "4 Semanas", delivery_time),
         (lambda text: text == "USD $18.420", _money(net_total, currency)),
         (lambda text: text == "Pago a 30 días contra entrega.", payment),
-        (lambda text: text == "En bodega consolidación", "Por definir"),
+        (
+            lambda text: text == "En bodega consolidación",
+            commercial.get("delivery_location") or "Por definir",
+        ),
     ]
     for predicate, value in replacements:
         _replace_paragraph(root, predicate, value)

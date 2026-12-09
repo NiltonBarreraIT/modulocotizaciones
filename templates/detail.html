@@ -215,6 +215,7 @@
     <div><label>Vigencia</label><div>{{commercial.validity_days}} días</div></div>
     <div><label>Notas</label><div>{{commercial.notes or '—'}}</div></div>
     <div><label>Plazo de entrega</label><div>{{commercial.delivery_time or 'Por confirmar'}}</div></div>
+    <div><label>Lugar de entrega</label><div>{{commercial.delivery_location or 'Por definir'}}</div></div>
     <div class="wide"><label>Alcance de suministros</label><div class="request-description">{{commercial.supply_scope or q.d.descripcion or '—'}}</div></div>
   </div>
   <p class="commercial-total">Subtotal {{commercial.currency}} {{format_amount(commercial.subtotal,commercial.currency)}}<br>Descuento {{format_amount(commercial.discount_total,commercial.currency)}}<br>Total neto {{commercial.currency}} {{format_amount(commercial.total,commercial.currency)}}</p>
