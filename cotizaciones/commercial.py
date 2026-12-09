@@ -29,7 +29,9 @@ from .db import connection, iso
 from .deadlines import local_today
 from .offer_docx import build_offer_docx
 from .quotes import (
+    CORRECTION_EXISTS_SQL,
     can_access_quote,
+    can_download_offer_pdf,
     can_request_approval,
     can_request_correction,
     editable,
@@ -142,6 +144,8 @@ def deliver_offer(quote_id):
     user = current_user()
     if quote["workflow_status"] == "rechazada" or not _assigned_estimator(quote, user):
         abort(403)
+    if quote["has_requested_correction"]:
+        abort(409, "Envíe la oferta corregida a revisión antes de entregarla")
     attachment = store_attachment(
         request.files.get("file"), required=True, allowed_extensions={".docx"}
     )
@@ -151,12 +155,15 @@ def deliver_offer(quote_id):
         with connection() as database:
             database.execute("BEGIN IMMEDIATE")
             fresh = database.execute(
-                "SELECT * FROM quotes WHERE id=?", (quote_id,)
+                f"""SELECT quotes.*,{CORRECTION_EXISTS_SQL} AS has_requested_correction
+                FROM quotes WHERE id=?""",
+                (quote_id,),
             ).fetchone()
             if (
                 not fresh
                 or fresh["estimator_id"] != user["id"]
                 or fresh["workflow_status"] == "rechazada"
+                or fresh["has_requested_correction"]
                 or fresh["request_status"] not in ("en_cotizacion", "en_correccion")
             ):
                 abort(409, "La solicitud ya no está disponible para entrega")
@@ -623,7 +630,9 @@ def version_detail(quote_id, version):
 @bp.route("/quote/<int:quote_id>/pdf")
 @login_required
 def quote_pdf(quote_id):
-    quote, _ = _authorized_quote(quote_id)
+    quote, user = _authorized_quote(quote_id)
+    if not can_download_offer_pdf(quote, user):
+        abort(403, "El PDF estará disponible cuando se entregue la oferta vigente")
     loaded_quote = load_quote(quote)
     template = Path(current_app.config["COMMERCIAL_OFFER_TEMPLATE"])
     if not template.is_file():

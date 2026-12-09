@@ -174,6 +174,29 @@ def can_request_correction(quote, user, at=None):
     )
 
 
+CORRECTION_EXISTS_SQL = """EXISTS (
+    SELECT 1 FROM audit
+    WHERE audit.quote_id=quotes.id AND audit.action='solicitar_correccion'
+)"""
+
+
+def can_download_offer_pdf(quote, user):
+    if quote["request_status"] == "pendiente_asignacion":
+        return False
+    if quote["has_requested_correction"]:
+        return (
+            quote["request_status"] == "entregada"
+            and quote["workflow_status"] == "enviada"
+            and quote["approved_version"] == quote["version"]
+            and bool(quote["sent_at"])
+        )
+    return (
+        user["role"] != "usuario"
+        or is_legacy_quote(quote)
+        or quote["request_status"] == "entregada"
+    )
+
+
 def seller_scope_sql(user, table="quotes"):
     """Return a portable SQL predicate for a salesperson's visible quotes."""
     seller_field = f"json_extract({table}.data,'$.vendedor')"
@@ -221,7 +244,8 @@ def load_quote(quote):
 def get_quote(quote_id):
     with connection() as database:
         quote = database.execute(
-            """SELECT quotes.*,estimator.username AS estimator_username,
+            f"""SELECT quotes.*,{CORRECTION_EXISTS_SQL} AS has_requested_correction,
+            estimator.username AS estimator_username,
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
                 estimator.last_name), ''), estimator.email, estimator.username)
                 AS estimator_name,
@@ -1002,6 +1026,7 @@ def detail(quote_id):
         ),
         can_edit=editable(quote, user),
         can_request_correction=can_request_correction(quote, user),
+        can_download_offer_pdf=can_download_offer_pdf(quote, user),
         can_request_approval=can_request_approval(quote, user),
         commercial=commercial,
         items=items,

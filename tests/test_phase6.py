@@ -6,6 +6,7 @@ import unittest
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
@@ -147,6 +148,23 @@ class PhaseSixTests(unittest.TestCase):
                 client.get(f"/quote/{quote_id}").get_data(as_text=True),
             )
 
+        saved = estimator.post(
+            f"/quote/{quote_id}/commercial",
+            data={
+                "csrf": estimator_token,
+                "version": "1",
+                "item_kind": "producto",
+                "item_description": "Equipo principal",
+                "item_details": "",
+                "item_quantity": "1",
+                "item_unit_price": "100",
+                "item_discount": "0",
+            },
+        )
+        self.assertEqual(saved.status_code, 302)
+        pdf_url = f"/quote/{quote_id}/pdf"
+        self.assertEqual(seller.get(pdf_url).status_code, 403)
+
         delivered = estimator.post(
             f"/quote/{quote_id}/deliver",
             data={
@@ -187,6 +205,8 @@ class PhaseSixTests(unittest.TestCase):
         )
 
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn('<dialog id="quote-correction"', seller_detail)
+        self.assertIn(f'class="btn" href="{pdf_url}"', seller_detail)
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
         for client in (seller, admin):
@@ -214,9 +234,12 @@ class PhaseSixTests(unittest.TestCase):
         )
         self.assertEqual(correction.status_code, 302)
         self.assertTrue(correction.location.endswith(f"/quote/{quote_id}"))
-        self.assertNotIn(
-            "Pedir modificación", seller.get(f"/quote/{quote_id}").get_data(as_text=True)
-        )
+        corrected_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn("Pedir modificación", corrected_detail)
+        self.assertNotIn(f'href="{pdf_url}"', corrected_detail)
+        self.assertIn('disabled>Descargar oferta PDF', corrected_detail)
+        self.assertEqual(seller.get(pdf_url).status_code, 403)
+        self.assertEqual(admin.get(pdf_url).status_code, 403)
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
@@ -234,9 +257,31 @@ class PhaseSixTests(unittest.TestCase):
             },
             content_type="multipart/form-data",
         )
-        self.assertEqual(corrected.status_code, 302)
+        self.assertEqual(corrected.status_code, 409)
         corrected.request.environ["wsgi.input"].close()
         corrected.close()
+        for client, token, action in (
+            (estimator, estimator_token, "submit"),
+            (admin, admin_token, "approve"),
+            (estimator, estimator_token, "send"),
+        ):
+            self.assertEqual(seller.get(pdf_url).status_code, 403)
+            step = client.post(
+                f"/quote/{quote_id}/workflow",
+                data={"csrf": token, "action": action},
+            )
+            self.assertEqual(step.status_code, 302, step.get_data(as_text=True))
+        self.assertIn(
+            f'class="btn" href="{pdf_url}"',
+            seller.get(f"/quote/{quote_id}").get_data(as_text=True),
+        )
+        with patch(
+            "cotizaciones.commercial.convert_docx_to_pdf",
+            return_value=BytesIO(b"%PDF-1.4\n%%EOF"),
+        ):
+            pdf = seller.get(pdf_url)
+            self.assertEqual(pdf.status_code, 200)
+            pdf.close()
         with self.app.app_context(), connection() as database:
             status = database.execute(
                 "SELECT request_status FROM quotes WHERE id=?", (quote_id,)
@@ -245,13 +290,17 @@ class PhaseSixTests(unittest.TestCase):
                 "SELECT count(*) FROM quote_deliveries WHERE quote_id=?", (quote_id,)
             ).fetchone()[0]
         self.assertEqual(status, "entregada")
-        self.assertEqual(deliveries, 2)
+        self.assertEqual(deliveries, 1)
 
         with self.app.app_context(), connection() as database:
+            expired_at = iso(now() - timedelta(hours=25))
+            database.execute(
+                "UPDATE quotes SET sent_at=? WHERE id=?", (expired_at, quote_id)
+            )
             database.execute(
                 """UPDATE quote_deliveries SET delivered_at=?
                 WHERE id=(SELECT MAX(id) FROM quote_deliveries WHERE quote_id=?)""",
-                (iso(now() - timedelta(hours=25)), quote_id),
+                (expired_at, quote_id),
             )
         expired_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Pedir modificación", expired_detail)

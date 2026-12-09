@@ -448,8 +448,14 @@
 (() => {
   const correction = document.querySelector("[data-correction-deadline]");
   if (!correction) return;
+  const dialog = document.getElementById(correction.getAttribute("aria-controls"));
+  correction.addEventListener("click", () => dialog.showModal());
+  dialog.querySelector("[data-close-correction]").addEventListener("click", () => {
+    dialog.close();
+  });
   const remaining = Date.parse(correction.dataset.correctionDeadline) - Date.now();
   window.setTimeout(() => {
+    if (dialog.open) dialog.close();
     correction.hidden = true;
   }, Math.max(0, remaining));
 })();
