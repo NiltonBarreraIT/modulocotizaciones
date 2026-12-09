@@ -159,14 +159,14 @@ class RoleScopeTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1][0], "ITS-LEG-000001")
 
-    def test_seller_is_read_only_after_creating_a_request(self):
+    def test_seller_can_comment_without_editing_the_quote(self):
         seller, csrf = self.login("hector@its.cl")
         detail = seller.get(f"/quote/{self.hector_quote_id}").get_data(as_text=True)
-        self.assertIn("Solo lectura", detail)
+        self.assertIn("Edición bloqueada", detail)
         self.assertNotIn(f'href="/quote/{self.hector_quote_id}/edit"', detail)
         self.assertNotIn("Actualizar estado", detail)
         self.assertNotIn("Subir archivo", detail)
-        self.assertNotIn(">Comentar<", detail)
+        self.assertIn(">Comentar<", detail)
 
         self.assertEqual(
             seller.post(
@@ -194,6 +194,15 @@ class RoleScopeTests(unittest.TestCase):
         self.assertEqual(
             seller.post(
                 f"/quote/{self.hector_quote_id}/comments",
+                data={"csrf": csrf, "body": "Comentario del vendedor"},
+            ).status_code,
+            302,
+        )
+        detail = seller.get(f"/quote/{self.hector_quote_id}").get_data(as_text=True)
+        self.assertIn("Comentario del vendedor", detail)
+        self.assertEqual(
+            seller.post(
+                f"/quote/{self.other_quote_id}/comments",
                 data={"csrf": csrf, "body": "No autorizado"},
             ).status_code,
             403,

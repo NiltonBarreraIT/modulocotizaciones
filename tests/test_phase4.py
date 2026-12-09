@@ -144,7 +144,7 @@ class PhaseFourTests(unittest.TestCase):
 
         detail = client.get(response.headers["Location"]).get_data(as_text=True)
         self.assertIn("Pendiente de asignación", detail)
-        self.assertIn("Solo lectura", detail)
+        self.assertIn("Edición bloqueada", detail)
         self.assertIn("antecedentes.docx", detail)
         self.assertIn("Camila Cliente", detail)
         self.assertIn("contacto.fase4@cliente.cl", detail)

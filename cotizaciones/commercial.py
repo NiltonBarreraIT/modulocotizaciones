@@ -551,8 +551,6 @@ def workflow(quote_id):
 @login_required
 def add_comment(quote_id):
     _, user = _authorized_quote(quote_id)
-    if user["role"] == "usuario":
-        abort(403, "El perfil vendedor tiene acceso de solo lectura")
     body = request.form.get("body", "").strip()
     if not body:
         abort(400, "El comentario no puede estar vacío")

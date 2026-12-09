@@ -10,10 +10,10 @@
       <a class="quote-record-back" href="{{url_for('quotes.index')}}">Solicitudes</a>
       <h1>{{q.number}}</h1>
       <p class="quote-record-client">{{q.d.cliente or 'Cliente sin identificar'}}</p>
-      <p class="muted">Creada: {{q.created_at|local_datetime}} | Versión: {{q.version}}{% if me.role=='cotizador' and q.estimator_id==me.id %} | Edición asignada al cotizador{% elif me.role=='admin' %} | Acceso administrativo{% elif me.role=='usuario' %} | Acceso de solo lectura{% endif %}</p>
+      <p class="muted">Creada: {{q.created_at|local_datetime}} | Versión: {{q.version}}{% if me.role=='cotizador' and q.estimator_id==me.id %} | Edición asignada al cotizador{% elif me.role=='admin' %} | Acceso administrativo{% endif %}</p>
     </div>
     <div class="quote-record-status" aria-label="Estado de la cotización">
-      <span class="pill {{'open' if can_edit else 'lock'}}">{{'Cerrada por rechazo' if is_rejected else 'Edición habilitada' if can_edit else 'Solo lectura' if me.role=='usuario' else 'Edición bloqueada'}}</span>
+      <span class="pill {{'open' if can_edit else 'lock'}}">{{'Cerrada por rechazo' if is_rejected else 'Edición habilitada' if can_edit else 'Edición bloqueada'}}</span>
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
       {% if q.is_legacy %}<span class="pill workflow">Respaldo del Legado</span>{% elif not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
@@ -224,7 +224,7 @@
 <div class="compare" data-action-group="secondary">
   <section class="panel">
     <h2>Comentarios internos</h2>
-    {% if me.role!='usuario' %}<form method="post" action="{{url_for('commercial.add_comment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><textarea name="body" rows="3" maxlength="2000" required placeholder="Agregar comentario"></textarea><p><button>Comentar</button></p></form>{% endif %}
+    <form method="post" action="{{url_for('commercial.add_comment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><textarea name="body" rows="3" maxlength="2000" required placeholder="Agregar comentario"></textarea><p><button>Comentar</button></p></form>
     {% for comment in comments %}<div class="comment"><b>{{comment.username or 'Sistema'}}</b> <span class="muted">{{comment.created_at|local_datetime}}</span><div>{{comment.body}}</div></div>{% else %}<p class="muted">Sin comentarios.</p>{% endfor %}
   </section>
   <section class="panel">
