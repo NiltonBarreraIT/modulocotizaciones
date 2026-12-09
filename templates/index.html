@@ -38,15 +38,15 @@
       {% set can_update_status = me.role == 'usuario' and q.is_legacy and can_manage_commercial_status(q, me) %}
       {% set can_download = q.request_status == 'entregada' and q.has_offer_items and (me.role != 'cotizador' or q.estimator_id == me.id) and can_download_offer_pdf(q, me) %}
       {% set can_correct = can_request_correction(q, me) %}
+      {% if me.role == 'cotizador' and q.request_status == 'pendiente_asignacion' and q.estimator_id is none and q.workflow_status != 'rechazada' %}
+      <form method="post" action="{{ url_for('quotes.take_request', quote_id=q.id) }}" class="quote-list-take">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn">Tomar solicitud</button>
+      </form>
+      {% endif %}
       <button type="button" class="secondary quote-list-menu-trigger" popovertarget="quote-actions-{{ q.id }}" aria-label="Acciones para {{ q.number }}">Acciones <span aria-hidden="true">▾</span></button>
       <div id="quote-actions-{{ q.id }}" class="user-actions-popover" popover>
         <a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id) }}" aria-label="Ver cotización {{ q.number }}">Ver cotización</a>
-        {% if me.role == 'cotizador' and q.request_status == 'pendiente_asignacion' %}
-        <form method="post" action="{{ url_for('quotes.take_request', quote_id=q.id) }}">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="secondary">Tomar solicitud</button>
-        </form>
-        {% endif %}
         {% if can_continue %}<a class="btn secondary" href="{{ url_for('commercial.commercial_form', quote_id=q.id) }}">{{ 'Continuar corrección' if q.request_status == 'en_correccion' else 'Continuar cotización' }}</a>{% endif %}
         {% if can_review or can_send %}<a class="btn secondary" href="{{ url_for('dashboard.approvals', _anchor='offer-' ~ q.id) }}">{{ 'Revisar oferta' if can_review else 'Enviar al vendedor' }}</a>{% endif %}
         {% if can_assign %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='gestion-expediente') }}">{{ 'Reasignar cotizador' if q.estimator_id else 'Asignar cotizador' }}</a>{% endif %}
