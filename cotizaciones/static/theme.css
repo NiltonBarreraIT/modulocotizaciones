@@ -1690,6 +1690,7 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .quote-milestones { margin-inline: calc(12px - var(--quote-section-inset)); }
   .quote-milestone { position: static; }
   .quote-milestone-label { font-size: .6875rem; }
+  #milestone-label-received { padding-inline: 0; overflow-wrap: normal; }
   .quote-milestone-trigger { position: relative; width: min(100%, 44px); }
   .quote-milestone .quote-milestone-tooltip:not([hidden]) {
     right: auto;
