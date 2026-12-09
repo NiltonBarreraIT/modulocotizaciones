@@ -445,3 +445,11 @@
   updateProfitFields();
   recalculate();
 })();
+(() => {
+  const correction = document.querySelector("[data-correction-deadline]");
+  if (!correction) return;
+  const remaining = Date.parse(correction.dataset.correctionDeadline) - Date.now();
+  window.setTimeout(() => {
+    correction.hidden = true;
+  }, Math.max(0, remaining));
+})();

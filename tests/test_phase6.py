@@ -143,7 +143,8 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 400)
         for client in (seller, admin):
             self.assertNotIn(
-                "Pedir modificación", client.get("/dashboard").get_data(as_text=True)
+                "Pedir modificación",
+                client.get(f"/quote/{quote_id}").get_data(as_text=True),
             )
 
         delivered = estimator.post(
@@ -188,14 +189,14 @@ class PhaseSixTests(unittest.TestCase):
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
-        self.assertNotIn("Pedir modificación", seller_detail)
         for client in (seller, admin):
-            dashboard = client.get("/dashboard").get_data(as_text=True)
-            self.assertIn("Pedir modificación", dashboard)
-            self.assertIn(f'action="/quote/{quote_id}/request-workflow"', dashboard)
-        self.assertNotIn(
-            "Pedir modificación", estimator.get("/dashboard").get_data(as_text=True)
-        )
+            detail = client.get(f"/quote/{quote_id}").get_data(as_text=True)
+            self.assertIn("Pedir modificación", detail)
+            self.assertIn(f'action="/quote/{quote_id}/request-workflow"', detail)
+            self.assertNotIn(
+                "Pedir modificación", client.get("/dashboard").get_data(as_text=True)
+            )
+        self.assertNotIn("Pedir modificación", estimator_detail)
         download = seller.get(
             f"/quote/{quote_id}/attachments/{first_delivery['attachment_id']}"
         )
@@ -212,9 +213,9 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(correction.status_code, 302)
-        self.assertTrue(correction.location.endswith("/dashboard"))
+        self.assertTrue(correction.location.endswith(f"/quote/{quote_id}"))
         self.assertNotIn(
-            "Pedir modificación", seller.get("/dashboard").get_data(as_text=True)
+            "Pedir modificación", seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         )
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
@@ -252,8 +253,8 @@ class PhaseSixTests(unittest.TestCase):
                 WHERE id=(SELECT MAX(id) FROM quote_deliveries WHERE quote_id=?)""",
                 (iso(now() - timedelta(hours=25)), quote_id),
             )
-        expired_dashboard = seller.get("/dashboard").get_data(as_text=True)
-        self.assertNotIn("Pedir modificación", expired_dashboard)
+        expired_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn("Pedir modificación", expired_detail)
         expired = seller.post(
             f"/quote/{quote_id}/request-workflow",
             data={
@@ -271,7 +272,7 @@ class PhaseSixTests(unittest.TestCase):
                 (iso(), quote_id),
             )
         self.assertIn(
-            "Pedir modificación", admin.get("/dashboard").get_data(as_text=True)
+            "Pedir modificación", admin.get(f"/quote/{quote_id}").get_data(as_text=True)
         )
         admin_correction = admin.post(
             f"/quote/{quote_id}/request-workflow",

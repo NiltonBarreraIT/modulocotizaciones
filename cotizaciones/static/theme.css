@@ -1497,6 +1497,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .quote-record-status {display:flex;align-content:flex-start;align-items:center;justify-content:flex-end;gap:var(--space-2);flex-wrap:wrap;text-align:right}
 .quote-record-status p {flex-basis:100%;margin:var(--space-1) 0 0}
 .quote-record-actions {display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) var(--space-6);border-top:1px solid var(--color-border);background:var(--its-surface-active)}
+.quote-record-actions [data-action-group="document"] {align-items:flex-start}
+.quote-correction form {display:grid;gap:var(--space-2);margin-top:var(--space-2)}
 .record-data-grid {padding:0 var(--space-6) var(--space-6)}
 .record-admin-zone {display:grid;grid-template-columns:minmax(15rem,.45fr) minmax(0,1.55fr);gap:var(--space-5);align-items:start;padding:var(--space-5) var(--space-6);border-bottom:1px solid var(--color-border);background:#f8fbfc}
 .quote-record>.record-admin-zone {margin:24px 28px 0;padding:22px 24px;border:1px solid var(--color-border);border-radius:var(--radius-panel);background:#f8fbfc}
@@ -1715,6 +1717,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .quote-record-actions {align-items:stretch;flex-direction:column;padding:var(--space-4) var(--space-5)}
   .quote-record-actions .item-actions,.quote-record-actions .btn {width:100%}
   .quote-record-actions .btn {text-align:center}
+  .quote-record-actions [data-action-group="document"] {flex-wrap:wrap}
+  .quote-correction {width:100%}
   .mobile-scroll-hint {display:block}
   .record-data-grid {padding:0 var(--space-5) var(--space-5)}
   .commercial-editor-heading {flex-direction:column;padding:var(--space-5)}

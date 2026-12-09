@@ -27,11 +27,26 @@
       </p>
     </div>
   </div>
-  {% if can_edit or (not is_pending_request and items) %}<div class="quote-record-actions">
+  {% if can_edit or can_request_correction or (not is_pending_request and items) %}<div class="quote-record-actions">
     <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
       {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_pending_request else 'Datos generales'}}</a>{% if not is_pending_request %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
     </div>
-    <div class="item-actions" data-action-group="document" aria-label="Documentos">{% if not is_pending_request and items %}<a class="btn secondary" href="{{url_for('commercial.quote_pdf',quote_id=q.id)}}">Descargar oferta PDF</a>{% endif %}</div>
+    <div class="item-actions" data-action-group="document" aria-label="Acciones de la oferta">
+      {% if can_request_correction %}
+      <details class="quote-correction" data-correction-deadline="{{ q.review_deadline }}">
+        <summary class="btn secondary">Pedir modificación</summary>
+        <form method="post" action="{{ url_for('commercial.request_workflow', quote_id=q.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="correction">
+          <p class="field-help">Disponible hasta el {{ q.review_deadline|local_datetime }}</p>
+          <label for="correction-request">Motivo de la modificación</label>
+          <textarea id="correction-request" name="body" rows="2" maxlength="2000" required></textarea>
+          <button>Enviar solicitud</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if not is_pending_request and items %}<a class="btn secondary" href="{{url_for('commercial.quote_pdf',quote_id=q.id)}}">Descargar oferta PDF</a>{% endif %}
+    </div>
   </div>{% endif %}
   {% if show_record_management %}<div class="record-admin-zone" data-action-group="secondary">
   <div class="record-admin-heading"><h2>Gestión del expediente</h2><p>Asignación, estado y acciones de la versión actual.</p></div>

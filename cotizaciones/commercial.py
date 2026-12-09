@@ -292,8 +292,8 @@ def request_workflow(quote_id):
         )
     if action == "correction":
         flash("Solicitud de modificación enviada al cotizador")
-        return redirect(url_for("dashboard.dashboard"))
-    flash(f"Solicitud actualizada a {new_status.replace('_', ' ')}")
+    else:
+        flash(f"Solicitud actualizada a {new_status.replace('_', ' ')}")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 

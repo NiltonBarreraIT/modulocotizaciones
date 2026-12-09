@@ -1001,6 +1001,7 @@ def detail(quote_id):
             assignment["action"], "Responsable desde"
         ),
         can_edit=editable(quote, user),
+        can_request_correction=can_request_correction(quote, user),
         can_request_approval=can_request_approval(quote, user),
         commercial=commercial,
         items=items,
