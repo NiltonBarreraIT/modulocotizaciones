@@ -10,7 +10,12 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
     def test_legacy_roles_migrate_to_explicit_profiles(self):
         with sqlite3.connect(":memory:") as source:
             files = postgres_migration.sqlite_migration_files()
-            for migration in files[:-1]:
+            role_migration = next(
+                index
+                for index, path in enumerate(files)
+                if path.stem == "028_system_roles"
+            )
+            for migration in files[:role_migration]:
                 source.executescript(migration.read_text(encoding="utf-8"))
             source.executemany(
                 "INSERT INTO users(id,username,password_hash,role) VALUES(?,?,?,?)",
@@ -22,7 +27,8 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
                 ],
             )
             source.execute("INSERT INTO quote_estimators(user_id) VALUES(3)")
-            source.executescript(files[-1].read_text(encoding="utf-8"))
+            for migration in files[role_migration:]:
+                source.executescript(migration.read_text(encoding="utf-8"))
             roles = source.execute(
                 "SELECT code FROM effective_user_roles ORDER BY user_id"
             ).fetchall()
@@ -49,7 +55,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
             path.stem for path in postgres_migration.sqlite_migration_files()
         ]
         self.assertEqual(sqlite_versions, sorted(sqlite_versions))
-        self.assertEqual(sqlite_versions[-1], "028_system_roles")
+        self.assertEqual(sqlite_versions[-1], "029_user_active")
 
     def test_migrator_skips_tables_absent_from_legacy_sqlite(self):
         source = sqlite3.connect(":memory:")
@@ -80,9 +86,10 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
             staged = postgres_migration.current_sqlite_copy(source)
             try:
                 latest = staged.execute(
-                    "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1"
+                    "SELECT version FROM schema_migrations "
+                    "ORDER BY version DESC LIMIT 1"
                 ).fetchone()[0]
-                self.assertEqual(latest, "028_system_roles")
+                self.assertEqual(latest, "029_user_active")
                 self.assertTrue(
                     postgres_migration.sqlite_table_exists(
                         staged, "password_reset_tokens"

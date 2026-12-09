@@ -85,11 +85,14 @@ class ClientPortfolioTests(unittest.TestCase):
             database.execute(
                 """INSERT INTO client_sellers(client_id,user_id)
                 SELECT clients.id,users.id FROM clients CROSS JOIN users
-                WHERE clients.name='Cobertura vigente' AND users.username='seller1@its.cl'"""
+                WHERE clients.name='Cobertura vigente'
+                  AND users.username='seller1@its.cl'"""
             )
 
         try:
-            page = admin.get("/clients?status=active&coverage=none").get_data(as_text=True)
+            page = admin.get("/clients?status=active&coverage=none").get_data(
+                as_text=True
+            )
             self.assertIn("Cobertura pendiente", page)
             self.assertNotIn("Cobertura vigente", page)
             self.assertNotIn("Cliente archivado", page)
@@ -104,7 +107,7 @@ class ClientPortfolioTests(unittest.TestCase):
             database.executemany(
                 "INSERT INTO clients(name,tax_id,active,created_at,updated_at) "
                 "VALUES(?,'',1,'2026-12-08','2026-12-08')",
-                [(f'Cartera {index:02d}',) for index in range(1, 28)],
+                [(f"Cartera {index:02d}",) for index in range(1, 28)],
             )
             client_id = database.execute(
                 "SELECT id FROM clients WHERE name='Cartera 26'"

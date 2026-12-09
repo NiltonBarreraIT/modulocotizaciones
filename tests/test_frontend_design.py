@@ -74,9 +74,7 @@ class FrontendDesignTests(unittest.TestCase):
             self.assertIn(token, css.lower())
         self.assertIn('font-family: "Segoe UI", system-ui, sans-serif', css)
         self.assertNotIn("fonts.googleapis.com", css)
-        self.assertIn(
-            "header .profile-menu-panel button.secondary", css
-        )
+        self.assertIn("header .profile-menu-panel button.secondary", css)
         self.assertIn("color:var(--its-navy)", css)
         self.assertIn("[hidden] {", css)
         self.assertIn("display: none !important", css)

@@ -218,7 +218,8 @@ class PhaseFourTests(unittest.TestCase):
         quote_id = int(response.headers["Location"].rsplit("/", 1)[-1])
         with self.app.app_context(), connection() as database:
             attachments = database.execute(
-                "SELECT original_name FROM quote_attachments WHERE quote_id=? ORDER BY id",
+                "SELECT original_name FROM quote_attachments "
+                "WHERE quote_id=? ORDER BY id",
                 (quote_id,),
             ).fetchall()
         self.assertEqual(

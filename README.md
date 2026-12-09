@@ -78,7 +78,48 @@ Para habilitar el acceso corporativo, registre en Microsoft Entra ID la URL de r
 
 La recuperación de la contraseña local envía un enlace de un solo uso mediante Microsoft Graph. Use una aplicación Entra separada con permiso de aplicación `Mail.Send`, consentimiento administrativo y acceso restringido al buzón definido en `MAIL_SENDER_ADDRESS`. No reutilice la aplicación de inicio de sesión para otorgarle permisos de correo. Los tokens expiran, se almacenan únicamente como hash y al restablecer la contraseña se invalidan las sesiones anteriores del usuario.
 
-La fábrica de aplicación aplica automáticamente las migraciones SQL pendientes y crea el administrador únicamente cuando la base está vacía. Para servidor Ubuntu, configurar HTTPS con Nginx, `COOKIE_SECURE=1`, una clave `SECRET_KEY` persistente, copias de seguridad de `cotizaciones.db` y de `UPLOAD_FOLDER`, y ejecutar `gunicorn -w 2 -b 127.0.0.1:5000 app:app`. Nunca exponer el servidor de desarrollo Flask directamente a Internet. Para despliegues de mayor escala, incorporar PostgreSQL, almacenamiento de objetos, respaldos automáticos y autenticación empresarial.
+La fábrica de aplicación aplica automáticamente las migraciones SQL pendientes y crea el administrador únicamente cuando la base está vacía. En Ubuntu, configure HTTPS con Nginx, `COOKIE_SECURE=1`, una clave `SECRET_KEY` persistente y respaldos de la base de datos y de `UPLOAD_FOLDER`. Ejecute la aplicación con Gunicorn.
+
+```bash
+gunicorn -w 2 --timeout 150 -b 127.0.0.1:5000 app:app
+```
+
+La conversión de una oferta a PDF permite hasta 120 segundos. El límite de 150 segundos de Gunicorn deja margen para preparar la oferta y responder si falla la conversión. Configure también `proxy_read_timeout 160s;` en el bloque de Nginx que reenvía las solicitudes a Gunicorn. Si existe otro proxy delante de Nginx, compruebe su límite para la misma solicitud.
+
+Nunca exponga el servidor de desarrollo Flask directamente a Internet. Para despliegues de mayor escala, incorpore PostgreSQL, almacenamiento de objetos, respaldos automáticos y autenticación empresarial.
+
+## Validación del portal desplegado
+
+El 8 de diciembre de 2026 se comprobó que el portal redirige de HTTP a HTTPS,
+sirve el inicio de sesión, la recuperación y sus recursos estáticos, y redirige
+a Microsoft Entra al iniciar el acceso corporativo. Sin sesión, la página de
+aprobaciones redirige al inicio de sesión. Las cookies de sesión incluyen
+`Secure`, `HttpOnly` y `SameSite=Lax`.
+
+**Pendiente de autorización de Microsoft Graph.** Cuando se autorice el permiso
+`Mail.Send` de la aplicación de correo, iniciar una nueva recuperación con una
+cuenta de prueba, confirmar la recepción y comprobar que el enlace permite
+restablecer la contraseña una sola vez. La pantalla «Revisa tu correo» confirma
+que el formulario respondió y aparece independientemente del resultado del envío.
+
+Quedan por verificar de forma independiente en el servidor el regreso desde
+Microsoft Entra con una sesión iniciada, la descarga de un PDF generado por
+LibreOffice y los tiempos efectivos de Gunicorn y Nginx.
+
+### Ensayo de restauración
+
+El 8 de diciembre de 2026 se restauró en un entorno temporal el respaldo local
+SQLite del 3 de diciembre junto con los archivos de `data/attachments`. Se
+aplicaron las migraciones hasta `029_user_active` y se verificaron la integridad
+de SQLite y sus claves foráneas. Se conservaron 2.640 cotizaciones, 2.665
+versiones y 5.335 registros de auditoría. Los cuatro adjuntos se descargaron
+con una sesión autorizada y su contenido coincidió con los archivos originales.
+
+En el portal desplegado se confirmó HTTPS y el atributo `Secure` en la cookie
+de sesión. El 8 de diciembre de 2026 se dio por cerrado el punto 3 con el
+ensayo local sobre SQLite y las comprobaciones públicas. La restauración de un
+respaldo del servidor y la persistencia de `SECRET_KEY` entre reinicios quedaron
+sin verificar.
 
 ## Calidad y pruebas
 

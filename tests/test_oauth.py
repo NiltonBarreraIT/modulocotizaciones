@@ -46,7 +46,7 @@ class OAuthLoginTests(unittest.TestCase):
         self.assertIn('href="/login/microsoft"', page)
         self.assertIn("Ingresar con Microsoft", page)
         self.assertIn('placeholder="Correo electrónico"', page)
-        self.assertIn('data-password-toggle', page)
+        self.assertIn("data-password-toggle", page)
         self.assertIn('aria-label="Mostrar contraseña"', page)
         self.assertIn('href="/forgot-password"', page)
 

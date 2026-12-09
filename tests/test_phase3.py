@@ -136,7 +136,7 @@ class PhaseThreeTests(unittest.TestCase):
             )
 
         detail = owner.get(f"/quote/{quote_id}").get_data(as_text=True)
-        status_form = detail.split('data-commercial-status-form', 1)[1].split(
+        status_form = detail.split("data-commercial-status-form", 1)[1].split(
             "</form>", 1
         )[0]
         for status in ("Referencial", "Activa", "Perdida", "Ganada", "Anulada"):
@@ -251,9 +251,9 @@ class PhaseThreeTests(unittest.TestCase):
         )
         admin, admin_token = self.login("admin", "AdminPassword123!")
         admin_detail = admin.get(f"/quote/{quote_id}").get_data(as_text=True)
-        admin_status_form = admin_detail.split(
-            'data-commercial-status-form', 1
-        )[1].split("</form>", 1)[0]
+        admin_status_form = admin_detail.split("data-commercial-status-form", 1)[
+            1
+        ].split("</form>", 1)[0]
         for status in ("Referencial", "Activa", "Perdida", "Ganada", "Anulada"):
             self.assertIn(f'value="{status}"', admin_status_form)
 
@@ -442,7 +442,11 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(detail.count("Negocio compartido con"), 1)
         general_form = client.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
         commercial_fields = (
-            "tipo-cotizacion", "cliente", "vendedor", "fabrica", "area"
+            "tipo-cotizacion",
+            "cliente",
+            "vendedor",
+            "fabrica",
+            "area",
         )
         positions = [general_form.index(f'id="{key}"') for key in commercial_fields]
         self.assertEqual(positions, sorted(positions))
@@ -843,7 +847,7 @@ class PhaseThreeTests(unittest.TestCase):
         approvals = admin.get("/approvals").get_data(as_text=True)
         self.assertIn("Ofertas en revisión y por enviar", approvals)
         self.assertIn(f'id="offer-{quote_id}"', approvals)
-        self.assertIn('<span>Acciones</span><button', approvals)
+        self.assertIn("<span>Acciones</span><button", approvals)
         self.assertIn('popovertarget="approval-help"', approvals)
         self.assertIn("<dt>Devolver</dt>", approvals)
         self.assertIn("<dt>Rechazar</dt>", approvals)

@@ -184,20 +184,28 @@ def ensure_empty_target(target):
                 cursor.execute("SELECT code,name,description,profile FROM system_roles")
                 seeded_roles = {
                     (
-                        "vendedor", "Vendedor",
-                        "Ingresa solicitudes y consulta su cartera.", "usuario",
+                        "vendedor",
+                        "Vendedor",
+                        "Ingresa solicitudes y consulta su cartera.",
+                        "usuario",
                     ),
                     (
-                        "cotizador", "Cotizador",
-                        "Prepara ofertas y solicita aprobación.", "cotizador",
+                        "cotizador",
+                        "Cotizador",
+                        "Prepara ofertas y solicita aprobación.",
+                        "cotizador",
                     ),
                     (
-                        "gerente_comercial", "Gerente comercial",
-                        "Gestiona el flujo comercial y las aprobaciones.", "admin",
+                        "gerente_comercial",
+                        "Gerente comercial",
+                        "Gestiona el flujo comercial y las aprobaciones.",
+                        "admin",
                     ),
                     (
-                        "superadmin", "Superadministrador",
-                        "Administra el sistema y el flujo comercial.", "admin",
+                        "superadmin",
+                        "Superadministrador",
+                        "Administra el sistema y el flujo comercial.",
+                        "admin",
                     ),
                 }
                 if set(cursor.fetchall()).issubset(seeded_roles):

@@ -283,7 +283,10 @@ def clients():
         list_filters={
             key: value
             for key, value in {
-                "q": search, "status": status, "seller_id": seller_id, "coverage": coverage
+                "q": search,
+                "status": status,
+                "seller_id": seller_id,
+                "coverage": coverage,
             }.items()
             if value
         },
@@ -359,7 +362,10 @@ def edit_client(client_id):
         }
         sellers = _seller_options(database)
     return render_template(
-        "client_edit.html", client=client, sellers=sellers, assigned=assigned,
+        "client_edit.html",
+        client=client,
+        sellers=sellers,
+        assigned=assigned,
         list_url=list_url,
     )
 
@@ -850,13 +856,17 @@ def delete_user(user_id):
             user = database.execute(
                 """SELECT u.username,
                     EXISTS (SELECT 1 FROM quotes
-                            WHERE u.id IN (owner_id, estimator_id, approved_by)) AS quotes,
+                            WHERE u.id IN (owner_id, estimator_id, approved_by)
+                           ) AS quotes,
                     EXISTS (SELECT 1 FROM quote_commercial
                             WHERE u.id IN (shared_user_id, technical_support_user_id)
                            ) AS commercial,
-                    EXISTS (SELECT 1 FROM quote_versions WHERE user_id=u.id) AS versions,
-                    EXISTS (SELECT 1 FROM quote_comments WHERE user_id=u.id) AS comments,
-                    EXISTS (SELECT 1 FROM quote_attachments WHERE user_id=u.id) AS files,
+                    EXISTS (SELECT 1 FROM quote_versions
+                            WHERE user_id=u.id) AS versions,
+                    EXISTS (SELECT 1 FROM quote_comments
+                            WHERE user_id=u.id) AS comments,
+                    EXISTS (SELECT 1 FROM quote_attachments
+                            WHERE user_id=u.id) AS files,
                     EXISTS (SELECT 1 FROM quote_deliveries
                             WHERE delivered_by=u.id) AS deliveries,
                     EXISTS (SELECT 1 FROM audit WHERE user_id=u.id) AS activity,
@@ -879,7 +889,8 @@ def delete_user(user_id):
             links = [label for key, label in link_labels.items() if user[key]]
             if links:
                 flash(
-                    f"No se puede eliminar esta cuenta porque tiene {', '.join(links)}.",
+                    "No se puede eliminar esta cuenta porque tiene "
+                    f"{', '.join(links)}.",
                     "error",
                 )
                 return redirect(url_for("admin.users"))

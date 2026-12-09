@@ -62,9 +62,7 @@ def create_app(test_config=None):
         MICROSOFT_TENANT_ID=os.environ.get("MICROSOFT_TENANT_ID", ""),
         OAUTH_ALLOWED_DOMAINS=os.environ.get("OAUTH_ALLOWED_DOMAINS", ""),
         MAIL_MICROSOFT_CLIENT_ID=os.environ.get("MAIL_MICROSOFT_CLIENT_ID", ""),
-        MAIL_MICROSOFT_CLIENT_SECRET=os.environ.get(
-            "MAIL_MICROSOFT_CLIENT_SECRET", ""
-        ),
+        MAIL_MICROSOFT_CLIENT_SECRET=os.environ.get("MAIL_MICROSOFT_CLIENT_SECRET", ""),
         MAIL_MICROSOFT_TENANT_ID=os.environ.get("MAIL_MICROSOFT_TENANT_ID", ""),
         MAIL_SENDER_ADDRESS=os.environ.get(
             "MAIL_SENDER_ADDRESS", "no-reply@its-dataforge.online"

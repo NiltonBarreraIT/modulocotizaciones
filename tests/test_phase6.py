@@ -210,7 +210,9 @@ class PhaseSixTests(unittest.TestCase):
         seller_list = seller.get("/").get_data(as_text=True)
         self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_list)
         self.assertIn(f'href="{pdf_url}">Descargar PDF</a>', seller_list)
-        self.assertNotIn("Pedir modificación", estimator.get("/").get_data(as_text=True))
+        self.assertNotIn(
+            "Pedir modificación", estimator.get("/").get_data(as_text=True)
+        )
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
         for client in (seller, admin):
@@ -241,7 +243,7 @@ class PhaseSixTests(unittest.TestCase):
         corrected_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Pedir modificación", corrected_detail)
         self.assertNotIn(f'href="{pdf_url}"', corrected_detail)
-        self.assertIn('disabled>Descargar oferta PDF', corrected_detail)
+        self.assertIn("disabled>Descargar oferta PDF", corrected_detail)
         self.assertEqual(seller.get(pdf_url).status_code, 403)
         self.assertEqual(admin.get(pdf_url).status_code, 403)
         self.assertNotIn(f'href="{pdf_url}"', seller.get("/").get_data(as_text=True))
@@ -274,7 +276,9 @@ class PhaseSixTests(unittest.TestCase):
             self.assertEqual(seller.get(pdf_url).status_code, 403)
             if action == "approve":
                 self.assertIn("Revisar oferta", admin.get("/").get_data(as_text=True))
-                self.assertNotIn("Revisar oferta", seller.get("/").get_data(as_text=True))
+                self.assertNotIn(
+                    "Revisar oferta", seller.get("/").get_data(as_text=True)
+                )
             if action == "send":
                 self.assertIn(
                     "Enviar al vendedor", estimator.get("/").get_data(as_text=True)
@@ -338,7 +342,11 @@ class PhaseSixTests(unittest.TestCase):
         )
         admin_correction = admin.post(
             f"/quote/{quote_id}/request-workflow",
-            data={"csrf": admin_token, "action": "correction", "body": "Ajustar plazo."},
+            data={
+                "csrf": admin_token,
+                "action": "correction",
+                "body": "Ajustar plazo.",
+            },
         )
         self.assertEqual(admin_correction.status_code, 302)
 

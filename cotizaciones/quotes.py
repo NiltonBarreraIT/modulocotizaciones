@@ -21,7 +21,6 @@ from flask import (
 from .attachments import (
     insert_attachment,
     remove_attachment,
-    store_attachment,
     store_attachments,
 )
 from .auth import current_user, login_required
@@ -379,9 +378,7 @@ def quote_fingerprint(data):
     normalized = [
         " ".join(str(data.get(key, "")).split()).casefold() for key, _, _ in FIELDS
     ]
-    normalized.append(
-        " ".join(str(data.get("tipo_cotizacion", "")).split()).casefold()
-    )
+    normalized.append(" ".join(str(data.get("tipo_cotizacion", "")).split()).casefold())
     content = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(content.encode()).hexdigest()
 
@@ -451,9 +448,7 @@ def build_audit_events(rows):
         ):
             before = json.loads(row["before"] or "{}")
             after = json.loads(row["after"] or "{}")
-            if before.get("tipo_cotizacion", "") != after.get(
-                "tipo_cotizacion", ""
-            ):
+            if before.get("tipo_cotizacion", "") != after.get("tipo_cotizacion", ""):
                 event["changes"].append(
                     {
                         "label": "Tipo de cotización",

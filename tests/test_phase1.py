@@ -1,5 +1,5 @@
-import os
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -34,6 +34,7 @@ class PhaseOneTests(unittest.TestCase):
             database.execute("DELETE FROM import_batches")
             database.execute("DELETE FROM audit")
             database.execute("DELETE FROM quotes")
+            database.execute("DELETE FROM clients")
             database.execute("DELETE FROM login_attempts")
             database.execute("DELETE FROM users WHERE role!='admin'")
             database.execute(
@@ -107,7 +108,9 @@ class PhaseOneTests(unittest.TestCase):
     def test_commercial_status_migration_normalizes_legacy_values(self):
         database = sqlite3.connect(":memory:")
         database.row_factory = sqlite3.Row
-        database.execute("CREATE TABLE quotes(id INTEGER PRIMARY KEY,data TEXT NOT NULL)")
+        database.execute(
+            "CREATE TABLE quotes(id INTEGER PRIMARY KEY,data TEXT NOT NULL)"
+        )
         legacy_statuses = {
             "Referencial": "Referencial",
             "Elaborando cotización": "Activa",
@@ -139,6 +142,18 @@ class PhaseOneTests(unittest.TestCase):
         database.close()
 
     def test_users_cannot_access_each_others_quotes(self):
+        timestamp = iso(now())
+        with self.app.app_context(), connection() as database:
+            client_id = database.execute(
+                "INSERT INTO clients(name,created_at,updated_at) VALUES(?,?,?)",
+                ("Cliente privado", timestamp, timestamp),
+            ).lastrowid
+            database.execute(
+                """INSERT INTO client_sellers(client_id,user_id)
+                SELECT ?,id FROM users WHERE username=?""",
+                (client_id, "user1"),
+            )
+
         owner, owner_csrf = self.login("user1", "UserPassword123!")
         other, _ = self.login("user2", "UserPassword123!")
         admin, _ = self.login("admin", "AdminPassword123!")
@@ -147,7 +162,7 @@ class PhaseOneTests(unittest.TestCase):
             "/new",
             data={
                 "csrf": owner_csrf,
-                "cliente": "Cliente privado",
+                "client_id": str(client_id),
                 "descripcion": "Descripción",
                 "client_contact_name": "Contacto Cliente",
                 "client_email": "contacto@cliente.cl",
@@ -167,10 +182,12 @@ class PhaseOneTests(unittest.TestCase):
                 "SELECT id FROM users WHERE username='admin'"
             ).fetchone()[0]
             free_id = database.execute(
-                "INSERT INTO users(username,password_hash,role) VALUES('nuevo','hash','usuario')"
+                "INSERT INTO users(username,password_hash,role) VALUES(?,?,?)",
+                ("nuevo", "hash", "usuario"),
             ).lastrowid
             linked_id = database.execute(
-                "INSERT INTO users(username,password_hash,role) VALUES('vinculado','hash','usuario')"
+                "INSERT INTO users(username,password_hash,role) VALUES(?,?,?)",
+                ("vinculado", "hash", "usuario"),
             ).lastrowid
             database.execute(
                 "INSERT INTO audit(user_id,action,at) VALUES(?,?,?)",
@@ -179,25 +196,35 @@ class PhaseOneTests(unittest.TestCase):
         page = admin.get("/users").get_data(as_text=True)
         self.assertIn(f'popovertarget="delete-user-{free_id}"', page)
         self.assertNotIn(f'popovertarget="delete-user-{admin_id}"', page)
-        self.assertEqual(admin.post(
-            f"/users/{admin_id}/delete", data={"csrf": token}
-        ).status_code, 403)
+        self.assertEqual(
+            admin.post(f"/users/{admin_id}/delete", data={"csrf": token}).status_code,
+            403,
+        )
         blocked = admin.post(
             f"/users/{linked_id}/delete", data={"csrf": token}, follow_redirects=True
         )
-        self.assertIn("actividad registrada en el historial", blocked.get_data(as_text=True))
+        self.assertIn(
+            "actividad registrada en el historial", blocked.get_data(as_text=True)
+        )
         removed = admin.post(f"/users/{free_id}/delete", data={"csrf": token})
         self.assertEqual(removed.status_code, 302)
         with self.app.app_context(), connection() as database:
-            self.assertIsNone(database.execute(
-                "SELECT id FROM users WHERE id=?", (free_id,)
-            ).fetchone())
-            self.assertIsNotNone(database.execute(
-                "SELECT id FROM users WHERE id=?", (linked_id,)
-            ).fetchone())
-            self.assertEqual(database.execute(
-                "SELECT user_id FROM audit WHERE action='eliminar_usuario'"
-            ).fetchone()[0], admin_id)
+            self.assertIsNone(
+                database.execute(
+                    "SELECT id FROM users WHERE id=?", (free_id,)
+                ).fetchone()
+            )
+            self.assertIsNotNone(
+                database.execute(
+                    "SELECT id FROM users WHERE id=?", (linked_id,)
+                ).fetchone()
+            )
+            self.assertEqual(
+                database.execute(
+                    "SELECT user_id FROM audit WHERE action='eliminar_usuario'"
+                ).fetchone()[0],
+                admin_id,
+            )
 
     def test_user_deletion_unassigns_clients_even_without_replacement(self):
         admin, token = self.login("admin", "AdminPassword123!")
@@ -221,7 +248,8 @@ class PhaseOneTests(unittest.TestCase):
         with self.app.app_context(), connection() as database:
             client = database.execute(
                 """SELECT clients.active, count(client_sellers.user_id) AS sellers
-                FROM clients LEFT JOIN client_sellers ON client_sellers.client_id=clients.id
+                FROM clients
+                LEFT JOIN client_sellers ON client_sellers.client_id=clients.id
                 WHERE clients.id=? GROUP BY clients.id, clients.active""",
                 (client_id,),
             ).fetchone()

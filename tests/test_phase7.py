@@ -188,9 +188,9 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertNotIn("Área 10", first_page)
         self.assertNotIn("Marca 10", first_page)
 
-        area_page_two = admin.get(
-            "/catalogs?area_page=2&fabrica_page=1"
-        ).get_data(as_text=True)
+        area_page_two = admin.get("/catalogs?area_page=2&fabrica_page=1").get_data(
+            as_text=True
+        )
         self.assertIn("Área 10", area_page_two)
         self.assertNotIn("Área 00", area_page_two)
         self.assertIn("Marca 00", area_page_two)
@@ -427,7 +427,9 @@ class PhaseSevenTests(unittest.TestCase):
         admin_detail = admin.get(f"/quote/{assigned}").get_data(as_text=True)
         self.assertNotIn("Solicitar aprobación", admin_detail)
         for endpoint in ("edit", "commercial"):
-            self.assertEqual(admin.get(f"/quote/{assigned}/{endpoint}").status_code, 200)
+            self.assertEqual(
+                admin.get(f"/quote/{assigned}/{endpoint}").status_code, 200
+            )
         self.assertEqual(
             admin.post(
                 f"/quote/{assigned}/workflow",
@@ -451,7 +453,9 @@ class PhaseSevenTests(unittest.TestCase):
             url = f"/quote/{assigned}/{endpoint}"
             self.assertNotIn(f'href="{url}"', detail)
             self.assertEqual(admin.get(url).status_code, 403)
-            self.assertEqual(admin.post(url, data={"csrf": admin_csrf}).status_code, 403)
+            self.assertEqual(
+                admin.post(url, data={"csrf": admin_csrf}).status_code, 403
+            )
 
     def test_dashboard_ranks_adjudicated_sellers_for_selected_year(self):
         seller, csrf = self.login("vendedor")
@@ -569,15 +573,13 @@ class PhaseSevenTests(unittest.TestCase):
         quote_card = dashboard.split('data-metric="year-quotes"', 1)[1].split(
             "</div>", 1
         )[0]
-        rate_card = dashboard.split('data-metric="win-rate"', 1)[1].split(
-            "</div>", 1
-        )[0]
+        rate_card = dashboard.split('data-metric="win-rate"', 1)[1].split("</div>", 1)[
+            0
+        ]
         breakdown = dashboard.split(
             'aria-label="Distribución por estado comercial"', 1
         )[1].split("</section>", 1)[0]
-        kpi_content = dashboard.split(
-            '<section class="panel home-recent-panel">', 1
-        )[0]
+        kpi_content = dashboard.split('<section class="panel home-recent-panel">', 1)[0]
         recent = dashboard.split('<section class="panel home-recent-panel">', 1)[1]
 
         self.assertIn("<strong>4</strong>", quote_card)
