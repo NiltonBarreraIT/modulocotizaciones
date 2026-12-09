@@ -46,7 +46,7 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("<title>Portal Gestión de Cotización | ITS</title>", page)
         self.assertIn('class="brand-logo"', page)
         self.assertIn("its-solutions-logo.png", page)
-        self.assertIn("theme.css?v=20261208-milestone-wrap", page)
+        self.assertIn("theme.css?v=20261208-quote-filters", page)
         self.assertIn("app.js?v=20261208-actions-menu", page)
         self.assertIn('alt="IT Solutions"', page)
         self.assertIn("<span>Portal Gestión de Cotización</span>", page)
@@ -100,6 +100,7 @@ class FrontendDesignTests(unittest.TestCase):
 
         self.assertIn("data-filter-toggle", page)
         self.assertIn("data-filter-panel", page)
+        self.assertIn('aria-controls="secondary-filters" aria-expanded="false"', page)
         self.assertIn('class="filter-chip"', page)
         self.assertIn("vendedor=Mar", page)
 

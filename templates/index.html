@@ -9,7 +9,7 @@
   <form method="get" class="quote-filter-form">
     <div class="filter-search-row">
       <div><label for="q">Buscar solicitudes</label><input id="q" name="q" placeholder="Número, cliente o descripción" value="{{filters.q}}"></div>
-      <button class="secondary filter-toggle" type="button" data-filter-toggle aria-controls="secondary-filters" aria-expanded="{{'true' if has_secondary_filters else 'false'}}">Filtros{% if active_filter_chips %} ({{active_filter_chips|length}}){% endif %}</button>
+      <button class="secondary filter-toggle" type="button" data-filter-toggle aria-controls="secondary-filters" aria-expanded="false">Filtros{% if active_filter_chips %} ({{active_filter_chips|length}}){% endif %}</button>
       <button>Buscar</button>
     </div>
     <div id="secondary-filters" class="filter-panel" data-filter-panel>

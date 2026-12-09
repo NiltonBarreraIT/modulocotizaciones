@@ -820,9 +820,6 @@ def index():
         previous_url=previous_url,
         next_url=next_url,
         active_filter_chips=active_filter_chips,
-        has_secondary_filters=any(
-            value for key, value in filters.items() if key != "q"
-        ),
     )
 
 
