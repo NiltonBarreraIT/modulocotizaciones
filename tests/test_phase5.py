@@ -86,9 +86,13 @@ class PhaseFiveTests(unittest.TestCase):
 
         jean_inbox = jean.get("/").get_data(as_text=True)
         self.assertIn("Cliente asignación", jean_inbox)
+        self.assertIn(f'href="/quote/{quote_id}" aria-label="Ver cotización', jean_inbox)
         self.assertIn("Tomar solicitud", jean_inbox)
         taken = jean.post(f"/quote/{quote_id}/take", data={"csrf": jean_token})
         self.assertEqual(taken.status_code, 302)
+        assigned_inbox = jean.get("/").get_data(as_text=True)
+        self.assertIn(">Ver cotización</a>", assigned_inbox)
+        self.assertNotIn(">Tomar solicitud</button>", assigned_inbox)
 
         with self.app.app_context(), connection() as database:
             quote = database.execute(

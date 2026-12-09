@@ -1,0 +1,15 @@
+<button type="button" class="btn secondary" aria-haspopup="dialog" aria-controls="quote-correction-{{ q.id }}" data-correction-deadline="{{ q.review_deadline }}">Pedir modificación</button>
+<dialog id="quote-correction-{{ q.id }}" class="quote-correction" aria-labelledby="quote-correction-title-{{ q.id }}">
+  <form method="post" action="{{ url_for('commercial.request_workflow', quote_id=q.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="correction">
+    <h2 id="quote-correction-title-{{ q.id }}">Pedir modificación</h2>
+    <p class="field-help">Disponible hasta el {{ q.review_deadline|local_datetime }}</p>
+    <label for="correction-request-{{ q.id }}">Motivo de la modificación</label>
+    <textarea id="correction-request-{{ q.id }}" name="body" rows="4" maxlength="2000" required autofocus></textarea>
+    <div class="item-actions">
+      <button type="button" class="secondary" data-close-correction>Cancelar</button>
+      <button>Enviar solicitud</button>
+    </div>
+  </form>
+</dialog>

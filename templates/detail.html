@@ -33,21 +33,7 @@
     </div>
     <div class="item-actions" data-action-group="document" aria-label="Acciones de la oferta">
       {% if can_request_correction %}
-      <button type="button" class="btn secondary" aria-haspopup="dialog" aria-controls="quote-correction" data-correction-deadline="{{ q.review_deadline }}">Pedir modificación</button>
-      <dialog id="quote-correction" class="quote-correction" aria-labelledby="quote-correction-title">
-        <form method="post" action="{{ url_for('commercial.request_workflow', quote_id=q.id) }}">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="action" value="correction">
-          <h2 id="quote-correction-title">Pedir modificación</h2>
-          <p class="field-help">Disponible hasta el {{ q.review_deadline|local_datetime }}</p>
-          <label for="correction-request">Motivo de la modificación</label>
-          <textarea id="correction-request" name="body" rows="4" maxlength="2000" required autofocus></textarea>
-          <div class="item-actions">
-            <button type="button" class="secondary" data-close-correction>Cancelar</button>
-            <button>Enviar solicitud</button>
-          </div>
-        </form>
-      </dialog>
+      {% include "quote_correction_dialog.html" %}
       {% endif %}
       {% if not is_pending_request and items %}
         {% if can_download_offer_pdf %}
@@ -58,7 +44,7 @@
       {% endif %}
     </div>
   </div>{% endif %}
-  {% if show_record_management %}<div class="record-admin-zone" data-action-group="secondary">
+  {% if show_record_management %}<div id="gestion-expediente" class="record-admin-zone" data-action-group="secondary">
   <div class="record-admin-heading"><h2>Gestión del expediente</h2><p>Asignación, estado y acciones de la versión actual.</p></div>
   {% if me.role=='cotizador' and is_pending_request %}
   <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Tomar solicitud</button></form>

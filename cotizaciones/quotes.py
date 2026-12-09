@@ -762,9 +762,14 @@ def index():
         total_pages = max(1, (total + page_size - 1) // page_size)
         page = min(page, total_pages)
         raw_quotes = database.execute(
-            """SELECT quotes.*,
+            f"""SELECT quotes.*,{CORRECTION_EXISTS_SQL} AS has_requested_correction,
+            EXISTS (SELECT 1 FROM quote_items WHERE quote_items.quote_id=quotes.id)
+                AS has_offer_items,
+            (SELECT delivered_at FROM quote_deliveries
+             WHERE quote_deliveries.quote_id=quotes.id
+             ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at,
             (SELECT username FROM users WHERE id=quotes.estimator_id)
-            AS estimator_name FROM quotes"""
+                AS estimator_name FROM quotes"""
             + where
             + " ORDER BY id DESC LIMIT ? OFFSET ?",
             [*parameters, page_size, (page - 1) * page_size],
@@ -811,6 +816,9 @@ def index():
         quotes=[load_quote(row) for row in raw_quotes],
         filters=filters,
         can_edit=editable,
+        can_request_correction=can_request_correction,
+        can_download_offer_pdf=can_download_offer_pdf,
+        can_manage_commercial_status=can_manage_commercial_status,
         page=page,
         total=total,
         total_pages=total_pages,

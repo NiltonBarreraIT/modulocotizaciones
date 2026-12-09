@@ -205,8 +205,12 @@ class PhaseSixTests(unittest.TestCase):
         )
 
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn('<dialog id="quote-correction"', seller_detail)
+        self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_detail)
         self.assertIn(f'class="btn" href="{pdf_url}"', seller_detail)
+        seller_list = seller.get("/").get_data(as_text=True)
+        self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_list)
+        self.assertIn(f'href="{pdf_url}">Descargar PDF</a>', seller_list)
+        self.assertNotIn("Pedir modificación", estimator.get("/").get_data(as_text=True))
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
         for client in (seller, admin):
@@ -240,6 +244,8 @@ class PhaseSixTests(unittest.TestCase):
         self.assertIn('disabled>Descargar oferta PDF', corrected_detail)
         self.assertEqual(seller.get(pdf_url).status_code, 403)
         self.assertEqual(admin.get(pdf_url).status_code, 403)
+        self.assertNotIn(f'href="{pdf_url}"', seller.get("/").get_data(as_text=True))
+        self.assertIn("Continuar corrección", estimator.get("/").get_data(as_text=True))
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
@@ -266,6 +272,13 @@ class PhaseSixTests(unittest.TestCase):
             (estimator, estimator_token, "send"),
         ):
             self.assertEqual(seller.get(pdf_url).status_code, 403)
+            if action == "approve":
+                self.assertIn("Revisar oferta", admin.get("/").get_data(as_text=True))
+                self.assertNotIn("Revisar oferta", seller.get("/").get_data(as_text=True))
+            if action == "send":
+                self.assertIn(
+                    "Enviar al vendedor", estimator.get("/").get_data(as_text=True)
+                )
             step = client.post(
                 f"/quote/{quote_id}/workflow",
                 data={"csrf": token, "action": action},

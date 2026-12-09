@@ -445,9 +445,7 @@
   updateProfitFields();
   recalculate();
 })();
-(() => {
-  const correction = document.querySelector("[data-correction-deadline]");
-  if (!correction) return;
+document.querySelectorAll("[data-correction-deadline]").forEach((correction) => {
   const dialog = document.getElementById(correction.getAttribute("aria-controls"));
   correction.addEventListener("click", () => dialog.showModal());
   dialog.querySelector("[data-close-correction]").addEventListener("click", () => {
@@ -458,4 +456,4 @@
     if (dialog.open) dialog.close();
     correction.hidden = true;
   }, Math.max(0, remaining));
-})();
+});
