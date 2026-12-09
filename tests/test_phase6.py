@@ -164,6 +164,9 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(saved.status_code, 302)
         pdf_url = f"/quote/{quote_id}/pdf"
         self.assertEqual(seller.get(pdf_url).status_code, 403)
+        self.assertNotIn(
+            "offer-flow-panel", seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        )
 
         delivered = estimator.post(
             f"/quote/{quote_id}/deliver",
@@ -207,6 +210,8 @@ class PhaseSixTests(unittest.TestCase):
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_detail)
         self.assertIn(f'class="btn" href="{pdf_url}"', seller_detail)
+        self.assertNotIn("La oferta está disponible para descarga.", seller_detail)
+        self.assertIn("Entregas realizadas", seller_detail)
         seller_list = seller.get("/").get_data(as_text=True)
         self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_list)
         self.assertIn(f'href="{pdf_url}">Descargar PDF</a>', seller_list)
