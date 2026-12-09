@@ -9,7 +9,12 @@ from .auth import current_user, login_required
 from .constants import STATUSES
 from .db import connection
 from .deadlines import ACTIVE_DUE_STATUSES, local_today, quote_timing
-from .quotes import belongs_to_seller, is_legacy_quote
+from .quotes import (
+    belongs_to_seller,
+    can_request_correction,
+    delivery_review_deadline,
+    is_legacy_quote,
+)
 
 bp = Blueprint("dashboard", __name__)
 
@@ -131,6 +136,11 @@ def dashboard():
         quotes = database.execute(
             """SELECT quotes.*,quote_commercial.currency,
             quote_commercial.total,
+            CASE WHEN quotes.request_status='entregada' THEN (
+                SELECT delivered_at FROM quote_deliveries
+                WHERE quote_deliveries.quote_id=quotes.id
+                ORDER BY quote_deliveries.id DESC LIMIT 1
+            ) END AS latest_delivery_at,
             COALESCE(NULLIF(trim(owner.first_name || ' ' ||
                 owner.last_name), ''), owner.username) AS seller_name,
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
@@ -301,6 +311,11 @@ def dashboard():
         overdue_count=len(overdue),
         priority=priority[:8],
         recent=enriched[:8],
+        correction_quotes=[
+            row | {"correction_deadline": delivery_review_deadline(row).isoformat()}
+            for row in enriched
+            if can_request_correction(row, user)
+        ],
         seller_legacy=seller_legacy[:8],
         seller_legacy_count=len(seller_legacy),
     )

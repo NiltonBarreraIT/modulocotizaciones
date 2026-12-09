@@ -249,7 +249,7 @@ def request_workflow(quote_id):
         database.execute("BEGIN IMMEDIATE")
         fresh = database.execute(
             """SELECT quotes.number,quotes.request_status,quotes.estimator_id,
-            quotes.owner_id,quotes.workflow_status,
+            quotes.owner_id,quotes.workflow_status,quotes.sent_at,
             quotes.data,(SELECT delivered_at FROM quote_deliveries
             WHERE quote_deliveries.quote_id=quotes.id
             ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at
@@ -290,6 +290,9 @@ def request_workflow(quote_id):
                 json.dumps({"request_status": new_status}),
             ),
         )
+    if action == "correction":
+        flash("Solicitud de modificación enviada al cotizador")
+        return redirect(url_for("dashboard.dashboard"))
     flash(f"Solicitud actualizada a {new_status.replace('_', ' ')}")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 

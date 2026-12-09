@@ -147,19 +147,29 @@ def can_manage_commercial_status(quote, user):
 
 
 def delivery_review_deadline(quote):
-    delivered_at = dict(quote).get("latest_delivery_at")
-    if not delivered_at:
+    data = dict(quote)
+    deliveries = [
+        datetime.fromisoformat(value)
+        for value in (data.get("latest_delivery_at"), data.get("sent_at"))
+        if value
+    ]
+    if not deliveries:
         return None
-    return datetime.fromisoformat(delivered_at) + timedelta(hours=24)
+    return max(deliveries) + timedelta(hours=24)
 
 
 def can_request_correction(quote, user, at=None):
+    if (
+        user["role"] not in ("admin", "usuario")
+        or quote["request_status"] != "entregada"
+        or quote["workflow_status"] == "rechazada"
+        or is_legacy_quote(quote)
+        or (user["role"] == "usuario" and not belongs_to_seller(quote, user))
+    ):
+        return False
     review_deadline = delivery_review_deadline(quote)
     return bool(
-        user["role"] == "usuario"
-        and quote["request_status"] == "entregada"
-        and belongs_to_seller(quote, user)
-        and review_deadline
+        review_deadline
         and (at or datetime.now(review_deadline.tzinfo)) <= review_deadline
     )
 
@@ -992,7 +1002,6 @@ def detail(quote_id):
         ),
         can_edit=editable(quote, user),
         can_request_approval=can_request_approval(quote, user),
-        can_request_correction=can_request_correction(quote, user),
         commercial=commercial,
         items=items,
         comments=comments,

@@ -94,6 +94,38 @@
   </section>
 </div>
 
+{% if correction_quotes %}
+<section class="panel home-recent-panel">
+  <div class="home-section-heading"><h2>Cotizaciones entregadas para revisión</h2></div>
+  <div class="scroll">
+    <table class="home-recent-table">
+      <thead><tr><th>Cotización</th><th>Cliente</th><th>Plazo para pedir modificación</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for q in correction_quotes %}
+        <tr>
+          <td><a href="{{ url_for('quotes.detail', quote_id=q.id) }}">{{ q.number }}</a></td>
+          <td>{{ q.d.cliente or 'Sin cliente' }}</td>
+          <td>{{ q.correction_deadline|local_datetime }}</td>
+          <td>
+            <details>
+              <summary class="btn secondary">Pedir modificación</summary>
+              <form method="post" action="{{ url_for('commercial.request_workflow', quote_id=q.id) }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="action" value="correction">
+                <label for="correction-{{ q.id }}">Motivo de la modificación</label>
+                <textarea id="correction-{{ q.id }}" name="body" rows="2" maxlength="2000" required></textarea>
+                <button>Enviar solicitud</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
 {% if seller_legacy %}
 <section class="panel home-recent-panel">
   <div class="home-section-heading">

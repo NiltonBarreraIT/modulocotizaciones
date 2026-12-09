@@ -141,6 +141,10 @@ class PhaseSixTests(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(invalid.status_code, 400)
+        for client in (seller, admin):
+            self.assertNotIn(
+                "Pedir modificación", client.get("/dashboard").get_data(as_text=True)
+            )
 
         delivered = estimator.post(
             f"/quote/{quote_id}/deliver",
@@ -184,7 +188,14 @@ class PhaseSixTests(unittest.TestCase):
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertNotIn("Descargar última oferta Word", seller_detail)
         self.assertIn("oferta_cliente.docx", seller_detail)
-        self.assertIn("Solicitar corrección", seller_detail)
+        self.assertNotIn("Pedir modificación", seller_detail)
+        for client in (seller, admin):
+            dashboard = client.get("/dashboard").get_data(as_text=True)
+            self.assertIn("Pedir modificación", dashboard)
+            self.assertIn(f'action="/quote/{quote_id}/request-workflow"', dashboard)
+        self.assertNotIn(
+            "Pedir modificación", estimator.get("/dashboard").get_data(as_text=True)
+        )
         download = seller.get(
             f"/quote/{quote_id}/attachments/{first_delivery['attachment_id']}"
         )
@@ -201,6 +212,10 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(correction.status_code, 302)
+        self.assertTrue(correction.location.endswith("/dashboard"))
+        self.assertNotIn(
+            "Pedir modificación", seller.get("/dashboard").get_data(as_text=True)
+        )
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
@@ -237,9 +252,8 @@ class PhaseSixTests(unittest.TestCase):
                 WHERE id=(SELECT MAX(id) FROM quote_deliveries WHERE quote_id=?)""",
                 (iso(now() - timedelta(hours=25)), quote_id),
             )
-        expired_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertNotIn("Solicitar corrección", expired_detail)
-        self.assertIn("plazo de 24 horas", expired_detail)
+        expired_dashboard = seller.get("/dashboard").get_data(as_text=True)
+        self.assertNotIn("Pedir modificación", expired_dashboard)
         expired = seller.post(
             f"/quote/{quote_id}/request-workflow",
             data={
@@ -249,6 +263,21 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(expired.status_code, 403)
+
+        # The approval workflow can send an offer without uploading a delivery file.
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE quotes SET sent_at=?,workflow_status='enviada' WHERE id=?",
+                (iso(), quote_id),
+            )
+        self.assertIn(
+            "Pedir modificación", admin.get("/dashboard").get_data(as_text=True)
+        )
+        admin_correction = admin.post(
+            f"/quote/{quote_id}/request-workflow",
+            data={"csrf": admin_token, "action": "correction", "body": "Ajustar plazo."},
+        )
+        self.assertEqual(admin_correction.status_code, 302)
 
 
 if __name__ == "__main__":

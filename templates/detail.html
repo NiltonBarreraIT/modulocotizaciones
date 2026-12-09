@@ -178,16 +178,6 @@
   </form>
   {% elif q.request_status=='entregada' and me.role in ['admin','usuario'] %}
   <p><b>La oferta está disponible para descarga.</b></p>
-  {% if can_request_correction %}
-  <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}" class="correction-form">
-    <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="correction">
-    <label for="correction-request">Corrección solicitada</label>
-    <textarea id="correction-request" name="body" rows="2" maxlength="2000" required placeholder="Indica el ajuste que debe realizar el cotizador"></textarea>
-    <p><button class="secondary">Solicitar corrección</button></p>
-  </form>
-  {% elif me.role=='usuario' %}
-  <p class="muted">El plazo de 24 horas para solicitar correcciones ya venció. La cotización quedó cerrada para modificaciones.</p>
-  {% endif %}
   {% else %}
   <p class="muted">Estado actual: {{q.request_status_label}}.</p>
   {% endif %}
