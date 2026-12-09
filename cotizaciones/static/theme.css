@@ -1498,11 +1498,21 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .quote-record-status p {flex-basis:100%;margin:var(--space-1) 0 0}
 .quote-record-actions {display:flex;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) var(--space-6);border-top:1px solid var(--color-border);background:var(--its-surface-active)}
 .quote-record-actions [data-action-group="document"] {align-items:flex-start}
-.quote-correction {width:min(32rem, calc(100% - 2rem));max-height:calc(100% - 2rem);padding:var(--space-6);border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--its-ink)}
-.quote-correction::backdrop {background:#082f46a6}
+.quote-correction {
+  width:min(32rem, calc(100% - 2rem));
+  max-height:calc(100% - 2rem);
+  padding:var(--space-6);
+  border:1px solid var(--its-border-strong);
+  border-radius:8px;
+  background:var(--its-surface, #fff);
+  color:var(--its-ink);
+  box-shadow:0 16px 48px #082f4640;
+}
+.quote-correction::backdrop {background:#082f4680}
 .quote-correction form {display:grid;gap:var(--space-2)}
-.quote-correction h2,.quote-correction label {margin:0}
-.quote-correction .item-actions {justify-content:flex-end;margin-top:var(--space-2)}
+.quote-correction h2,.quote-correction label,.quote-correction .field-help {margin:0}
+.quote-correction .field-help {margin-bottom:var(--space-2)}
+.quote-correction .item-actions {justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-2)}
 .record-data-grid {padding:0 var(--space-6) var(--space-6)}
 .record-admin-zone {display:grid;grid-template-columns:minmax(15rem,.45fr) minmax(0,1.55fr);gap:var(--space-5);align-items:start;padding:var(--space-5) var(--space-6);border-bottom:1px solid var(--color-border);background:#f8fbfc}
 .quote-record>.record-admin-zone {margin:24px 28px 0;padding:22px 24px;border:1px solid var(--color-border);border-radius:var(--radius-panel);background:#f8fbfc}
