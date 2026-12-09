@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'quote_correction_dialog.html' import correction_trigger, correction_dialog %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
 {% set is_rejected = q.workflow_status == 'rechazada' %}
@@ -33,7 +34,8 @@
     </div>
     <div class="item-actions" data-action-group="document" aria-label="Acciones de la oferta">
       {% if can_request_correction %}
-      {% include "quote_correction_dialog.html" %}
+      {{ correction_trigger(q) }}
+      {{ correction_dialog(q, csrf) }}
       {% endif %}
       {% if not is_pending_request and items %}
         {% if can_download_offer_pdf %}

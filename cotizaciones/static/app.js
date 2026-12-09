@@ -447,7 +447,10 @@
 })();
 document.querySelectorAll("[data-correction-deadline]").forEach((correction) => {
   const dialog = document.getElementById(correction.getAttribute("aria-controls"));
-  correction.addEventListener("click", () => dialog.showModal());
+  correction.addEventListener("click", () => {
+    correction.closest(":popover-open")?.hidePopover();
+    dialog.showModal();
+  });
   dialog.querySelector("[data-close-correction]").addEventListener("click", () => {
     dialog.close();
   });
