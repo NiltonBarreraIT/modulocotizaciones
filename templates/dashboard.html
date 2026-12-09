@@ -1,18 +1,22 @@
 {% extends 'base.html' %}
 {% block content %}
-{% if me.role != 'usuario' %}
 <section class="dashboard-today" data-dashboard-today>
   <div class="dashboard-today-heading">
     <div>
+      {% if me.role == 'usuario' %}
+      <h1>Mis solicitudes</h1>
+      {% else %}
       <p class="section-context">Operación interna</p>
       <h1>Trabajo de hoy</h1>
       <p>Empieza por las solicitudes que necesitan una decisión o están cerca de su plazo.</p>
+      {% endif %}
     </div>
     <div class="home-actions">
       <a class="btn" href="{{url_for('quotes.create')}}">Nueva solicitud</a>
       <a class="btn secondary" href="{{url_for('quotes.index')}}">Ver solicitudes</a>
     </div>
   </div>
+  {% if me.role != 'usuario' %}
   <div class="today-status" aria-label="Resumen operativo">
     <a href="{{url_for('quotes.index',timing='atrasadas')}}" class="today-status-item {{'is-critical' if overdue_count else ''}}">
       <span>Fuera de plazo</span><strong>{{overdue_count}}</strong>
@@ -29,9 +33,10 @@
       <span>En trabajo</span><strong>{{in_progress_count}}</strong>
     </a>
   </div>
+  {% endif %}
 </section>
 
-{% if priority %}
+{% if me.role != 'usuario' and priority %}
 <section class="panel home-priority-panel">
   <div class="home-section-heading">
     <div><h2>Prioridades</h2><p>Ordenadas por urgencia y vencimiento.</p></div>
@@ -47,7 +52,6 @@
     {% endfor %}
   </div>
 </section>
-{% endif %}
 {% endif %}
 
 {% if not recent and me.role_code=='superadmin' %}

@@ -75,7 +75,15 @@ class PhaseFourTests(unittest.TestCase):
 
     def test_simplified_request_uses_authenticated_seller_and_initial_attachment(self):
         client, token = self.login()
-        form = client.get("/new").get_data(as_text=True)
+        dashboard = client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(
+            '<a class="btn" href="/new">Nueva solicitud</a>',
+            dashboard.get_data(as_text=True),
+        )
+        form_response = client.get("/new")
+        self.assertEqual(form_response.status_code, 200)
+        form = form_response.get_data(as_text=True)
         self.assertIn("Nueva solicitud de cotización", form)
         self.assertIn("Requerimiento o comentarios", form)
         self.assertIn('name="client_contact_name"', form)
