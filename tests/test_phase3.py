@@ -524,6 +524,19 @@ class PhaseThreeTests(unittest.TestCase):
         )
         self.assertIn("USD $207,00", generated_text)
         self.assertIn("Total Neto", generated_text)
+        commercial_table = next(
+            table
+            for table in document.tables
+            if table.rows[-1].cells[-2].text == "Total Neto"
+        )
+        self.assertEqual(
+            [cell.text for cell in commercial_table.rows[-2].cells[-2:]],
+            ["Descuento 10%", "-$23,00"],
+        )
+        self.assertEqual(
+            [cell.text for cell in commercial_table.rows[-1].cells[-2:]],
+            ["Total Neto", "$207,00"],
+        )
         self.assertIn("Notas para la cotización", generated_text)
         self.assertIn("Incluye instalación remota.", generated_text)
         self.assertIn("4 semanas desde la orden de compra", generated_text)

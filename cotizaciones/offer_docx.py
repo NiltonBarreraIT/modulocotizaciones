@@ -267,8 +267,19 @@ def _fill_commercial_table(root, commercial, items):
             no_wrap=True,
         )
 
-    net_total = Decimal(commercial["subtotal"]) - Decimal(commercial["discount_total"])
-    summaries = [("Total Neto", net_total)]
+    discount_total = Decimal(commercial["discount_total"])
+    net_total = Decimal(commercial["subtotal"]) - discount_total
+    currency = commercial["currency"]
+    global_discount = Decimal(commercial["global_discount"])
+    summaries = []
+    if global_discount:
+        summaries.append(
+            (
+                f"Descuento {_plain_number(global_discount)}%",
+                f"-{_table_money(discount_total, currency)}",
+            )
+        )
+    summaries.append(("Total Neto", _table_money(net_total, currency)))
     summary_rows = [summary_row]
     for _ in summaries[1:]:
         row = deepcopy(summary_xml)
@@ -282,7 +293,7 @@ def _fill_commercial_table(root, commercial, items):
         _set_cell_text(cells[3], label, bold=True, size=8)
         _set_cell_text(
             cells[4],
-            _table_money(value, commercial["currency"]),
+            value,
             bold=True,
             alignment="right",
             size=8,
