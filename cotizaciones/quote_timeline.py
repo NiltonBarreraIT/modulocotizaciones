@@ -160,6 +160,9 @@ def build_quote_timeline(rows, request_status, workflow_status):
                 "label": label,
                 "at": row["at"] if row else None,
                 "action": row["action"] if row else None,
+                "estimator": json.loads(row["after"] or "{}").get("estimator")
+                if row and row["action"] == "reasignar_solicitud"
+                else None,
                 "actor": (row["username"] or "Responsable sin registro")
                 if row
                 else None,

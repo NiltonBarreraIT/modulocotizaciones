@@ -148,6 +148,8 @@ class QuoteTimelineTests(unittest.TestCase):
         )
         self.assertEqual(milestones[1]["at"], "2026-12-08T16:30:00+00:00")
         self.assertEqual(milestones[1]["action"], "reasignar_solicitud")
+        self.assertEqual(milestones[1]["estimator"], "usuario2")
+        self.assertEqual(milestones[1]["actor"], "usuario1")
         self.assertEqual(assignment["estimator"], "usuario3")
         self.assertEqual(durations[0]["elapsed"], "5 min")
 
