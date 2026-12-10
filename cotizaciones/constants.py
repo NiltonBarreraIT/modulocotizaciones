@@ -36,6 +36,7 @@ STATUS_TRANSITIONS = {
 }
 
 REQUEST_STATUS_LABELS = {
+    "borrador_solicitud": "Borrador",
     "registrada": "Registrada",
     "pendiente_asignacion": "Pendiente de asignación",
     "en_cotizacion": "En cotización",

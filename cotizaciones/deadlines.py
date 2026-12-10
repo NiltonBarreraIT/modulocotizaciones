@@ -24,7 +24,8 @@ def local_today(reference=None):
 
 def overdue_sql_condition():
     return """(
-        (request_status='pendiente_asignacion' AND created_at<?)
+        (request_status='pendiente_asignacion'
+         AND COALESCE(request_submitted_at,created_at)<?)
         OR
         (request_status IN ('en_cotizacion','requiere_informacion','en_correccion')
          AND due_date IS NOT NULL AND due_date!='' AND due_date<?)
@@ -55,7 +56,11 @@ def quote_timing(quote, reference=None):
     due_value = quote.get("due_date")
     status = quote["request_status"]
     due_date = date.fromisoformat(due_value) if due_value else None
-    assignment_due = created_at + timedelta(
+    submitted_at = quote.get("request_submitted_at")
+    assignment_start = (
+        datetime.fromisoformat(submitted_at) if submitted_at else created_at
+    )
+    assignment_due = assignment_start + timedelta(
         hours=current_app.config["ASSIGNMENT_TARGET_HOURS"]
     )
 

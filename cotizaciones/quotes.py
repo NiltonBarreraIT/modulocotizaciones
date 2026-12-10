@@ -90,9 +90,17 @@ def is_legacy_quote(quote):
     return quote["number"].startswith(LEGACY_NUMBER_PREFIX)
 
 
+def can_edit_request_draft(quote, user):
+    return (
+        quote["request_status"] == "borrador_solicitud"
+        and user["role"] == "usuario"
+        and quote["owner_id"] == user["id"]
+    )
+
+
 def editable(quote, user):
     if (
-        quote["request_status"] == "entregada"
+        quote["request_status"] in ("borrador_solicitud", "entregada")
         or quote["workflow_status"] == "rechazada"
         or (
             is_legacy_quote(quote)
@@ -182,7 +190,7 @@ CORRECTION_EXISTS_SQL = """EXISTS (
 
 
 def can_download_offer_pdf(quote, user):
-    if quote["request_status"] == "pendiente_asignacion":
+    if quote["request_status"] in ("borrador_solicitud", "pendiente_asignacion"):
         return False
     if quote["has_requested_correction"]:
         return (
@@ -214,6 +222,10 @@ def seller_scope_sql(user, table="quotes"):
 
 
 def can_access_quote(quote, user):
+    if quote["request_status"] == "borrador_solicitud":
+        return user["role"] == "admin" or (
+            user["role"] == "usuario" and quote["owner_id"] == user["id"]
+        )
     if user["role"] in ("admin", "cotizador"):
         return True
     return user["role"] == "usuario" and belongs_to_seller(quote, user)
@@ -266,7 +278,8 @@ def _unread_quote_notices(database, user, quote_id=None, through_id=None):
         LEFT JOIN users AS actor ON actor.id=audit.user_id
         LEFT JOIN quote_alert_reads AS reads
             ON reads.audit_id=audit.id AND reads.user_id=?
-        WHERE reads.audit_id IS NULL AND (audit.user_id IS NULL OR audit.user_id!=?)
+        WHERE reads.audit_id IS NULL AND quotes.request_status!='borrador_solicitud'
+            AND (audit.user_id IS NULL OR audit.user_id!=?)
             AND {scope} {boundary}
         ORDER BY audit.id DESC""",
         (user["id"], user["id"], *parameters),
@@ -355,7 +368,8 @@ def deadline_alerts(database, user):
         f"""SELECT quotes.* FROM quotes
         WHERE workflow_status!='rechazada' AND {scope} AND (
             ({tasks})
-            OR (request_status='pendiente_asignacion' AND created_at<=?)
+            OR (request_status='pendiente_asignacion'
+                AND COALESCE(request_submitted_at,created_at)<=?)
             OR (request_status IN
                 ('en_cotizacion','requiere_informacion','en_correccion')
                 AND due_date!='' AND due_date<=?)
@@ -689,6 +703,9 @@ def build_audit_events(rows):
         "entregar_oferta": "Entregó la oferta comercial",
         "solicitar_correccion": "Solicitó una corrección",
         "actualizar_plazo": "Actualizó la fecha límite",
+        "enviar_solicitud": "Envió la solicitud a cotización",
+        "guardar_borrador_solicitud": "Guardó el borrador de la solicitud",
+        "retirar_solicitud": "Devolvió la solicitud a borrador",
         "cambiar_estado_comercial": "Cambió el estado comercial",
     }
 
@@ -967,6 +984,10 @@ def index():
         seller_condition, seller_parameters = seller_scope_sql(user)
         conditions.append(seller_condition)
         parameters.extend(seller_parameters)
+        conditions.append("(request_status!='borrador_solicitud' OR owner_id=?)")
+        parameters.append(user["id"])
+    elif user["role"] == "cotizador":
+        conditions.append("request_status!='borrador_solicitud'")
     if filters["origen"] == "legado":
         conditions.append("number LIKE ?")
         parameters.append(LEGACY_NUMBER_PREFIX + "%")
@@ -1087,6 +1108,9 @@ def create():
     user = current_user()
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
+        save_draft = (
+            user["role"] == "usuario" and request.form.get("intent") == "review"
+        )
         data = form_data(validate=False)
         data["solicitud"] = local_today().isoformat()
         if data["estado"] and data["estado"] not in STATUSES:
@@ -1134,7 +1158,7 @@ def create():
                         timestamp,
                         serialized,
                         quote_fingerprint(data),
-                        "pendiente_asignacion",
+                        "borrador_solicitud" if save_draft else "pendiente_asignacion",
                         due_date,
                         client_id,
                         client_contact_name,
@@ -1156,7 +1180,9 @@ def create():
                     (
                         quote_id,
                         user["id"],
-                        "crear_solicitud",
+                        "guardar_borrador_solicitud"
+                        if save_draft
+                        else "crear_solicitud",
                         timestamp,
                         None,
                         serialized,
@@ -1169,7 +1195,9 @@ def create():
             for attachment in attachments:
                 remove_attachment(attachment)
             raise
-        flash("Solicitud de cotización registrada")
+        flash(
+            "Borrador guardado" if save_draft else "Solicitud de cotización registrada"
+        )
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     catalogs = active_catalog_options()
     return render_template(
@@ -1213,7 +1241,8 @@ def detail(quote_id):
                            THEN audit.after END AS after
             FROM audit LEFT JOIN users ON users.id=audit.user_id
             WHERE audit.quote_id=? AND audit.action IN (
-                'crear_solicitud','importar','tomar_solicitud','reasignar_solicitud',
+                'crear_solicitud','enviar_solicitud','importar',
+                'tomar_solicitud','reasignar_solicitud',
                 'editar','editar_solicitud','editar_datos_comerciales',
                 'guardar_datos_comerciales','editar_comercial','flujo',
                 'entregar_oferta','solicitar_correccion'
@@ -1282,7 +1311,7 @@ def detail(quote_id):
         assignment_label=assignment_labels.get(
             assignment["action"], "Responsable desde"
         ),
-        can_edit=editable(quote, user),
+        can_edit=editable(quote, user) or can_edit_request_draft(quote, user),
         can_request_correction=can_request_correction(quote, user),
         can_download_offer_pdf=can_download_offer_pdf(quote, user),
         can_request_approval=can_request_approval(quote, user),
@@ -1406,6 +1435,69 @@ def update_commercial_status(quote_id):
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 
+@bp.post("/quote/<int:quote_id>/submission")
+@login_required
+def change_submission(quote_id):
+    user = current_user()
+    action = request.form.get("action")
+    states = {
+        "submit": ("borrador_solicitud", "pendiente_asignacion", "enviar_solicitud"),
+        "withdraw": ("pendiente_asignacion", "borrador_solicitud", "retirar_solicitud"),
+    }
+    if action not in states:
+        abort(400)
+    if user["role"] != "usuario":
+        abort(403)
+    version = request.form.get("version", type=int)
+    if version is None:
+        abort(400)
+    previous, target, event = states[action]
+    timestamp = iso()
+    with connection() as database:
+        database.execute("BEGIN IMMEDIATE")
+        quote = database.execute(
+            "SELECT * FROM quotes WHERE id=?", (quote_id,)
+        ).fetchone()
+        if not quote:
+            abort(404)
+        if quote["owner_id"] != user["id"] or is_legacy_quote(quote):
+            abort(403)
+        updated = database.execute(
+            """UPDATE quotes
+            SET request_status=?,request_submitted_at=?,version=version+1
+            WHERE id=? AND request_status=? AND estimator_id IS NULL
+                AND workflow_status='borrador' AND version=?""",
+            (
+                target,
+                timestamp if action == "submit" else None,
+                quote_id,
+                previous,
+                version,
+            ),
+        )
+        if updated.rowcount != 1:
+            abort(409, "La solicitud cambió. Revisa su estado antes de continuar.")
+        database.execute(
+            """INSERT INTO audit(quote_id,user_id,action,at,before,after)
+            VALUES(?,?,?,?,?,?)""",
+            (
+                quote_id,
+                user["id"],
+                event,
+                timestamp,
+                json.dumps({"request_status": previous}),
+                json.dumps({"request_status": target}),
+            ),
+        )
+        snapshot_quote(database, quote_id, user["id"])
+    flash(
+        "Solicitud enviada a cotización"
+        if action == "submit"
+        else "Solicitud devuelta a borrador"
+    )
+    return redirect(url_for("quotes.detail", quote_id=quote_id))
+
+
 @bp.route("/quote/<int:quote_id>/reassign", methods=["POST"])
 @login_required
 def reassign_request(quote_id):
@@ -1428,6 +1520,8 @@ def reassign_request(quote_id):
         ).fetchone()
         if not quote:
             abort(404)
+        if quote["request_status"] == "borrador_solicitud":
+            abort(409, "El vendedor todavía no ha enviado la solicitud")
         if quote["workflow_status"] == "rechazada":
             abort(403, "La cotización fue cerrada por rechazo")
         if estimator_id == quote["estimator_id"]:
@@ -1486,7 +1580,7 @@ def reassign_request(quote_id):
 def edit(quote_id):
     quote = get_quote(quote_id)
     user = current_user()
-    if not editable(quote, user):
+    if not (editable(quote, user) or can_edit_request_draft(quote, user)):
         abort(
             403,
             "Edición restringida: ventana de 24 horas vencida o usuario no autorizado",
@@ -1506,9 +1600,13 @@ def edit(quote_id):
             "client_phone",
             "tipo_cotizacion",
         }
-        is_simple_request = quote["request_status"] == "pendiente_asignacion" and set(
-            request.form
-        ).issubset(request_only_fields)
+        is_draft = quote["request_status"] == "borrador_solicitud"
+        is_simple_request = quote["request_status"] in (
+            "borrador_solicitud",
+            "pendiente_asignacion",
+        ) and set(request.form).issubset(request_only_fields)
+        if is_draft and not is_simple_request:
+            abort(400)
         data = form_data(validate=not is_simple_request)
         data["solicitud"] = current_data.get("solicitud", "")
         submitted_quote_type = bool(data["tipo_cotizacion"])
@@ -1563,7 +1661,7 @@ def edit(quote_id):
             fresh = database.execute(
                 "SELECT * FROM quotes WHERE id=?", (quote_id,)
             ).fetchone()
-            if not editable(fresh, user):
+            if not (editable(fresh, user) or can_edit_request_draft(fresh, user)):
                 abort(403, "Plazo vencido al guardar")
             if submitted_version != fresh["version"]:
                 return (
@@ -1608,7 +1706,10 @@ def edit(quote_id):
             if cursor.rowcount != 1:
                 abort(409, "La cotización cambió durante el guardado")
             audit_action = "editar_solicitud"
-            if fresh["request_status"] != "pendiente_asignacion":
+            if fresh["request_status"] not in (
+                "borrador_solicitud",
+                "pendiente_asignacion",
+            ):
                 previous = json.loads(fresh["data"])
                 general_fields = (*FIELD_LABELS, "tipo_cotizacion")
                 changed = any(
@@ -1652,7 +1753,10 @@ def edit(quote_id):
         flash("Cotización actualizada")
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     catalogs = active_catalog_options()
-    is_request_form = quote["request_status"] == "pendiente_asignacion"
+    is_request_form = quote["request_status"] in (
+        "borrador_solicitud",
+        "pendiente_asignacion",
+    )
     technical_responsibles = []
     if not is_request_form:
         with connection() as database:
@@ -1723,13 +1827,23 @@ def export():
         LEFT JOIN users AS technical_user
         ON technical_user.id=quote_commercial.technical_support_user_id"""
     with connection() as database:
-        if user["role"] in ("admin", "cotizador"):
+        if user["role"] == "admin":
             rows = database.execute(export_query + " ORDER BY quotes.id").fetchall()
+        elif user["role"] == "cotizador":
+            rows = database.execute(
+                export_query + " WHERE quotes.request_status!='borrador_solicitud'"
+                " ORDER BY quotes.id"
+            ).fetchall()
         else:
             seller_condition, seller_parameters = seller_scope_sql(user)
             rows = database.execute(
-                export_query + " WHERE " + seller_condition + " ORDER BY quotes.id",
-                seller_parameters,
+                export_query
+                + " WHERE "
+                + seller_condition
+                + " AND (quotes.request_status!='borrador_solicitud'"
+                " OR quotes.owner_id=?)"
+                " ORDER BY quotes.id",
+                [*seller_parameters, user["id"]],
             ).fetchall()
     for quote in rows:
         data = json.loads(quote["data"])

@@ -73,6 +73,103 @@ class PhaseFourTests(unittest.TestCase):
         with client.session_transaction() as current_session:
             return client, current_session["csrf"]
 
+    def test_seller_reviews_draft_and_can_withdraw_before_assignment(self):
+        seller, csrf = self.login()
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """INSERT INTO quote_estimators(user_id)
+                SELECT id FROM users WHERE username='vendedor2'"""
+            )
+        estimator, estimator_csrf = self.login("vendedor2")
+        self.assertIn('name="intent" value="review"', seller.get("/new").text)
+        created = seller.post(
+            "/new",
+            data={
+                "csrf": csrf,
+                "intent": "review",
+                "cliente": "Cliente revisión previa",
+                "descripcion": "Requerimiento preliminar",
+                "tipo_cotizacion": "Comercial",
+                "client_contact_name": "Contacto Cliente",
+                "client_email": "contacto@cliente.cl",
+            },
+        )
+        self.assertEqual(created.status_code, 302)
+        url = created.headers["Location"]
+        quote_id = int(url.rsplit("/", 1)[-1])
+        self.assertIn("Confirmar y enviar a cotización", seller.get(url).text)
+        self.assertNotIn("Cliente revisión previa", estimator.get("/").text)
+        self.assertEqual(estimator.get(url).status_code, 403)
+        self.assertEqual(
+            estimator.post(f"{url}/take", data={"csrf": estimator_csrf}).status_code,
+            409,
+        )
+        edited = seller.post(
+            f"{url}/edit",
+            data={
+                "csrf": csrf,
+                "version": 1,
+                "cliente": "Cliente revisión previa",
+                "descripcion": "Requerimiento corregido",
+                "tipo_cotizacion": "Comercial",
+                "client_contact_name": "Contacto Cliente",
+                "client_email": "contacto@cliente.cl",
+            },
+        )
+        self.assertEqual(edited.status_code, 302)
+        self.assertEqual(
+            seller.post(
+                f"{url}/submission",
+                data={"csrf": csrf, "version": 1, "action": "submit"},
+            ).status_code,
+            409,
+        )
+        attached = seller.post(
+            f"{url}/attachments",
+            data={"csrf": csrf, "file": (BytesIO(b"archivo"), "referencia.pdf")},
+        )
+        self.assertEqual(attached.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            attachment_id = database.execute(
+                "SELECT id FROM quote_attachments WHERE quote_id=?", (quote_id,)
+            ).fetchone()[0]
+            database.execute(
+                "UPDATE quotes SET created_at=? WHERE id=?",
+                ("2020-01-01T00:00:00+00:00", quote_id),
+            )
+        self.assertIn("referencia.pdf", seller.get(url).text)
+        self.assertEqual(
+            seller.post(
+                f"{url}/attachments/{attachment_id}/remove", data={"csrf": csrf}
+            ).status_code,
+            302,
+        )
+        self.assertNotIn("referencia.pdf", seller.get(url).text)
+        for version, action in ((4, "submit"), (5, "withdraw"), (6, "submit")):
+            response = seller.post(
+                f"{url}/submission",
+                data={"csrf": csrf, "version": version, "action": action},
+            )
+            self.assertEqual(response.status_code, 302)
+            if action == "withdraw":
+                self.assertEqual(estimator.get(url).status_code, 403)
+            else:
+                detail = estimator.get(url)
+                self.assertEqual(detail.status_code, 200)
+                self.assertIn("Requerimiento corregido", detail.text)
+                self.assertNotIn("Pendiente de tomar fuera de plazo", detail.text)
+        self.assertEqual(
+            estimator.post(f"{url}/take", data={"csrf": estimator_csrf}).status_code,
+            302,
+        )
+        self.assertEqual(
+            seller.post(
+                f"{url}/submission",
+                data={"csrf": csrf, "version": 7, "action": "withdraw"},
+            ).status_code,
+            409,
+        )
+
     def test_simplified_request_uses_authenticated_seller_and_initial_attachment(self):
         client, token = self.login()
         dashboard = client.get("/dashboard")

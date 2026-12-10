@@ -2,8 +2,12 @@
 {% from 'quote_correction_dialog.html' import correction_trigger, correction_dialog %}
 {% block content %}
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
+{% set is_draft_request = q.request_status == 'borrador_solicitud' %}
+{% set is_intake = is_pending_request or is_draft_request %}
+{% set is_seller_owner = me.role == 'usuario' and q.owner_id == me.id and not q.is_legacy %}
+{% set can_withdraw = is_seller_owner and is_pending_request and not q.estimator_id and q.workflow_status == 'borrador' %}
 {% set is_rejected = q.workflow_status == 'rechazada' %}
-{% set show_record_management = not is_rejected and (me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval))) %}
+{% set show_record_management = not is_draft_request and not is_rejected and (me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval))) %}
 <section class="panel quote-record" data-quote-header>
   <div class="quote-record-heading">
     <div class="quote-record-identity">
@@ -16,7 +20,7 @@
       <span class="pill {{'open' if can_edit else 'lock'}}">{{'Cerrada por rechazo' if is_rejected else 'Edición habilitada' if can_edit else 'Edición bloqueada'}}</span>
       <span class="pill workflow">Solicitud: {{q.request_status_label}}</span>
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
-      {% if q.is_legacy %}<span class="pill workflow">Respaldo del Legado</span>{% elif not is_pending_request %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
+      {% if q.is_legacy %}<span class="pill workflow">Respaldo del Legado</span>{% elif not is_intake %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
       <p class="muted">
         Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>
         {% if q.estimator_id and assignment.at %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>{{assignment_label}}: {{assignment.at|local_datetime}}</span>{% endif %}
@@ -28,16 +32,23 @@
       </p>
     </div>
   </div>
-  {% if can_edit or can_request_correction or (not is_pending_request and items) %}<div class="quote-record-actions">
+  {% if can_edit or can_withdraw or can_request_correction or (not is_intake and items) %}<div class="quote-record-actions">
     <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
-      {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_pending_request else 'Datos generales'}}</a>{% if not is_pending_request %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
+      {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_intake else 'Datos generales'}}</a>{% if not is_intake %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
+      {% if can_withdraw %}
+      <form method="post" action="{{url_for('quotes.change_submission',quote_id=q.id)}}">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <input type="hidden" name="version" value="{{q.version}}">
+        <button class="secondary" name="action" value="withdraw">Volver a borrador</button>
+      </form>
+      {% endif %}
     </div>
     <div class="item-actions" data-action-group="document" aria-label="Acciones de la oferta">
       {% if can_request_correction %}
       {{ correction_trigger(q) }}
       {{ correction_dialog(q, csrf) }}
       {% endif %}
-      {% if not is_pending_request and items %}
+      {% if not is_intake and items %}
         {% if can_download_offer_pdf %}
           <a class="btn" href="{{ url_for('commercial.quote_pdf', quote_id=q.id) }}">Descargar oferta PDF</a>
         {% else %}
@@ -72,6 +83,7 @@
   </div>
   {% endif %}
   </div>{% endif %}
+  {% if not is_draft_request %}
   <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
     <div class="record-section-heading"><h2 id="quote-timeline-heading">Avance de cotización</h2></div>
     {% set milestone_labels = {
@@ -135,9 +147,10 @@
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
   <section class="record-data-section" aria-labelledby="record-data-heading">
-  <div class="record-section-heading"><h2 id="record-data-heading">Ficha técnica</h2><p>Resumen de la solicitud, responsables y condiciones comerciales.</p></div>
-  {% if is_pending_request %}
+  <div class="record-section-heading"><h2 id="record-data-heading">{{'Revisar solicitud' if is_draft_request else 'Ficha técnica'}}</h2>{% if not is_draft_request %}<p>Resumen de la solicitud, responsables y condiciones comerciales.</p>{% endif %}</div>
+  {% if is_intake %}
   <div class="record-facts">
     <section class="record-fact-group" data-record-group="request"><h3>Solicitud</h3><dl><div><dt>Fecha</dt><dd>{{q.d.solicitud|local_date if q.d.solicitud else '—'}}</dd></div><div><dt>Tipo de cotización</dt><dd>{{q.d.tipo_cotizacion or '—'}}</dd></div><div><dt>Vendedor</dt><dd>{{q.d.vendedor or '—'}}</dd></div><div><dt>Cliente</dt><dd>{{q.d.cliente or '—'}}</dd></div></dl></section>
     <section class="record-fact-group" data-record-group="contact"><h3>Contacto</h3><dl><div><dt>Persona de contacto</dt><dd>{{q.client_contact_name or '—'}}</dd></div><div><dt>Correo</dt><dd>{% if q.client_email %}<a href="mailto:{{q.client_email}}">{{q.client_email}}</a>{% else %}—{% endif %}</dd></div><div><dt>Teléfono</dt><dd>{{q.client_phone or '—'}}</dd></div></dl></section>
@@ -193,7 +206,7 @@
 </section>
 {% endif %}
 
-{% if not is_pending_request %}
+{% if not is_intake %}
 <section class="panel">
   <div class="toolbar"><h2>Productos y servicios</h2><b>{{commercial.currency}}</b></div>
   <p class="mobile-scroll-hint">Desplaza horizontalmente para comparar columnas.</p>
@@ -220,10 +233,31 @@
   </section>
   <section class="panel">
     <h2>Adjuntos</h2>
-    {% if me.role!='usuario' %}<form method="post" enctype="multipart/form-data" action="{{url_for('commercial.add_attachment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" required><p><button>Subir archivo</button></p></form>{% endif %}
-    <ul>{% for attachment in attachments %}<li><a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a> <span class="muted">{{attachment.size}} bytes · {{attachment.username}}</span></li>{% else %}<li class="muted">Sin adjuntos.</li>{% endfor %}</ul>
+    {% if me.role!='usuario' or (is_draft_request and is_seller_owner and attachments|length < 5) %}<form method="post" enctype="multipart/form-data" action="{{url_for('commercial.add_attachment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" required><p><button>Subir archivo</button></p></form>{% endif %}
+    <ul>{% for attachment in attachments %}<li>
+      <a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a>
+      <span class="muted">{{attachment.size}} bytes · {{attachment.username}}</span>
+      {% if is_draft_request and is_seller_owner %}
+      <form method="post" action="{{url_for('commercial.remove_draft_attachment',quote_id=q.id,attachment_id=attachment.id)}}">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <button class="secondary" aria-label="Quitar {{attachment.original_name}}">Quitar adjunto</button>
+      </form>
+      {% endif %}
+    </li>{% else %}<li class="muted">Sin adjuntos.</li>{% endfor %}</ul>
   </section>
 </div>
+{% if is_draft_request and is_seller_owner %}
+<section class="panel">
+  <h2>Confirmar envío</h2>
+  <p>Revisa el cliente, el contacto, el requerimiento y los adjuntos. Al confirmar, la solicitud quedará disponible para que un cotizador la tome.</p>
+  <form method="post" action="{{url_for('quotes.change_submission',quote_id=q.id)}}" class="form-actions">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <input type="hidden" name="version" value="{{q.version}}">
+    <a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">Editar solicitud</a>
+    <button name="action" value="submit">Confirmar y enviar a cotización</button>
+  </form>
+</section>
+{% endif %}
 
 <section class="panel">
   <h2>Versiones</h2>

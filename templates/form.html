@@ -3,7 +3,7 @@
 <section class="panel">
   <h1>{{title}}</h1>
   {% if is_request_form %}
-  <p class="muted">Registra lo solicitado por el cliente. La solicitud quedará pendiente para que un cotizador la tome.</p>
+  <p class="muted">{% if me.role == 'usuario' %}Guarda los datos y revisa la solicitud antes de enviarla a cotización.{% else %}Registra lo solicitado por el cliente. La solicitud quedará pendiente para que un cotizador la tome.{% endif %}</p>
   {% else %}
   <p class="muted">Cliente y descripción son obligatorios.</p>
   {% endif %}
@@ -146,7 +146,15 @@
       </div>
     </div>
     {% endif %}
-    <div class="form-actions"><button {{'disabled' if is_request_form and not client_options}}>{{'Registrar solicitud' if is_request_form and not q else 'Guardar cambios'}}</button><a class="btn secondary" href="{{url_for('quotes.index')}}">Cancelar</a></div>
+    <div class="form-actions">
+      {% if is_request_form and not q and me.role == 'usuario' %}
+      <input type="hidden" name="intent" value="review">
+      <button {{'disabled' if not client_options}}>Guardar borrador y revisar</button>
+      {% else %}
+      <button {{'disabled' if is_request_form and not client_options}}>{{'Registrar solicitud' if is_request_form and not q else 'Guardar cambios'}}</button>
+      {% endif %}
+      <a class="btn secondary" href="{{url_for('quotes.detail', quote_id=q.id) if q and q.request_status=='borrador_solicitud' else url_for('quotes.index')}}">Cancelar</a>
+    </div>
   </form>
 </section>
 {% endblock %}

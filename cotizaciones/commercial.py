@@ -32,6 +32,7 @@ from .quotes import (
     CORRECTION_EXISTS_SQL,
     can_access_quote,
     can_download_offer_pdf,
+    can_edit_request_draft,
     can_request_approval,
     can_request_correction,
     editable,
@@ -580,17 +581,60 @@ def add_comment(quote_id):
 @bp.route("/quote/<int:quote_id>/attachments", methods=["POST"])
 @login_required
 def add_attachment(quote_id):
-    _, user = _authorized_quote(quote_id)
-    if user["role"] == "usuario":
+    quote, user = _authorized_quote(quote_id)
+    draft = can_edit_request_draft(quote, user)
+    if user["role"] == "usuario" and not draft:
         abort(403, "El perfil vendedor tiene acceso de solo lectura")
     attachment = store_attachment(request.files.get("file"), required=True)
     try:
         with connection() as database:
+            if draft:
+                _lock_request_draft(database, quote_id, user)
+                count = database.execute(
+                    "SELECT count(*) FROM quote_attachments WHERE quote_id=?",
+                    (quote_id,),
+                ).fetchone()[0]
+                if count >= 5:
+                    abort(400, "Puedes adjuntar hasta 5 archivos")
             insert_attachment(database, quote_id, user["id"], attachment)
+            if draft:
+                snapshot_quote(database, quote_id, user["id"])
     except Exception:
         remove_attachment(attachment)
         raise
     flash("Adjunto cargado")
+    return redirect(url_for("quotes.detail", quote_id=quote_id))
+
+
+def _lock_request_draft(database, quote_id, user):
+    database.execute("BEGIN IMMEDIATE")
+    result = database.execute(
+        """UPDATE quotes SET version=version+1
+        WHERE id=? AND owner_id=? AND request_status='borrador_solicitud'""",
+        (quote_id, user["id"]),
+    )
+    if result.rowcount != 1:
+        abort(409, "La solicitud ya no está en borrador")
+
+
+@bp.post("/quote/<int:quote_id>/attachments/<int:attachment_id>/remove")
+@login_required
+def remove_draft_attachment(quote_id, attachment_id):
+    quote, user = _authorized_quote(quote_id)
+    if not can_edit_request_draft(quote, user):
+        abort(403)
+    with connection() as database:
+        _lock_request_draft(database, quote_id, user)
+        attachment = database.execute(
+            "SELECT * FROM quote_attachments WHERE id=? AND quote_id=?",
+            (attachment_id, quote_id),
+        ).fetchone()
+        if attachment is None:
+            abort(404)
+        database.execute("DELETE FROM quote_attachments WHERE id=?", (attachment_id,))
+        snapshot_quote(database, quote_id, user["id"])
+    remove_attachment(attachment)
+    flash("Adjunto quitado del borrador")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 

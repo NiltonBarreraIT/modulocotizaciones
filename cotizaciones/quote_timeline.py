@@ -92,6 +92,9 @@ def build_quote_timeline(rows, request_status, workflow_status):
             }
         resets_review = action in REVIEW_RESET_ACTIONS
         milestone = AUDIT_MILESTONES.get(action)
+        if action == "enviar_solicitud":
+            events.pop("received", None)
+            milestone = "received"
         if action == "editar":
             before = json.loads(row["before"] or "{}")
             after = json.loads(row["after"] or "{}")

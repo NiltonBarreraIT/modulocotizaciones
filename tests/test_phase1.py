@@ -99,6 +99,7 @@ class PhaseOneTests(unittest.TestCase):
                 "029_user_active",
                 "030_commercial_delivery_location",
                 "031_quote_alert_reads",
+                "032_request_submission",
             ],
         )
 

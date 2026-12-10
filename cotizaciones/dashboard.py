@@ -150,6 +150,11 @@ def dashboard():
     today = local_today()
     global_enriched = []
     for row in quotes:
+        if row["request_status"] == "borrador_solicitud" and (
+            user["role"] == "cotizador"
+            or (user["role"] == "usuario" and row["owner_id"] != user["id"])
+        ):
+            continue
         quote = dict(row) | {"d": json.loads(row["data"])}
         enriched_quote = quote | quote_timing(quote)
         target_date = enriched_quote["target_date"]
@@ -196,6 +201,7 @@ def dashboard():
         row
         for row in enriched
         if row["commercial_year"] == selected_year
+        and row["request_status"] != "borrador_solicitud"
         and row["d"].get("estado") != "Anulada"
     ]
     status_counts = Counter(
