@@ -347,6 +347,9 @@ class PhaseTwoTests(unittest.TestCase):
         self.assertEqual(numbers[first_id], "ITS-SOL-001082")
         self.assertEqual(numbers[second_id], "ITS-SOL-001083")
         self.assertEqual(numbers[third_id], "ITS-SOL-001084")
+        listing = client.get("/?q=ITS-LEG-001081").get_data(as_text=True)
+        self.assertIn("<th>Fecha de cotización</th>", listing)
+        self.assertIn("<td>02-11-2026</td>", listing)
 
     def test_reimport_reconciles_number_from_column_c(self):
         client, token = self.login("admin", "AdminPassword123!")
