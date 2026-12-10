@@ -179,6 +179,36 @@ class PhaseFourTests(unittest.TestCase):
         self.assertEqual(estimator.get(url).status_code, 403)
         self.assertIn("Confirmar y enviar a cotización", seller.get(url).text)
         self.assertIn("Requerimiento corregido", seller.get(url).text)
+        self.assertEqual(
+            seller.post(
+                f"{url}/submission",
+                data={"csrf": csrf, "version": 8, "action": "submit"},
+            ).status_code,
+            302,
+        )
+        self.assertEqual(
+            estimator.post(f"{url}/take", data={"csrf": estimator_csrf}).status_code,
+            302,
+        )
+        general = estimator.post(
+            f"{url}/edit",
+            data={
+                "csrf": estimator_csrf,
+                "version": 9,
+                "cliente": "Cliente revisión previa",
+                "descripcion": "Datos generales completados por el cotizador",
+                "tipo_cotizacion": "Comercial",
+            },
+        )
+        self.assertEqual(general.status_code, 302)
+        self.assertNotIn("Volver a borrador", estimator.get(url).text)
+        self.assertEqual(
+            estimator.post(
+                f"{url}/submission",
+                data={"csrf": estimator_csrf, "version": 10, "action": "withdraw"},
+            ).status_code,
+            403,
+        )
 
     def test_simplified_request_uses_authenticated_seller_and_initial_attachment(self):
         client, token = self.login()

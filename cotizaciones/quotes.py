@@ -117,16 +117,26 @@ def editable(quote, user):
     return False
 
 
-def can_return_request_to_draft(quote, user):
+def can_return_request_to_draft(database, quote, user):
     if is_legacy_quote(quote) or quote["workflow_status"] != "borrador":
         return False
     if quote["request_status"] == "pendiente_asignacion" and not quote["estimator_id"]:
-        return quote["owner_id"] == user["id"]
-    if quote["request_status"] in ACTIVE_DUE_STATUSES and quote["estimator_id"]:
-        return user["role"] == "admin" or (
+        allowed = quote["owner_id"] == user["id"]
+    elif quote["request_status"] in ACTIVE_DUE_STATUSES and quote["estimator_id"]:
+        allowed = user["role"] == "admin" or (
             user["role"] == "cotizador" and quote["estimator_id"] == user["id"]
         )
-    return False
+    else:
+        return False
+    if not allowed:
+        return False
+    milestone = database.execute(
+        """SELECT action FROM audit WHERE quote_id=? AND action IN
+            ('editar_datos_comerciales','editar_comercial','retirar_solicitud')
+        ORDER BY id DESC LIMIT 1""",
+        (quote["id"],),
+    ).fetchone()
+    return milestone is None or milestone["action"] == "retirar_solicitud"
 
 
 def can_request_approval(quote, user):
@@ -1296,6 +1306,7 @@ def detail(quote_id):
             if user["role"] == "admin"
             else []
         )
+        can_withdraw = can_return_request_to_draft(database, quote, user)
     milestones, durations, assignment = build_quote_timeline(
         timeline_rows, quote["request_status"], quote["workflow_status"]
     )
@@ -1316,7 +1327,7 @@ def detail(quote_id):
             assignment["action"], "Responsable desde"
         ),
         can_edit=editable(quote, user) or can_edit_request_draft(quote, user),
-        can_withdraw=can_return_request_to_draft(quote, user),
+        can_withdraw=can_withdraw,
         can_request_correction=can_request_correction(quote, user),
         can_download_offer_pdf=can_download_offer_pdf(quote, user),
         can_request_approval=can_request_approval(quote, user),
@@ -1464,7 +1475,7 @@ def change_submission(quote_id):
         allowed = (
             can_edit_request_draft(quote, user)
             if submitting
-            else can_return_request_to_draft(quote, user)
+            else can_return_request_to_draft(database, quote, user)
         )
         if not allowed:
             abort(403)
