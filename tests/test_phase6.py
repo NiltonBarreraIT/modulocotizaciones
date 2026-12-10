@@ -149,7 +149,24 @@ class PhaseSixTests(unittest.TestCase):
             )
             self.assertEqual(other.get(url).status_code, 200)
             self.assertIn(f'href="{url}"', estimator.get("/").text)
-            self.assertIn("Volver a borrador", creator.get(url).text)
+            confirmed = creator.get(url).text
+            self.assertIn("Volver a borrador", confirmed)
+            self.assertNotIn("Editar solicitud", confirmed)
+            self.assertEqual(admin.get(f"{url}/edit").status_code, 403)
+            self.assertEqual(
+                estimator.post(
+                    f"{url}/take", data={"csrf": estimator_token}
+                ).status_code,
+                302,
+            )
+            self.assertEqual(
+                admin.post(
+                    f"{url}/submission",
+                    data={"csrf": admin_token, "action": "withdraw", "version": 2},
+                ).status_code,
+                302,
+            )
+            self.assertIn("Confirmar y enviar a cotización", creator.get(url).text)
 
     def test_comment_alerts_group_by_quote_and_are_read_per_recipient(self):
         quote_id, seller, seller_token, estimator, estimator_token = (

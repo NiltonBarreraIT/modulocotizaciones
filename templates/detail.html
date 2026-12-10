@@ -5,7 +5,6 @@
 {% set is_draft_request = q.request_status == 'borrador_solicitud' %}
 {% set is_intake = is_pending_request or is_draft_request %}
 {% set is_creator = q.owner_id == me.id and not q.is_legacy %}
-{% set can_withdraw = is_creator and is_pending_request and not q.estimator_id and q.workflow_status == 'borrador' %}
 {% set is_rejected = q.workflow_status == 'rechazada' %}
 {% set show_record_management = not is_draft_request and not is_rejected and (me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval))) %}
 <section class="panel quote-record" data-quote-header>

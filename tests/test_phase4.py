@@ -167,8 +167,18 @@ class PhaseFourTests(unittest.TestCase):
                 f"{url}/submission",
                 data={"csrf": csrf, "version": 7, "action": "withdraw"},
             ).status_code,
-            409,
+            403,
         )
+        self.assertNotIn("Volver a borrador", seller.get(url).text)
+        self.assertIn("Volver a borrador", estimator.get(url).text)
+        returned = estimator.post(
+            f"{url}/submission",
+            data={"csrf": estimator_csrf, "version": 7, "action": "withdraw"},
+        )
+        self.assertEqual(returned.status_code, 302)
+        self.assertEqual(estimator.get(url).status_code, 403)
+        self.assertIn("Confirmar y enviar a cotización", seller.get(url).text)
+        self.assertIn("Requerimiento corregido", seller.get(url).text)
 
     def test_simplified_request_uses_authenticated_seller_and_initial_attachment(self):
         client, token = self.login()

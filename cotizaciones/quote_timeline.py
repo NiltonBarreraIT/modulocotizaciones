@@ -72,6 +72,14 @@ def build_quote_timeline(rows, request_status, workflow_status):
     imported = False
     for position, row in enumerate(rows):
         action = row["action"]
+        if action == "retirar_solicitud":
+            events.clear()
+            first_detail = None
+            assignment = None
+            reassignments.clear()
+            unrecorded.intersection_update({"received"})
+            legacy_edit = False
+            continue
         legacy_edit |= action == "editar"
         imported |= action == "importar"
         if action in {"tomar_solicitud", "reasignar_solicitud"}:

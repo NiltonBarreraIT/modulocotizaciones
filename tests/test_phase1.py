@@ -436,7 +436,7 @@ class PhaseOneTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(reset_profile["must_change_password"], 1)
 
-    def test_edit_window_expires_for_owner_but_not_admin(self):
+    def test_pending_request_blocks_editing_until_taken(self):
         owner, owner_csrf = self.login("user1", "UserPassword123!")
         response = owner.post(
             "/new",
@@ -457,6 +457,12 @@ class PhaseOneTests(unittest.TestCase):
 
         self.assertEqual(owner.get(f"/quote/{quote_id}/edit").status_code, 403)
         admin, _ = self.login("admin", "AdminPassword123!")
+        self.assertEqual(admin.get(f"/quote/{quote_id}/edit").status_code, 403)
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE quotes SET request_status='en_cotizacion' WHERE id=?",
+                (quote_id,),
+            )
         self.assertEqual(admin.get(f"/quote/{quote_id}/edit").status_code, 200)
 
 

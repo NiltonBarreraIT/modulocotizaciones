@@ -99,7 +99,8 @@ def can_edit_request_draft(quote, user):
 
 def editable(quote, user):
     if (
-        quote["request_status"] in ("borrador_solicitud", "entregada")
+        quote["request_status"]
+        in ("borrador_solicitud", "pendiente_asignacion", "entregada")
         or quote["workflow_status"] == "rechazada"
         or (
             is_legacy_quote(quote)
@@ -113,6 +114,18 @@ def editable(quote, user):
         return False
     if user["role"] == "cotizador":
         return quote["estimator_id"] == user["id"]
+    return False
+
+
+def can_return_request_to_draft(quote, user):
+    if is_legacy_quote(quote) or quote["workflow_status"] != "borrador":
+        return False
+    if quote["request_status"] == "pendiente_asignacion" and not quote["estimator_id"]:
+        return quote["owner_id"] == user["id"]
+    if quote["request_status"] in ACTIVE_DUE_STATUSES and quote["estimator_id"]:
+        return user["role"] == "admin" or (
+            user["role"] == "cotizador" and quote["estimator_id"] == user["id"]
+        )
     return False
 
 
@@ -1232,7 +1245,7 @@ def detail(quote_id):
                            THEN audit.after END AS after
             FROM audit LEFT JOIN users ON users.id=audit.user_id
             WHERE audit.quote_id=? AND audit.action IN (
-                'crear_solicitud','enviar_solicitud','importar',
+                'crear_solicitud','enviar_solicitud','retirar_solicitud','importar',
                 'tomar_solicitud','reasignar_solicitud',
                 'editar','editar_solicitud','editar_datos_comerciales',
                 'guardar_datos_comerciales','editar_comercial','flujo',
@@ -1303,6 +1316,7 @@ def detail(quote_id):
             assignment["action"], "Responsable desde"
         ),
         can_edit=editable(quote, user) or can_edit_request_draft(quote, user),
+        can_withdraw=can_return_request_to_draft(quote, user),
         can_request_correction=can_request_correction(quote, user),
         can_download_offer_pdf=can_download_offer_pdf(quote, user),
         can_request_approval=can_request_approval(quote, user),
@@ -1431,16 +1445,14 @@ def update_commercial_status(quote_id):
 def change_submission(quote_id):
     user = current_user()
     action = request.form.get("action")
-    states = {
-        "submit": ("borrador_solicitud", "pendiente_asignacion", "enviar_solicitud"),
-        "withdraw": ("pendiente_asignacion", "borrador_solicitud", "retirar_solicitud"),
-    }
-    if action not in states:
+    if action not in ("submit", "withdraw"):
         abort(400)
     version = request.form.get("version", type=int)
     if version is None:
         abort(400)
-    previous, target, event = states[action]
+    submitting = action == "submit"
+    target = "pendiente_asignacion" if submitting else "borrador_solicitud"
+    event = "enviar_solicitud" if submitting else "retirar_solicitud"
     timestamp = iso()
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
@@ -1449,16 +1461,23 @@ def change_submission(quote_id):
         ).fetchone()
         if not quote:
             abort(404)
-        if quote["owner_id"] != user["id"] or is_legacy_quote(quote):
+        allowed = (
+            can_edit_request_draft(quote, user)
+            if submitting
+            else can_return_request_to_draft(quote, user)
+        )
+        if not allowed:
             abort(403)
+        previous = quote["request_status"]
         updated = database.execute(
             """UPDATE quotes
-            SET request_status=?,request_submitted_at=?,version=version+1
-            WHERE id=? AND request_status=? AND estimator_id IS NULL
+            SET request_status=?,request_submitted_at=?,version=version+1,
+                estimator_id=NULL,taken_at=NULL
+            WHERE id=? AND request_status=?
                 AND workflow_status='borrador' AND version=?""",
             (
                 target,
-                timestamp if action == "submit" else None,
+                timestamp if submitting else None,
                 quote_id,
                 previous,
                 version,
@@ -1484,7 +1503,9 @@ def change_submission(quote_id):
         if action == "submit"
         else "Solicitud devuelta a borrador"
     )
-    return redirect(url_for("quotes.detail", quote_id=quote_id))
+    if submitting or quote["owner_id"] == user["id"]:
+        return redirect(url_for("quotes.detail", quote_id=quote_id))
+    return redirect(url_for("quotes.index"))
 
 
 @bp.route("/quote/<int:quote_id>/reassign", methods=["POST"])
