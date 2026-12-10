@@ -161,16 +161,14 @@
   </section>
 </section>
 
-{% set can_manage_offer = not is_rejected and me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
+{% set can_deliver_offer = not is_rejected and not q.has_requested_correction and me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
 {% set can_answer_information = q.request_status=='requiere_informacion' and me.role=='admin' %}
-{% if can_manage_offer or can_answer_information or deliveries %}
+{% if can_deliver_offer or can_answer_information or deliveries %}
 <section class="panel offer-flow-panel">
-  {% if can_manage_offer or can_answer_information %}
+  {% if can_deliver_offer or can_answer_information %}
   <div class="record-section-heading"><h2>Flujo de oferta comercial</h2></div>
   {% endif %}
-  {% if can_manage_offer %}
-  <div class="compare">
-    {% if not q.has_requested_correction %}
+  {% if can_deliver_offer %}
     <form method="post" enctype="multipart/form-data" action="{{url_for('commercial.deliver_offer',quote_id=q.id)}}">
       <input type="hidden" name="csrf" value="{{csrf}}">
       <label for="offer-file">Oferta comercial terminada</label>
@@ -179,14 +177,6 @@
       <textarea id="delivery-comment" name="body" rows="3" maxlength="2000"></textarea>
       <p><button>Entregar oferta al vendedor</button></p>
     </form>
-    {% endif %}
-    <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}">
-      <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="need_info">
-      <label for="information-request">Información que falta</label>
-      <textarea id="information-request" name="body" rows="5" maxlength="2000" required></textarea>
-      <p><button class="secondary">Solicitar información</button></p>
-    </form>
-  </div>
   {% elif can_answer_information %}
   <p class="muted">El cotizador necesita información adicional. Responde aquí para devolver la solicitud a cotización.</p>
   <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}">
@@ -197,7 +187,7 @@
   </form>
   {% endif %}
   {% if deliveries %}
-  {% if can_manage_offer or can_answer_information %}<h3>Entregas realizadas</h3>{% else %}<h2>Entregas realizadas</h2>{% endif %}
+  {% if can_deliver_offer or can_answer_information %}<h3>Entregas realizadas</h3>{% else %}<h2>Entregas realizadas</h2>{% endif %}
   <div class="scroll"><table><thead><tr><th>Fecha</th><th>Cotizador</th><th>Archivo</th></tr></thead><tbody>{% for delivery in deliveries %}<tr><td>{{delivery.delivered_at|local_datetime}}</td><td>{{delivery.username}}</td><td><a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=delivery.attachment_id)}}">{{delivery.original_name}}</a></td></tr>{% endfor %}</tbody></table></div>
   {% endif %}
 </section>

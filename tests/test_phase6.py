@@ -325,6 +325,11 @@ class PhaseSixTests(unittest.TestCase):
         estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
+        self.assertNotIn("Información que falta", estimator_detail)
+        self.assertNotIn("Solicitar información", estimator_detail)
+        self.assertIn('id="comentarios-internos"', estimator_detail)
+        self.assertIn("Corregir plazo de entrega a seis semanas.", estimator_detail)
+        self.assertIn("Corrección solicitada", estimator_detail)
         self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 200)
         self.assertEqual(
             estimator.get(f"/quote/{quote_id}/commercial").status_code,
