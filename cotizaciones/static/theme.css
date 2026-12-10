@@ -1368,8 +1368,10 @@ tbody tr:hover td {
 .profile-menu summary {min-height:44px;padding:10px 12px;cursor:pointer;font-weight:600}
 .profile-menu-panel {position:absolute;z-index:20;right:0;display:grid;gap:var(--space-3);min-width:210px;padding:var(--space-4);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;color:var(--color-ink);box-shadow:0 12px 28px rgba(7,51,77,.18)}
 .profile-menu-panel form,.profile-menu-panel button {width:100%;margin:0}
-header .profile-menu-panel button.secondary {border-color:var(--its-border-strong);background:var(--its-surface-active);color:var(--its-navy)}
-header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:var(--its-cyan);background:#ccecf8;color:var(--its-navy)}
+header .profile-menu-panel button.secondary,
+header .deadline-alert-actions button.secondary {border-color:var(--its-border-strong);background:var(--its-surface-active);color:var(--its-navy)}
+header .profile-menu-panel button.secondary:hover:not(:disabled),
+header .deadline-alert-actions button.secondary:hover:not(:disabled) {border-color:var(--its-cyan);background:#ccecf8;color:var(--its-navy)}
 .catalogs-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}
 .catalog-panel {min-width:0;margin-bottom:0}
 .catalog-panel>.scroll {overflow:visible}

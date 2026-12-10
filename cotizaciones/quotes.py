@@ -414,7 +414,7 @@ def deadline_alerts(database, user):
             if status == "pendiente_asignacion" and quote["estimator_id"] is None:
                 alert.update(reason="Solicitud disponible", take=True)
             elif status == "en_correccion":
-                alert["reason"] = "Corrección solicitada"
+                alert["reason"] = "Corrección pendiente"
             elif status == "en_cotizacion":
                 last_event = database.execute(
                     """SELECT action FROM audit WHERE quote_id=? AND at>=?
@@ -471,6 +471,7 @@ def read_quote_alert(audit_id):
             ON CONFLICT(user_id,audit_id) DO NOTHING""",
             [(user["id"], row["notice_id"]) for row in notices],
         )
+    flash("Avisos marcados como leídos")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 

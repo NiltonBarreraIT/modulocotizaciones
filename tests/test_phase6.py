@@ -330,6 +330,20 @@ class PhaseSixTests(unittest.TestCase):
         self.assertIn('id="comentarios-internos"', estimator_detail)
         self.assertIn("Corregir plazo de entrega a seis semanas.", estimator_detail)
         self.assertIn("Corrección solicitada", estimator_detail)
+        with self.app.app_context(), connection() as database:
+            correction_event_id = database.execute(
+                """SELECT MAX(id) FROM audit
+                WHERE quote_id=? AND action='solicitar_correccion'""",
+                (quote_id,),
+            ).fetchone()[0]
+        read_correction_url = f"/alerts/{correction_event_id}/read"
+        self.assertIn(f'action="{read_correction_url}"', estimator_detail)
+        read_correction = estimator.post(
+            read_correction_url, data={"csrf": estimator_token}, follow_redirects=True
+        )
+        self.assertIn("Avisos marcados como leídos", read_correction.text)
+        self.assertNotIn(f'action="{read_correction_url}"', read_correction.text)
+        self.assertIn("Corrección pendiente", read_correction.text)
         self.assertEqual(estimator.get(f"/quote/{quote_id}/edit").status_code, 200)
         self.assertEqual(
             estimator.get(f"/quote/{quote_id}/commercial").status_code,
