@@ -27,6 +27,7 @@ TABLES = (
     "password_reset_requests",
     "quotes",
     "audit",
+    "quote_alert_reads",
     "import_batches",
     "quote_estimators",
     "quote_commercial",

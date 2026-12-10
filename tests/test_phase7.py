@@ -305,13 +305,17 @@ class PhaseSevenTests(unittest.TestCase):
             self.assertIn("Atrasada ·", alerts)
             self.assertIn("Por vencer ·", alerts)
 
-        overdue = admin.get("/?timing=atrasadas").get_data(as_text=True)
+        overdue = (
+            admin.get("/?timing=atrasadas").get_data(as_text=True).split("<main", 1)[1]
+        )
         self.assertIn("Pendiente atrasada", overdue)
         self.assertIn("Cotización atrasada", overdue)
         self.assertNotIn("Solicitud vigente", overdue)
         self.assertIn("Atrasada", overdue)
 
-        estimator_filter = admin.get("/?cotizador=jean").get_data(as_text=True)
+        estimator_filter = (
+            admin.get("/?cotizador=jean").get_data(as_text=True).split("<main", 1)[1]
+        )
         self.assertIn("Cotización atrasada", estimator_filter)
         self.assertNotIn("Solicitud vigente", estimator_filter)
 

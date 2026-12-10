@@ -224,7 +224,7 @@
 
 <div class="compare" data-action-group="secondary">
   <section class="panel">
-    <h2>Comentarios internos</h2>
+    <h2 id="comentarios-internos">Comentarios internos</h2>
     <form method="post" action="{{url_for('commercial.add_comment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><textarea name="body" rows="3" maxlength="2000" required placeholder="Agregar comentario"></textarea><p><button>Comentar</button></p></form>
     {% for comment in comments %}<div class="comment"><b>{{comment.username or 'Sistema'}}</b> <span class="muted">{{comment.created_at|local_datetime}}</span><div>{{comment.body}}</div></div>{% else %}<p class="muted">Sin comentarios.</p>{% endfor %}
   </section>

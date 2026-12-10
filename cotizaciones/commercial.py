@@ -554,12 +554,24 @@ def add_comment(quote_id):
     body = request.form.get("body", "").strip()
     if not body:
         abort(400, "El comentario no puede estar vacío")
+    timestamp = iso()
     with connection() as database:
         database.execute(
             """INSERT INTO quote_comments(
             quote_id,user_id,body,created_at
             ) VALUES(?,?,?,?)""",
-            (quote_id, user["id"], body[:2000], iso()),
+            (quote_id, user["id"], body[:2000], timestamp),
+        )
+        database.execute(
+            """INSERT INTO audit(quote_id,user_id,action,at,after)
+            VALUES(?,?,?,?,?)""",
+            (
+                quote_id,
+                user["id"],
+                "comentar_cotizacion",
+                timestamp,
+                json.dumps({"author_role": user["role"]}),
+            ),
         )
     flash("Comentario agregado")
     return redirect(url_for("quotes.detail", quote_id=quote_id))

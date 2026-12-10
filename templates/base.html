@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261209-responsible-suggestions')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261209-role-alerts')}}">
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -31,20 +31,46 @@
             <a href="{{url_for('quotes.export')}}">Exportar</a>
           {% endif %}
           <details class="deadline-alerts">
-            <summary aria-label="Alertas de plazo ({{deadline_alerts|length}})">
+            <summary aria-label="Alertas ({{deadline_alerts|length}})">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
               {% if deadline_alerts %}<span class="nav-badge">{{deadline_alerts|length}}</span>{% endif %}
             </summary>
             <div class="deadline-alerts-panel">
-              <h2>Alertas de plazo</h2>
+              <h2>Alertas</h2>
               <ul>
                 {% for alert in deadline_alerts %}
-                <li><a href="{{url_for('quotes.detail',quote_id=alert.id)}}">
-                  <strong>{{alert.number}}</strong>
-                  <span>{{'Atrasada' if alert.is_overdue else 'Por vencer'}} · {% if alert.target_at %}Tomar antes del {{alert.target_at.isoformat()|local_datetime}}{% else %}Entrega {{alert.target_date|local_date}}{% endif %}</span>
-                </a></li>
+                <li>
+                  <a href="{{url_for('quotes.detail',quote_id=alert.id)}}">
+                    <strong>{{alert.client or alert.number}}</strong>
+                    {% if alert.client %}<span>{{alert.number}}</span>{% endif %}
+                    {% if alert.reason and alert.reason not in alert.notices %}<span>{{alert.reason}}</span>{% endif %}
+                    {% if alert.has_deadline %}<span class="{{'alert-overdue' if alert.is_overdue else 'alert-due-soon'}}">{{'Atrasada' if alert.is_overdue else 'Por vencer'}} · {% if alert.target_at %}Tomar antes del {{alert.target_at.isoformat()|local_datetime}}{% else %}Entrega {{alert.target_date|local_date}}{% endif %}</span>{% endif %}
+                  </a>
+                  {% for label, notice in alert.notices.items() %}
+                  <p class="deadline-alert-notice">{{label}}{% if notice.count > 1 %} ({{notice.count}}){% endif %} · {{notice.actor}}</p>
+                  {% endfor %}
+                  {% if alert.take or alert.notice_id or alert.action_label != 'Ver solicitud' %}
+                  <div class="deadline-alert-actions">
+                    {% if alert.take %}
+                    <form method="post" action="{{url_for('quotes.take_request',quote_id=alert.id)}}">
+                      <input type="hidden" name="csrf" value="{{csrf}}">
+                      <button type="submit" class="secondary">Tomar solicitud</button>
+                    </form>
+                    {% elif alert.action_label != 'Ver solicitud' %}
+                    <a class="btn secondary" href="{{alert.url}}">{{alert.action_label}}</a>
+                    {% endif %}
+                    {% if alert.comment_url %}<a class="btn secondary" href="{{alert.comment_url}}">Ver comentarios</a>{% endif %}
+                    {% if alert.notice_id %}
+                    <form method="post" action="{{url_for('quotes.read_quote_alert',audit_id=alert.notice_id)}}">
+                      <input type="hidden" name="csrf" value="{{csrf}}">
+                      <button type="submit" class="secondary">Marcar como leída</button>
+                    </form>
+                    {% endif %}
+                  </div>
+                  {% endif %}
+                </li>
                 {% else %}
-                <li>Sin solicitudes atrasadas ni por vencer.</li>
+                <li>Sin alertas pendientes.</li>
                 {% endfor %}
               </ul>
             </div>

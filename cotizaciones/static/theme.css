@@ -1359,6 +1359,12 @@ tbody tr:hover td {
 .deadline-alerts-panel li + li {border-top:1px solid var(--its-border)}
 .deadline-alerts-panel a strong {color:inherit;font-size:inherit}
 .deadline-alerts-panel a span {font-size:.8125rem}
+.deadline-alerts-panel .alert-overdue {color:var(--color-danger)}
+.deadline-alerts-panel .alert-due-soon {color:var(--color-warning)}
+.deadline-alert-actions {display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
+.deadline-alert-actions form {margin:0}
+.deadline-alert-notice {margin:0 0 8px;font-size:.8125rem}
+.app-navigation .deadline-alert-actions .btn,.deadline-alert-actions button {padding:6px 10px;font-size:.8125rem}
 .profile-menu summary {min-height:44px;padding:10px 12px;cursor:pointer;font-weight:600}
 .profile-menu-panel {position:absolute;z-index:20;right:0;display:grid;gap:var(--space-3);min-width:210px;padding:var(--space-4);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;color:var(--color-ink);box-shadow:0 12px 28px rgba(7,51,77,.18)}
 .profile-menu-panel form,.profile-menu-panel button {width:100%;margin:0}

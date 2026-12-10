@@ -99,6 +99,52 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(taken.status_code, 302)
         return quote_id, seller, seller_token, estimator, estimator_token
 
+    def test_comment_alerts_group_by_quote_and_are_read_per_recipient(self):
+        quote_id, seller, seller_token, estimator, estimator_token = (
+            self.create_and_take_request()
+        )
+        admin, admin_token = self.login("admin", "AdminPassword123!")
+        quote_url = f"/quote/{quote_id}"
+        for body in ("Primer comentario", "Segundo comentario"):
+            response = seller.post(
+                f"{quote_url}/comments", data={"csrf": seller_token, "body": body}
+            )
+            self.assertEqual(response.status_code, 302)
+        self.assertNotIn("Comentario interno (2)", seller.get("/").text)
+        for recipient in (admin, estimator):
+            self.assertIn("Comentario interno (2) · vendedor", recipient.get("/").text)
+            self.assertIn(
+                f'href="{quote_url}#comentarios-internos"', recipient.get("/").text
+            )
+        with self.app.app_context(), connection() as database:
+            event = database.execute(
+                """SELECT MAX(id) FROM audit
+                WHERE quote_id=? AND action='comentar_cotizacion'""",
+                (quote_id,),
+            ).fetchone()[0]
+        self.assertEqual(
+            seller.post(
+                f"/alerts/{event}/read", data={"csrf": seller_token}
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            estimator.post(
+                f"/alerts/{event}/read", data={"csrf": estimator_token}
+            ).status_code,
+            302,
+        )
+        self.assertNotIn("Comentario interno ·", estimator.get("/").text)
+        self.assertNotIn("Comentario interno (2)", estimator.get("/").text)
+        self.assertIn("Comentario interno (2)", admin.get("/").text)
+        for author, token in ((admin, admin_token), (estimator, estimator_token)):
+            response = author.post(
+                f"{quote_url}/comments",
+                data={"csrf": token, "body": "Respuesta al vendedor"},
+            )
+            self.assertEqual(response.status_code, 302)
+        self.assertIn("Comentario interno (2) · jean", seller.get("/").text)
+
     def test_information_delivery_and_correction_cycle(self):
         quote_id, seller, seller_token, estimator, estimator_token = (
             self.create_and_take_request()
@@ -123,6 +169,9 @@ class PhaseSixTests(unittest.TestCase):
         )
         self.assertEqual(information.status_code, 302)
         admin, admin_token = self.login("admin", "AdminPassword123!")
+        admin_alerts = admin.get("/").get_data(as_text=True)
+        self.assertIn("Información solicitada", admin_alerts)
+        self.assertIn(f'href="/quote/{quote_id}#information-response"', admin_alerts)
         response = admin.post(
             f"/quote/{quote_id}/request-workflow",
             data={
@@ -132,6 +181,9 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
+        estimator_alerts = estimator.get("/").get_data(as_text=True)
+        self.assertIn("Información recibida", estimator_alerts)
+        self.assertIn(f'href="/quote/{quote_id}/commercial"', estimator_alerts)
 
         invalid = estimator.post(
             f"/quote/{quote_id}/deliver",
@@ -208,6 +260,23 @@ class PhaseSixTests(unittest.TestCase):
         )
 
         seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Oferta lista para el vendedor", seller_detail)
+        with self.app.app_context(), connection() as database:
+            delivery_event_id = database.execute(
+                """SELECT MAX(id) FROM audit
+                WHERE quote_id=? AND action='entregar_oferta'""",
+                (quote_id,),
+            ).fetchone()[0]
+        read_url = f"/alerts/{delivery_event_id}/read"
+        self.assertIn(f'action="{read_url}"', seller_detail)
+        self.assertEqual(
+            admin.post(read_url, data={"csrf": admin_token}).status_code, 302
+        )
+        self.assertEqual(
+            seller.post(read_url, data={"csrf": seller_token}).status_code, 302
+        )
+        seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn(f'action="{read_url}"', seller_detail)
         self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_detail)
         self.assertIn(f'class="btn" href="{pdf_url}"', seller_detail)
         self.assertNotIn("La oferta está disponible para descarga.", seller_detail)
