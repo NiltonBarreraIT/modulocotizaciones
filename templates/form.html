@@ -119,6 +119,8 @@
         <label for="{{key}}">{{label}}</label>
         {% if key == 'vendedor' %}
           <input id="{{key}}" type="text" value="{{values.get(key,'')}}" readonly>
+        {% elif key in ['deteccion','levantamiento','propuesta'] %}
+          <input id="{{key}}" name="{{key}}" type="text" list="technical-responsibles" autocomplete="off" value="{{values.get(key,'')}}">
         {% elif kind=='textarea' %}
           <textarea id="{{key}}" name="{{key}}" rows="3" {{'required' if key in ['cliente','descripcion'] else ''}}>{{values.get(key,'')}}</textarea>
         {% elif key in ['area','fabrica'] %}
@@ -134,6 +136,9 @@
       </div>
       {% endfor %}
     </div>
+    <datalist id="technical-responsibles">
+      {% for responsible in technical_responsibles %}<option value="{{responsible.display_name}}"></option>{% endfor %}
+    </datalist>
     <div class="grid" style="margin-top:17px">
       <div>
         <label for="due-date">Fecha límite de entrega (opcional)</label>

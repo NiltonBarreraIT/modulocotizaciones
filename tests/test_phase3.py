@@ -561,6 +561,18 @@ class PhaseThreeTests(unittest.TestCase):
         quote_id = self.create_quote(seller, seller_token)
         self.assign_estimator(quote_id)
         estimator, token = self.login("estimator")
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE users SET is_active=0 WHERE id=?", (self.user_ids["user2"],)
+            )
+        form = estimator.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
+        for field in ("deteccion", "levantamiento", "propuesta"):
+            self.assertIn(
+                f'name="{field}" type="text" list="technical-responsibles"', form
+            )
+        self.assertIn('<option value="Ana Comercial">', form)
+        self.assertIn('<option value="estimator">', form)
+        self.assertNotIn('<option value="Segundo Vendedor">', form)
 
         response = estimator.post(
             f"/quote/{quote_id}/edit",

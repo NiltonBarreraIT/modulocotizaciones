@@ -1433,6 +1433,16 @@ def edit(quote_id):
         flash("Cotización actualizada")
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     catalogs = active_catalog_options()
+    is_request_form = quote["request_status"] == "pendiente_asignacion"
+    technical_responsibles = []
+    if not is_request_form:
+        with connection() as database:
+            technical_responsibles = database.execute(
+                """SELECT DISTINCT
+                    COALESCE(NULLIF(trim(first_name || ' ' || last_name), ''),
+                        username) AS display_name
+                FROM users WHERE is_active=1 ORDER BY display_name"""
+            ).fetchall()
     return render_template(
         "form.html",
         q=load_quote(quote),
@@ -1445,7 +1455,8 @@ def edit(quote_id):
         },
         title="Editar " + quote["number"],
         fields=[FIELDS_BY_KEY[key] for key in GENERAL_EDIT_FIELD_ORDER],
-        is_request_form=quote["request_status"] == "pendiente_asignacion",
+        is_request_form=is_request_form,
+        technical_responsibles=technical_responsibles,
         catalogs=catalogs,
         client_options=request_clients(user, quote["client_id"]),
         quote_types=catalogs["tipo_cotizacion"],
