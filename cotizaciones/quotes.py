@@ -38,6 +38,7 @@ from .db import connection, iso, now
 from .deadlines import (
     ACTIVE_DUE_STATUSES,
     assignment_cutoff,
+    delivery_compliance,
     local_today,
     overdue_sql_condition,
     overdue_sql_parameters,
@@ -1058,6 +1059,25 @@ def index():
             (SELECT delivered_at FROM quote_deliveries
              WHERE quote_deliveries.quote_id=quotes.id
              ORDER BY quote_deliveries.id DESC LIMIT 1) AS latest_delivery_at,
+            CASE WHEN quotes.request_status='entregada' THEN (
+                SELECT MIN(delivered_at) FROM quote_deliveries
+                WHERE quote_deliveries.quote_id=quotes.id
+            ) END AS first_delivery_at,
+            CASE WHEN quotes.request_status='entregada' THEN (
+                SELECT MIN(audit.at) FROM audit
+                WHERE audit.quote_id=quotes.id AND audit.action='flujo'
+                AND json_extract(audit.after,'$.workflow_status')='enviada'
+            ) END AS first_sent_at,
+            CASE WHEN quotes.request_status='entregada' THEN (
+                SELECT change.before FROM audit AS change
+                WHERE change.quote_id=quotes.id AND change.action='actualizar_plazo'
+                AND change.id > (
+                    SELECT MIN(audit.id) FROM audit WHERE audit.quote_id=quotes.id
+                    AND (audit.action='entregar_oferta' OR (audit.action='flujo'
+                    AND json_extract(audit.after,'$.workflow_status')='enviada'))
+                )
+                ORDER BY change.id LIMIT 1
+            ) END AS first_delivery_deadline_change,
             (SELECT username FROM users WHERE id=quotes.estimator_id)
                 AS estimator_name FROM quotes"""
             + where
@@ -1101,9 +1121,12 @@ def index():
         if page < total_pages
         else None
     )
+    listed_quotes = [load_quote(row) for row in raw_quotes]
+    for quote in listed_quotes:
+        quote["delivery_compliance"] = delivery_compliance(quote)
     return render_template(
         "index.html",
-        quotes=[load_quote(row) for row in raw_quotes],
+        quotes=listed_quotes,
         filters=filters,
         can_edit=editable,
         can_request_correction=can_request_correction,

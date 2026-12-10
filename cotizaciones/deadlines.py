@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -48,6 +49,35 @@ def _human_age(start, reference):
         return f"{total_hours} h"
     days = total_hours // 24
     return f"{days} día" if days == 1 else f"{days} días"
+
+
+def delivery_compliance(quote):
+    if quote["request_status"] != "entregada":
+        return None
+    timestamps = [
+        datetime.fromisoformat(value)
+        for value in (
+            quote.get("first_delivery_at"),
+            quote.get("first_sent_at"),
+            quote.get("sent_at"),
+        )
+        if value
+    ]
+    if not timestamps:
+        return {"status": "unrecorded"}
+    delivered_on = min(local_today(timestamp) for timestamp in timestamps)
+    due_date = quote["target_date"]
+    if deadline_change := quote.get("first_delivery_deadline_change"):
+        prior_deadline = json.loads(deadline_change).get("due_date")
+        due_date = date.fromisoformat(prior_deadline) if prior_deadline else None
+    if not due_date:
+        return {"status": "no_deadline", "date": delivered_on}
+    late_days = (delivered_on - due_date).days
+    return {
+        "status": "late" if late_days > 0 else "on_time",
+        "date": delivered_on,
+        "late_days": late_days,
+    }
 
 
 def quote_timing(quote, reference=None):

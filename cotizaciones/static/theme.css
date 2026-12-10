@@ -1350,6 +1350,8 @@ tbody tr:hover td {
 .nav-toggle {display:none}
 .quote-list-age-separator {display:none}
 .quote-list-age {white-space:nowrap}
+.quote-delivery-on-time {color:var(--color-success)}
+.quote-delivery-late {color:var(--color-danger)}
 .profile-menu {position:relative;color:#fff}
 .deadline-alerts {position:relative;color:inherit}
 .deadline-alerts summary {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;cursor:pointer;color:#fff}

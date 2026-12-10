@@ -28,8 +28,33 @@
 </section>
 <section class="panel scroll">
   <table>
-    <thead><tr><th>N°</th><th>Fecha de cotización</th><th>Tipo de cotización</th><th>Cliente</th><th>Requerimiento</th><th>Vendedor</th><th>Cotizador</th><th>Estado solicitud</th><th>Estado comercial</th><th>Antigüedad / plazo</th><th>Acciones</th></tr></thead>
-    <tbody>{% for q in quotes %}<tr class="quote-row {{'is-critical' if q.is_overdue else ''}}"><td><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td><td>{{q.d.fecha|local_date if q.d.fecha else '—'}}</td><td class="quote-list-type">{{q.d.tipo_cotizacion or '—'}}</td><td>{{q.d.cliente}}</td><td>{{q.d.descripcion[:90]}}</td><td>{{q.d.vendedor}}</td><td class="quote-list-estimator">{{q.estimator_name or 'Sin asignar'}}</td><td><span class="pill workflow">{{q.request_status_label}}</span></td><td class="quote-list-commercial-status"><span class="pill {{'open' if q.d.estado=='Ganada' else 'lock' if q.d.estado=='Perdida' else 'workflow'}}">{{q.d.estado or 'Sin estado'}}</span></td><td class="quote-list-age"><span><b>{{q.age_label}}</b>{% if q.is_overdue %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% elif q.target_date %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Límite {{q.target_date|local_date}}</span>{% elif q.target_at %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Tomar antes de {{q.target_at|local_datetime}}</span>{% endif %}</span></td><td>
+    <thead><tr><th>N°</th><th>Fecha de cotización</th><th>Tipo de cotización</th><th>Cliente</th><th>Requerimiento</th><th>Vendedor</th><th>Cotizador</th><th>Estado solicitud</th><th>Estado comercial</th><th>Plazo / cumplimiento</th><th>Acciones</th></tr></thead>
+    <tbody>{% for q in quotes %}<tr class="quote-row {{'is-critical' if q.is_overdue else ''}}"><td><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td><td>{{q.d.fecha|local_date if q.d.fecha else '—'}}</td><td class="quote-list-type">{{q.d.tipo_cotizacion or '—'}}</td><td>{{q.d.cliente}}</td><td>{{q.d.descripcion[:90]}}</td><td>{{q.d.vendedor}}</td><td class="quote-list-estimator">{{q.estimator_name or 'Sin asignar'}}</td><td><span class="pill workflow">{{q.request_status_label}}</span></td><td class="quote-list-commercial-status"><span class="pill {{'open' if q.d.estado=='Ganada' else 'lock' if q.d.estado=='Perdida' else 'workflow'}}">{{q.d.estado or 'Sin estado'}}</span></td><td class="quote-list-age">
+      {% set delivery = q.delivery_compliance %}
+      {% if delivery %}
+      <span>
+        {% if delivery.status == 'on_time' %}
+        <b class="quote-delivery-on-time"><span aria-hidden="true">✓</span> En plazo</b>
+        {% elif delivery.status == 'late' %}
+        <b class="quote-delivery-late"><span aria-hidden="true">✕</span> Fuera de plazo</b>
+        {% elif delivery.status == 'no_deadline' %}
+        <b class="muted">Sin plazo definido</b>
+        {% else %}
+        <b class="muted">Entrega sin fecha</b>
+        {% endif %}
+        {% if delivery.date %}
+        <br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span>
+        {% if delivery.status == 'late' %}
+        <span class="muted">{{delivery.late_days}} {{'día' if delivery.late_days == 1 else 'días'}} de atraso</span>
+        {% else %}
+        <span class="muted">Entregada el {{delivery.date|local_date}}</span>
+        {% endif %}
+        {% endif %}
+      </span>
+      {% else %}
+      <span><b>{{q.age_label}}</b>{% if q.is_overdue %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% elif q.target_date %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Límite {{q.target_date|local_date}}</span>{% elif q.target_at %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Tomar antes de {{q.target_at|local_datetime}}</span>{% endif %}</span>
+      {% endif %}
+    </td><td>
       {% set can_continue = me.role == 'cotizador' and q.request_status in ['en_cotizacion', 'en_correccion'] and can_edit(q, me) %}
       {% set can_review = me.role == 'admin' and q.workflow_status == 'en_revision' %}
       {% set can_send = q.workflow_status == 'aprobada' and q.approved_version == q.version and (me.role == 'admin' or (me.role == 'cotizador' and q.estimator_id == me.id)) %}

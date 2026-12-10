@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from datetime import timedelta
+from html import unescape
 
 from werkzeug.security import generate_password_hash
 
@@ -380,7 +381,7 @@ class PhaseSevenTests(unittest.TestCase):
 
         dashboard = seller.get("/dashboard").get_data(as_text=True)
         recent = dashboard.split('<section class="panel home-recent-panel">', 1)[1]
-        self.assertIn("CLP 585.000.000", recent)
+        self.assertIn("CLP 585.000.000", unescape(recent).replace("\xa0", " "))
         self.assertNotIn("USD 650.000,00", dashboard)
         self.assertIn("Indicadores comerciales · 2026", dashboard)
         self.assertIn("Cotizaciones del año", dashboard)

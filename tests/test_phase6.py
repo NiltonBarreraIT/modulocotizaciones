@@ -99,6 +99,49 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(taken.status_code, 302)
         return quote_id, seller, seller_token, estimator, estimator_token
 
+    def test_list_measures_compliance_at_first_delivery_in_local_time(self):
+        quote_id, seller, _, _, _ = self.create_and_take_request()
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """UPDATE quotes SET request_status='entregada',
+                due_date='2026-12-09',sent_at='2026-12-13T12:00:00+00:00'
+                WHERE id=?""",
+                (quote_id,),
+            )
+            database.execute(
+                """INSERT INTO audit(quote_id,action,at,after)
+                VALUES(?, 'flujo', ?, ?)""",
+                (
+                    quote_id,
+                    "2026-12-11T02:00:00+00:00",
+                    json.dumps({"workflow_status": "enviada", "action": "send"}),
+                ),
+            )
+            delivery_event = database.execute(
+                "SELECT MAX(id) FROM audit WHERE quote_id=?", (quote_id,)
+            ).fetchone()[0]
+            database.execute(
+                """INSERT INTO audit(quote_id,action,at,before)
+                VALUES(?, 'actualizar_plazo', ?, ?)""",
+                (
+                    quote_id,
+                    "2026-12-12T12:00:00+00:00",
+                    json.dumps({"due_date": "2026-12-10"}),
+                ),
+            )
+        listing = seller.get("/").text
+        self.assertIn("Plazo / cumplimiento", listing)
+        self.assertIn("En plazo", listing)
+        self.assertIn("Entregada el 10-12-2026", listing)
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE audit SET at='2026-12-12T02:00:00+00:00' WHERE id=?",
+                (delivery_event,),
+            )
+        listing = seller.get("/").text
+        self.assertIn("Fuera de plazo", listing)
+        self.assertIn("1 día de atraso", listing)
+
     def test_admin_and_estimator_drafts_wait_for_creator_confirmation(self):
         admin, admin_token = self.login("admin", "AdminPassword123!")
         estimator, estimator_token = self.login("jean")
@@ -369,6 +412,7 @@ class PhaseSixTests(unittest.TestCase):
         self.assertNotIn("La oferta está disponible para descarga.", seller_detail)
         self.assertIn("Entregas realizadas", seller_detail)
         seller_list = seller.get("/").get_data(as_text=True)
+        self.assertIn("Sin plazo definido", seller_list)
         self.assertIn(f'<dialog id="quote-correction-{quote_id}"', seller_list)
         self.assertIn(f'href="{pdf_url}">Descargar PDF</a>', seller_list)
         self.assertNotIn(
