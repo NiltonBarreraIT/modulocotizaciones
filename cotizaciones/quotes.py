@@ -93,7 +93,6 @@ def is_legacy_quote(quote):
 def can_edit_request_draft(quote, user):
     return (
         quote["request_status"] == "borrador_solicitud"
-        and user["role"] == "usuario"
         and quote["owner_id"] == user["id"]
     )
 
@@ -223,9 +222,7 @@ def seller_scope_sql(user, table="quotes"):
 
 def can_access_quote(quote, user):
     if quote["request_status"] == "borrador_solicitud":
-        return user["role"] == "admin" or (
-            user["role"] == "usuario" and quote["owner_id"] == user["id"]
-        )
+        return can_edit_request_draft(quote, user)
     if user["role"] in ("admin", "cotizador"):
         return True
     return user["role"] == "usuario" and belongs_to_seller(quote, user)
@@ -978,16 +975,12 @@ def index():
     except ValueError:
         abort(400, "Página inválida")
 
-    conditions = []
-    parameters = []
+    conditions = ["(request_status!='borrador_solicitud' OR owner_id=?)"]
+    parameters = [user["id"]]
     if user["role"] == "usuario":
         seller_condition, seller_parameters = seller_scope_sql(user)
         conditions.append(seller_condition)
         parameters.extend(seller_parameters)
-        conditions.append("(request_status!='borrador_solicitud' OR owner_id=?)")
-        parameters.append(user["id"])
-    elif user["role"] == "cotizador":
-        conditions.append("request_status!='borrador_solicitud'")
     if filters["origen"] == "legado":
         conditions.append("number LIKE ?")
         parameters.append(LEGACY_NUMBER_PREFIX + "%")
@@ -1108,9 +1101,7 @@ def create():
     user = current_user()
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
-        save_draft = (
-            user["role"] == "usuario" and request.form.get("intent") == "review"
-        )
+        save_draft = request.form.get("intent") == "review"
         data = form_data(validate=False)
         data["solicitud"] = local_today().isoformat()
         if data["estado"] and data["estado"] not in STATUSES:
@@ -1446,8 +1437,6 @@ def change_submission(quote_id):
     }
     if action not in states:
         abort(400)
-    if user["role"] != "usuario":
-        abort(403)
     version = request.form.get("version", type=int)
     if version is None:
         abort(400)
@@ -1827,12 +1816,11 @@ def export():
         LEFT JOIN users AS technical_user
         ON technical_user.id=quote_commercial.technical_support_user_id"""
     with connection() as database:
-        if user["role"] == "admin":
-            rows = database.execute(export_query + " ORDER BY quotes.id").fetchall()
-        elif user["role"] == "cotizador":
+        if user["role"] in ("admin", "cotizador"):
             rows = database.execute(
-                export_query + " WHERE quotes.request_status!='borrador_solicitud'"
-                " ORDER BY quotes.id"
+                export_query + " WHERE (quotes.request_status!='borrador_solicitud'"
+                " OR quotes.owner_id=?) ORDER BY quotes.id",
+                (user["id"],),
             ).fetchall()
         else:
             seller_condition, seller_parameters = seller_scope_sql(user)

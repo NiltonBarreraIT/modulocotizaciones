@@ -99,6 +99,50 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(taken.status_code, 302)
         return quote_id, seller, seller_token, estimator, estimator_token
 
+    def test_admin_and_estimator_drafts_wait_for_creator_confirmation(self):
+        admin, admin_token = self.login("admin", "AdminPassword123!")
+        estimator, estimator_token = self.login("jean")
+        for creator, token, other, other_token in (
+            (admin, admin_token, estimator, estimator_token),
+            (estimator, estimator_token, admin, admin_token),
+        ):
+            self.assertIn("Guardar borrador y revisar", creator.get("/new").text)
+            response = creator.post(
+                "/new",
+                data={
+                    "csrf": token,
+                    "intent": "review",
+                    "cliente": "Cliente en revisión",
+                    "descripcion": "Requerimiento pendiente de confirmar",
+                    "client_contact_name": "Contacto Cliente",
+                    "client_email": "contacto@cliente.cl",
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+            url = response.headers["Location"]
+            page = creator.get(url).text
+            self.assertIn("Confirmar y enviar a cotización", page)
+            self.assertIn("Editar solicitud", page)
+            self.assertEqual(other.get(url).status_code, 403)
+            self.assertNotIn(f'href="{url}"', other.get("/").text)
+            self.assertEqual(
+                other.post(
+                    f"{url}/submission",
+                    data={"csrf": other_token, "action": "submit", "version": 1},
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                creator.post(
+                    f"{url}/submission",
+                    data={"csrf": token, "action": "submit", "version": 1},
+                ).status_code,
+                302,
+            )
+            self.assertEqual(other.get(url).status_code, 200)
+            self.assertIn(f'href="{url}"', estimator.get("/").text)
+            self.assertIn("Volver a borrador", creator.get(url).text)
+
     def test_comment_alerts_group_by_quote_and_are_read_per_recipient(self):
         quote_id, seller, seller_token, estimator, estimator_token = (
             self.create_and_take_request()

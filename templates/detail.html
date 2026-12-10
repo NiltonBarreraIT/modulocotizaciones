@@ -4,8 +4,8 @@
 {% set is_pending_request = q.request_status == 'pendiente_asignacion' %}
 {% set is_draft_request = q.request_status == 'borrador_solicitud' %}
 {% set is_intake = is_pending_request or is_draft_request %}
-{% set is_seller_owner = me.role == 'usuario' and q.owner_id == me.id and not q.is_legacy %}
-{% set can_withdraw = is_seller_owner and is_pending_request and not q.estimator_id and q.workflow_status == 'borrador' %}
+{% set is_creator = q.owner_id == me.id and not q.is_legacy %}
+{% set can_withdraw = is_creator and is_pending_request and not q.estimator_id and q.workflow_status == 'borrador' %}
 {% set is_rejected = q.workflow_status == 'rechazada' %}
 {% set show_record_management = not is_draft_request and not is_rejected and (me.role == 'admin' or can_manage_commercial_status or (me.role == 'cotizador' and (is_pending_request or can_request_approval))) %}
 <section class="panel quote-record" data-quote-header>
@@ -233,11 +233,11 @@
   </section>
   <section class="panel">
     <h2>Adjuntos</h2>
-    {% if me.role!='usuario' or (is_draft_request and is_seller_owner and attachments|length < 5) %}<form method="post" enctype="multipart/form-data" action="{{url_for('commercial.add_attachment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" required><p><button>Subir archivo</button></p></form>{% endif %}
+    {% if (is_draft_request and is_creator and attachments|length < 5) or (not is_draft_request and me.role!='usuario') %}<form method="post" enctype="multipart/form-data" action="{{url_for('commercial.add_attachment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" required><p><button>Subir archivo</button></p></form>{% endif %}
     <ul>{% for attachment in attachments %}<li>
       <a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a>
       <span class="muted">{{attachment.size}} bytes · {{attachment.username}}</span>
-      {% if is_draft_request and is_seller_owner %}
+      {% if is_draft_request and is_creator %}
       <form method="post" action="{{url_for('commercial.remove_draft_attachment',quote_id=q.id,attachment_id=attachment.id)}}">
         <input type="hidden" name="csrf" value="{{csrf}}">
         <button class="secondary" aria-label="Quitar {{attachment.original_name}}">Quitar adjunto</button>
@@ -246,7 +246,7 @@
     </li>{% else %}<li class="muted">Sin adjuntos.</li>{% endfor %}</ul>
   </section>
 </div>
-{% if is_draft_request and is_seller_owner %}
+{% if is_draft_request and is_creator %}
 <section class="panel">
   <h2>Confirmar envío</h2>
   <p>Revisa el cliente, el contacto, el requerimiento y los adjuntos. Al confirmar, la solicitud quedará disponible para que un cotizador la tome.</p>

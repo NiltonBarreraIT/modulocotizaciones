@@ -3,7 +3,7 @@
 <section class="panel">
   <h1>{{title}}</h1>
   {% if is_request_form %}
-  <p class="muted">{% if me.role == 'usuario' %}Guarda los datos y revisa la solicitud antes de enviarla a cotización.{% else %}Registra lo solicitado por el cliente. La solicitud quedará pendiente para que un cotizador la tome.{% endif %}</p>
+  <p class="muted">{{'Guarda los cambios en la solicitud.' if q else 'Guarda un borrador para revisar los datos antes de enviar la solicitud a cotización.'}}</p>
   {% else %}
   <p class="muted">Cliente y descripción son obligatorios.</p>
   {% endif %}
@@ -147,7 +147,7 @@
     </div>
     {% endif %}
     <div class="form-actions">
-      {% if is_request_form and not q and me.role == 'usuario' %}
+      {% if is_request_form and not q %}
       <input type="hidden" name="intent" value="review">
       <button {{'disabled' if not client_options}}>Guardar borrador y revisar</button>
       {% else %}

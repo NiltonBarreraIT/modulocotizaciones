@@ -150,9 +150,9 @@ def dashboard():
     today = local_today()
     global_enriched = []
     for row in quotes:
-        if row["request_status"] == "borrador_solicitud" and (
-            user["role"] == "cotizador"
-            or (user["role"] == "usuario" and row["owner_id"] != user["id"])
+        if (
+            row["request_status"] == "borrador_solicitud"
+            and row["owner_id"] != user["id"]
         ):
             continue
         quote = dict(row) | {"d": json.loads(row["data"])}
