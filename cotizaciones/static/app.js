@@ -105,6 +105,8 @@
   if (!toggle || !panel) return;
 
   const alerts = panel.querySelector(".deadline-alerts");
+  const profile = panel.querySelector(".profile-menu");
+  const menus = [alerts, profile].filter(Boolean);
   const alertsPosition = alerts && document.createComment("desktop alerts");
   const mobile = window.matchMedia("(max-width: 700px)");
   if (alerts) alerts.before(alertsPosition);
@@ -117,8 +119,8 @@
   };
   const placeAlerts = () => {
     close();
+    menus.forEach((menu) => { menu.open = false; });
     if (!alerts) return;
-    alerts.open = false;
     if (mobile.matches) toggle.before(alerts);
     else alertsPosition.after(alerts);
   };
@@ -127,7 +129,6 @@
 
   toggle.addEventListener("click", () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
-    if (open && mobile.matches && alerts) alerts.open = false;
     toggle.setAttribute("aria-expanded", String(open));
     panel.classList.toggle("is-open", open);
   });
@@ -136,13 +137,16 @@
   });
   document.addEventListener("click", (event) => {
     if (!panel.contains(event.target) && !toggle.contains(event.target)) close();
-    if (mobile.matches && alerts && !alerts.contains(event.target)) alerts.open = false;
+    menus.forEach((menu) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (mobile.matches && alerts?.open) {
-      alerts.open = false;
-      alerts.querySelector("summary").focus();
+    const openMenu = menus.find((menu) => menu.open);
+    if (openMenu) {
+      openMenu.open = false;
+      openMenu.querySelector("summary").focus();
     } else if (panel.classList.contains("is-open")) {
       close(true);
     }
