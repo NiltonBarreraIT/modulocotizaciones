@@ -101,11 +101,14 @@ def create_app(test_config=None):
         user = auth.current_user()
         pending_approval_count = 0
         platform_revision = 0
+        deadline_alerts = []
         if user:
             with connection() as database:
                 platform_revision = database.execute(
                     "SELECT COALESCE(MAX(id), 0) FROM audit"
                 ).fetchone()[0]
+                if not user["must_change_password"]:
+                    deadline_alerts = quotes.deadline_alerts(database, user)
         if user and user["role"] == "admin":
             with connection() as database:
                 pending_approval_count = database.execute(
@@ -121,6 +124,7 @@ def create_app(test_config=None):
             "csrf": session.get("csrf", ""),
             "pending_approval_count": pending_approval_count,
             "platform_revision": platform_revision,
+            "deadline_alerts": deadline_alerts,
         }
 
     with app.app_context():

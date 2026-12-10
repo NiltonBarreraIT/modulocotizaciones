@@ -1349,6 +1349,15 @@ tbody tr:hover td {
 .nav-toggle {display:none}
 .quote-list-age-separator {display:none}
 .profile-menu {position:relative;color:#fff}
+.deadline-alerts {position:relative;color:inherit}
+.deadline-alerts summary {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;cursor:pointer;color:#fff}
+.deadline-alerts summary::-webkit-details-marker {display:none}
+.deadline-alerts-panel {position:absolute;right:0;z-index:25;width:min(360px,calc(100vw - 32px));max-height:min(60vh,420px);overflow:auto;padding:var(--space-4);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;color:var(--color-ink);box-shadow:0 12px 28px rgba(7,51,77,.18)}
+.deadline-alerts-panel h2 {margin:0 0 var(--space-2);font-size:1rem}
+.deadline-alerts-panel ul {margin:0;padding:0;list-style:none}
+.app-navigation .deadline-alerts-panel a {display:grid;gap:2px;margin:0;padding:8px 0;color:var(--its-navy)}
+.deadline-alerts-panel li + li {border-top:1px solid var(--its-border)}
+.deadline-alerts-panel a span {font-size:.8125rem}
 .profile-menu summary {min-height:44px;padding:10px 12px;cursor:pointer;font-weight:600}
 .profile-menu-panel {position:absolute;z-index:20;right:0;display:grid;gap:var(--space-3);min-width:210px;padding:var(--space-4);border:1px solid var(--its-border);border-radius:var(--radius-panel);background:#fff;color:var(--color-ink);box-shadow:0 12px 28px rgba(7,51,77,.18)}
 .profile-menu-panel form,.profile-menu-panel button {width:100%;margin:0}
@@ -1785,6 +1794,8 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
   .app-navigation a,.profile-menu {color:var(--color-ink)}
   .app-navigation a[aria-current="page"] {background:var(--its-surface-active);box-shadow:inset 3px 0 0 var(--color-action)}
   .profile-menu-panel {position:static;margin-top:var(--space-2);box-shadow:none}
+  .deadline-alerts summary {justify-content:flex-start;color:var(--color-ink)}
+  .deadline-alerts-panel {position:static;width:100%;box-shadow:none}
   .login-layout {grid-template-columns:1fr;align-content:center;gap:var(--space-6);min-height:calc(100vh - 92px)}
   .login-context h1 {font-size:30px}
   .login-context p {font-size:16px}

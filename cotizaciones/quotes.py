@@ -34,8 +34,9 @@ from .constants import (
     STATUS_TRANSITIONS,
     STATUSES,
 )
-from .db import connection, iso
+from .db import connection, iso, now
 from .deadlines import (
+    assignment_cutoff,
     local_today,
     overdue_sql_condition,
     overdue_sql_parameters,
@@ -215,6 +216,44 @@ def can_access_quote(quote, user):
     if user["role"] in ("admin", "cotizador"):
         return True
     return user["role"] == "usuario" and belongs_to_seller(quote, user)
+
+
+def deadline_alerts(database, user):
+    reference = now()
+    assignment_limit = assignment_cutoff(reference + timedelta(hours=4))
+    delivery_limit = local_today(reference) + timedelta(days=7)
+    scope = "1=1"
+    parameters = []
+    if user["role"] == "usuario":
+        scope, parameters = seller_scope_sql(user)
+    elif user["role"] == "cotizador":
+        scope = (
+            "(estimator_id=? OR "
+            "(estimator_id IS NULL AND request_status='pendiente_asignacion'))"
+        )
+        parameters = [user["id"]]
+    rows = database.execute(
+        f"""SELECT id,number,created_at,due_date,request_status FROM quotes
+        WHERE workflow_status!='rechazada' AND {scope} AND (
+            (request_status='pendiente_asignacion' AND created_at<=?)
+            OR (request_status IN ('en_cotizacion','requiere_informacion','en_correccion')
+                AND due_date!='' AND due_date<=?)
+        )""",
+        (
+            *parameters,
+            assignment_limit.isoformat(timespec="seconds"),
+            delivery_limit.isoformat(),
+        ),
+    ).fetchall()
+    alerts = [row | quote_timing(row, reference) for row in map(dict, rows)]
+    return sorted(
+        alerts,
+        key=lambda alert: (
+            not alert["is_overdue"],
+            alert["target_at"].date() if alert["target_at"] else alert["target_date"],
+            alert["id"],
+        ),
+    )
 
 
 def deadline(quote):

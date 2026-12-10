@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261208-quote-filters')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261209-deadline-alerts')}}">
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -30,6 +30,25 @@
           {% else %}
             <a href="{{url_for('quotes.export')}}">Exportar</a>
           {% endif %}
+          <details class="deadline-alerts">
+            <summary aria-label="Alertas de plazo ({{deadline_alerts|length}})">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+              {% if deadline_alerts %}<span class="nav-badge">{{deadline_alerts|length}}</span>{% endif %}
+            </summary>
+            <div class="deadline-alerts-panel">
+              <h2>Alertas de plazo</h2>
+              <ul>
+                {% for alert in deadline_alerts %}
+                <li><a href="{{url_for('quotes.detail',quote_id=alert.id)}}">
+                  <strong>{{alert.number}}</strong>
+                  <span>{{'Atrasada' if alert.is_overdue else 'Por vencer'}} · {% if alert.target_at %}Tomar antes del {{alert.target_at.isoformat()|local_datetime}}{% else %}Entrega {{alert.target_date|local_date}}{% endif %}</span>
+                </a></li>
+                {% else %}
+                <li>Sin solicitudes atrasadas ni por vencer.</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </details>
         {% endif %}
         <details class="profile-menu">
           <summary>{{me.display_name}}</summary>

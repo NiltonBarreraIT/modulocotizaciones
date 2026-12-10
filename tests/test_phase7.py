@@ -293,6 +293,18 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("Prioridades", dashboard)
         self.assertIn("Operación interna", dashboard)
 
+        estimator, _ = self.login("jean")
+        for client in (admin, seller, estimator):
+            page = client.get("/").get_data(as_text=True)
+            alerts = page.split('class="deadline-alerts-panel"', 1)[1].split(
+                "</details>", 1
+            )[0]
+            self.assertIn(f'href="/quote/{old_pending}"', alerts)
+            self.assertIn(f'href="/quote/{active_overdue}"', alerts)
+            self.assertIn(f'href="/quote/{fresh}"', alerts)
+            self.assertIn("Atrasada ·", alerts)
+            self.assertIn("Por vencer ·", alerts)
+
         overdue = admin.get("/?timing=atrasadas").get_data(as_text=True)
         self.assertIn("Pendiente atrasada", overdue)
         self.assertIn("Cotización atrasada", overdue)
