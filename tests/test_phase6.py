@@ -153,12 +153,30 @@ class PhaseSixTests(unittest.TestCase):
             self.assertIn("Volver a borrador", confirmed)
             self.assertNotIn("Editar solicitud", confirmed)
             self.assertEqual(admin.get(f"{url}/edit").status_code, 403)
-            self.assertEqual(
-                estimator.post(
-                    f"{url}/take", data={"csrf": estimator_token}
-                ).status_code,
-                302,
-            )
+            if creator is admin:
+                self.assertEqual(
+                    admin.post(
+                        f"{url}/reassign",
+                        data={
+                            "csrf": admin_token,
+                            "estimator_id": self.user_ids["jean"],
+                        },
+                    ).status_code,
+                    302,
+                )
+                milestone = admin.get(url).text.split('id="milestone-taken"', 1)[1]
+                milestone = milestone.split("</li>", 1)[0]
+                self.assertIn("Cotizador asignado:", milestone)
+                self.assertIn("Asignado por admin", milestone)
+                self.assertEqual(milestone.count("Asignación actual"), 1)
+                self.assertIn("Fecha:", milestone)
+            else:
+                self.assertEqual(
+                    estimator.post(
+                        f"{url}/take", data={"csrf": estimator_token}
+                    ).status_code,
+                    302,
+                )
             self.assertEqual(
                 admin.post(
                     f"{url}/submission",

@@ -720,9 +720,10 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("</span>Asignado desde:", detail)
         taken = detail.split('id="milestone-taken" role="tooltip" hidden>', 1)[1]
         taken = taken.split("</li>", 1)[0]
-        self.assertIn("Primera toma", taken)
-        self.assertIn("2026-12-08T16:25:00Z", taken)
+        self.assertNotIn("2026-12-08T16:25:00Z", taken)
         self.assertIn("Asignación actual", taken)
+        self.assertIn("Cotizador asignado: <b>Segundo Vendedor</b>", taken)
+        self.assertIn("Asignado por admin", taken)
         self.assertIn("2026-12-08T16:30:00Z", taken)
         self.assertNotIn("2026-12-08T16:35:00Z", taken)
         with self.app.app_context(), connection() as database:
@@ -954,7 +955,8 @@ class PhaseThreeTests(unittest.TestCase):
         timeline = delivered_detail.split("data-quote-timeline", 1)[1].split(
             "</section>", 1
         )[0]
-        self.assertEqual(timeline.count("<time datetime="), 6)
+        taken = timeline.split('id="milestone-taken"', 1)[1].split("</li>", 1)[0]
+        self.assertEqual(taken.count("<time datetime="), 1)
         self.assertEqual(timeline.count('<button class="quote-milestone-trigger"'), 6)
         self.assertEqual(timeline.count('class="quote-milestone-label"'), 6)
         self.assertIn('id="milestone-label-review">Envío a revisión</span>', timeline)

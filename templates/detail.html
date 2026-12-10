@@ -124,28 +124,24 @@
         </button>
         <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
         <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
+          {% if milestone.key == 'taken' %}
+          <strong>Asignación actual</strong>
+          {% if q.estimator_id %}
+          <span>Fecha: {% if assignment.at %}<time datetime="{{assignment.at|replace('+00:00','Z')}}">{{assignment.at|local_datetime}}</time>{% else %}Sin registro{% endif %}</span>
+          <span>Cotizador asignado: <b>{{q.estimator_name or q.estimator_username}}</b></span>
+          {% if assignment.action == 'reasignar_solicitud' and assignment.actor %}
+          <span>Asignado por {{assignment.actor}}</span>
+          {% endif %}
+          {% else %}
+          <span>Sin asignar</span>
+          {% endif %}
+          {% else %}
           <strong>{{milestone.label}}</strong>
-          {% if milestone.key == 'taken' %}<span>{{'Primera asignación' if milestone.action == 'reasignar_solicitud' else 'Primera toma'}}</span>{% endif %}
           {% if milestone.at %}
           <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
-          {% if milestone.action == 'reasignar_solicitud' %}
-          <span>Cotizador asignado: <b>{{q.estimator_name if milestone.estimator == q.estimator_username else milestone.estimator}}</b></span>
-          <span>Asignado por {{milestone.actor}}</span>
-          {% else %}
           <span>{{milestone.actor}}</span>
-          {% endif %}
           {% else %}
           <span>{{milestone.status}}</span>
-          {% endif %}
-          {% if milestone.key == 'taken' %}
-          <div class="quote-milestone-duration">
-            <span>Asignación actual</span>
-            <b>{{q.estimator_name or 'Sin asignar'}}</b>
-            {% if q.estimator_id and assignment.at %}
-            <span>{{assignment_label}}: <time datetime="{{assignment.at|replace('+00:00','Z')}}">{{assignment.at|local_datetime}}</time></span>
-            {% if assignment.actor and not (milestone.action == 'reasignar_solicitud' and assignment.at == milestone.at and assignment.actor == milestone.actor and assignment.estimator == milestone.estimator) %}<span>{{'Asignación registrada por' if assignment.action == 'reasignar_solicitud' else 'Toma registrada por'}} {{assignment.actor}}</span>{% endif %}
-            {% endif %}
-          </div>
           {% endif %}
           {% for duration in durations if duration.milestone == milestone.key %}
           <div class="quote-milestone-duration">
@@ -153,6 +149,7 @@
             <b>{{duration.elapsed}}</b>{% if duration.actor %} · {{duration.actor}}{% elif duration.case_only %} · Tiempo del expediente{% endif %}
           </div>
           {% endfor %}
+          {% endif %}
         </div>
       </li>
       {% endfor %}
