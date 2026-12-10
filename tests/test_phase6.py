@@ -121,12 +121,13 @@ class PhaseSixTests(unittest.TestCase):
             self.assertEqual(response.status_code, 302)
             url = response.headers["Location"]
             page = creator.get(url).text
-            actions = page.split('class="quote-record-actions"', 1)[1].split(
-                'data-action-group="document"', 1
-            )[0]
-            self.assertLess(
-                actions.index("Editar solicitud"),
-                actions.index("Confirmar y enviar a cotización"),
+            edit_actions, send_actions = page.split('class="quote-record-actions"', 1)[
+                1
+            ].split('data-action-group="document"', 1)
+            self.assertIn("Editar solicitud", edit_actions)
+            self.assertNotIn("Confirmar y enviar a cotización", edit_actions)
+            self.assertIn(
+                "Confirmar y enviar a cotización", send_actions.split("</div>", 1)[0]
             )
             self.assertEqual(page.count("Editar solicitud"), 1)
             self.assertEqual(page.count("Confirmar y enviar a cotización"), 1)

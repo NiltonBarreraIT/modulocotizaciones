@@ -35,13 +35,7 @@
   {% if can_edit or can_withdraw or can_request_correction or (not is_intake and items) %}<div class="quote-record-actions">
     <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
       {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_intake else 'Datos generales'}}</a>{% if not is_intake %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
-      {% if is_draft_request and is_creator %}
-      <form method="post" action="{{url_for('quotes.change_submission',quote_id=q.id)}}">
-        <input type="hidden" name="csrf" value="{{csrf}}">
-        <input type="hidden" name="version" value="{{q.version}}">
-        <button class="btn" name="action" value="submit">Confirmar y enviar a cotización</button>
-      </form>
-      {% elif can_withdraw %}
+      {% if can_withdraw %}
       <form method="post" action="{{url_for('quotes.change_submission',quote_id=q.id)}}">
         <input type="hidden" name="csrf" value="{{csrf}}">
         <input type="hidden" name="version" value="{{q.version}}">
@@ -49,7 +43,14 @@
       </form>
       {% endif %}
     </div>
-    <div class="item-actions" data-action-group="document" aria-label="Acciones de la oferta">
+    <div class="item-actions" data-action-group="document" aria-label="{{'Envío de solicitud' if is_draft_request else 'Acciones de la oferta'}}">
+      {% if is_draft_request and is_creator %}
+      <form method="post" action="{{url_for('quotes.change_submission',quote_id=q.id)}}">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <input type="hidden" name="version" value="{{q.version}}">
+        <button class="btn" name="action" value="submit">Confirmar y enviar a cotización</button>
+      </form>
+      {% endif %}
       {% if can_request_correction %}
       {{ correction_trigger(q) }}
       {{ correction_dialog(q, csrf) }}
