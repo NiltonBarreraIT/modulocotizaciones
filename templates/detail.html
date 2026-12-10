@@ -125,7 +125,7 @@
         <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
         <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
           <strong>{{milestone.label}}</strong>
-          {% if milestone.key == 'taken' %}<span>Primera toma</span>{% endif %}
+          {% if milestone.key == 'taken' %}<span>{{'Primera asignación' if milestone.action == 'reasignar_solicitud' else 'Primera toma'}}</span>{% endif %}
           {% if milestone.at %}
           <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
           <span>{{milestone.actor}}</span>

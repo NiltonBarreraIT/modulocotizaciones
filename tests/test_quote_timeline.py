@@ -136,6 +136,21 @@ class QuoteTimelineTests(unittest.TestCase):
         self.assertEqual(len(durations), 1)
         self.assertEqual(durations[0]["elapsed"], "5 min")
 
+    def test_manual_assignment_completes_taken_milestone(self):
+        milestones, durations, assignment = build_quote_timeline(
+            [
+                event("enviar_solicitud", 25, 2),
+                event("reasignar_solicitud", 30, 1, estimator="usuario2"),
+                event("reasignar_solicitud", 35, 1, estimator="usuario3"),
+            ],
+            "en_cotizacion",
+            "borrador",
+        )
+        self.assertEqual(milestones[1]["at"], "2026-12-08T16:30:00+00:00")
+        self.assertEqual(milestones[1]["action"], "reasignar_solicitud")
+        self.assertEqual(assignment["estimator"], "usuario3")
+        self.assertEqual(durations[0]["elapsed"], "5 min")
+
     def test_assignment_keeps_first_take_ignores_no_op_and_handles_release(self):
         events = [
             event("tomar_solicitud", 25, estimator="usuario2"),

@@ -100,6 +100,8 @@ def build_quote_timeline(rows, request_status, workflow_status):
             }
         resets_review = action in REVIEW_RESET_ACTIONS
         milestone = AUDIT_MILESTONES.get(action)
+        if action == "reasignar_solicitud" and after.get("estimator"):
+            milestone = "taken"
         if action == "enviar_solicitud":
             events.pop("received", None)
             milestone = "received"
@@ -157,6 +159,7 @@ def build_quote_timeline(rows, request_status, workflow_status):
                 "key": key,
                 "label": label,
                 "at": row["at"] if row else None,
+                "action": row["action"] if row else None,
                 "actor": (row["username"] or "Responsable sin registro")
                 if row
                 else None,
