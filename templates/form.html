@@ -115,7 +115,7 @@
         </select>
       </div>
       {% for key,label,kind in fields %}
-      <div class="{{'wide' if kind=='textarea' else ''}}">
+      <div class="{{'wide' if kind=='textarea' else 'responsible-field' if key in ['deteccion','levantamiento','propuesta'] else ''}}">
         <label for="{{key}}">{{label}}</label>
         {% if key == 'vendedor' %}
           <input id="{{key}}" type="text" value="{{values.get(key,'')}}" readonly>

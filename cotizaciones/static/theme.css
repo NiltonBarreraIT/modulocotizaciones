@@ -1486,6 +1486,16 @@ header .profile-menu-panel button.secondary:hover:not(:disabled) {border-color:v
 .quote-row.is-critical td:first-child {border-left:4px solid var(--color-danger)}
 .quote-list-menu-trigger {white-space:nowrap}
 .quote-list-take button {white-space:nowrap}
+.responsible-field {position:relative}
+.responsible-suggestions {
+  position:absolute;z-index:10;inset-inline:0;top:100%;
+  max-height:14rem;overflow:auto;margin:4px 0 0;padding:4px;list-style:none;
+  border:1px solid var(--its-border-strong);border-radius:var(--radius-control);
+  background:#fff;color:var(--its-navy);box-shadow:0 8px 20px rgba(7,51,77,.14);
+}
+.responsible-suggestions li {padding:8px 12px;cursor:pointer;border-radius:var(--radius-control)}
+.responsible-suggestions li:hover,
+.responsible-suggestions li[aria-selected="true"] {background:var(--its-surface-active)}
 
 .form-section {border-top:1px solid var(--color-border);padding:var(--space-6) 0}
 .form-section-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,.7fr);gap:var(--space-4);align-items:start;margin-bottom:var(--space-5)}

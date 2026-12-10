@@ -460,3 +460,74 @@ document.querySelectorAll("[data-correction-deadline]").forEach((correction) => 
     correction.hidden = true;
   }, Math.max(0, remaining));
 });
+document.querySelectorAll('input[list="technical-responsibles"]').forEach((input) => {
+  const names = Array.from(input.list.options, (option) => option.value);
+  const list = document.createElement("ul");
+  list.id = input.id + "-suggestions";
+  list.className = "responsible-suggestions";
+  list.setAttribute("role", "listbox");
+  input.after(list);
+  input.removeAttribute("list");
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-controls", list.id);
+
+  let active = -1;
+  function close() {
+    active = -1;
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function choose(option) {
+    input.value = option.textContent;
+    close();
+  }
+  function show() {
+    close();
+    const query = input.value.trim().toLocaleLowerCase("es");
+    const matches = names.filter((name) => name.toLocaleLowerCase("es").includes(query));
+    list.replaceChildren(...matches.map((name, index) => {
+      const option = document.createElement("li");
+      option.id = list.id + "-" + index;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      option.textContent = name;
+      return option;
+    }));
+    list.hidden = matches.length === 0;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  }
+
+  close();
+  input.addEventListener("input", show);
+  input.addEventListener("focus", show);
+  input.addEventListener("click", () => {
+    if (list.hidden) show();
+  });
+  input.addEventListener("blur", close);
+  list.addEventListener("mousedown", (event) => event.preventDefault());
+  list.addEventListener("click", (event) => {
+    const option = event.target.closest('[role="option"]');
+    if (option) choose(option);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      close();
+    } else if (event.key === "Enter" && !list.hidden && active >= 0) {
+      event.preventDefault();
+      choose(list.children[active]);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (list.hidden) show();
+      if (list.hidden) return;
+      event.preventDefault();
+      list.children[active]?.setAttribute("aria-selected", "false");
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      active = Math.max(0, Math.min(active + step, list.children.length - 1));
+      const option = list.children[active];
+      option.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    }
+  });
+});
