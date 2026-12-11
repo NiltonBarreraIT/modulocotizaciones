@@ -144,6 +144,24 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(filtered.status_code, 200)
         self.assertEqual(filtered.get_json(), [])
 
+    def test_integration_api_returns_catalog_in_one_request(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """INSERT INTO client_contacts(
+                client_id,full_name,position,email,phone,created_at,updated_at
+                ) VALUES(?,?,?,?,?,'','')""",
+                (self.client_id, "Pedro Leiva", "Operaciones", "pedro@minera.cl", ""),
+            )
+        response = self.app.test_client().get(
+            "/api/integration/catalog",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(response.status_code, 200)
+        catalog = response.get_json()
+        self.assertEqual(len(catalog), 1)
+        self.assertEqual(catalog[0]["id"], self.client_id)
+        self.assertEqual(catalog[0]["contacts"][0]["fullName"], "Pedro Leiva")
+
 
 if __name__ == "__main__":
     unittest.main()

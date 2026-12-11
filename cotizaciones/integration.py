@@ -53,28 +53,59 @@ def _contact_json(row):
     }
 
 
+def _client_rows(database, seller_email):
+    if seller_email:
+        return database.execute(
+            """SELECT DISTINCT clients.id,clients.name,clients.tax_id,clients.active
+            FROM clients JOIN client_sellers ON client_sellers.client_id=clients.id
+            JOIN users ON users.id=client_sellers.user_id
+            WHERE clients.active=1 AND users.is_active=1
+            AND lower(COALESCE(NULLIF(users.email,''),users.username))=?
+            ORDER BY clients.name,clients.id""",
+            (seller_email,),
+        ).fetchall()
+    return database.execute(
+        "SELECT id,name,tax_id,active FROM clients WHERE active=1 ORDER BY name,id"
+    ).fetchall()
+
+
+def _client_json(row):
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "taxId": row["tax_id"],
+        "isActive": bool(row["active"]),
+    }
+
+
 @bp.get("/clients")
 def clients():
     seller_email = request.args.get("sellerEmail", "").strip().lower()
     with connection() as database:
-        if seller_email:
-            rows = database.execute(
-                """SELECT DISTINCT clients.id,clients.name,clients.tax_id,clients.active
-                FROM clients JOIN client_sellers ON client_sellers.client_id=clients.id
-                JOIN users ON users.id=client_sellers.user_id
-                WHERE clients.active=1 AND users.is_active=1
-                AND lower(COALESCE(NULLIF(users.email,''),users.username))=?
-                ORDER BY clients.name,clients.id""",
-                (seller_email,),
-            ).fetchall()
-        else:
-            rows = database.execute(
-                "SELECT id,name,tax_id,active FROM clients WHERE active=1 ORDER BY name,id"
-            ).fetchall()
-    return jsonify([
-        {"id": row["id"], "name": row["name"], "taxId": row["tax_id"], "isActive": bool(row["active"])}
-        for row in rows
-    ])
+        rows = _client_rows(database, seller_email)
+    return jsonify([_client_json(row) for row in rows])
+
+
+@bp.get("/catalog")
+def catalog():
+    seller_email = request.args.get("sellerEmail", "").strip().lower()
+    with connection() as database:
+        clients = _client_rows(database, seller_email)
+        client_ids = {row["id"] for row in clients}
+        contact_rows = database.execute(
+            """SELECT * FROM client_contacts
+            WHERE active=1 ORDER BY client_id,is_primary DESC,full_name,id"""
+        ).fetchall()
+    contacts = {}
+    for row in contact_rows:
+        if row["client_id"] in client_ids:
+            contacts.setdefault(row["client_id"], []).append(_contact_json(row))
+    payload = []
+    for row in clients:
+        item = _client_json(row)
+        item["contacts"] = contacts.get(row["id"], [])
+        payload.append(item)
+    return jsonify(payload)
 
 
 @bp.get("/clients/<int:client_id>/contacts")
