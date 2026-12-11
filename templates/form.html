@@ -57,6 +57,14 @@
     <section class="form-section" data-form-section="contact" aria-labelledby="contact-section-title">
       <div class="form-section-heading"><div><span class="form-section-step">02</span><h2 id="contact-section-title">Persona de contacto</h2></div><p>Datos para resolver consultas y enviar la propuesta.</p></div>
       <div class="grid">
+      <div class="wide">
+        <label for="client-contact-id">Contacto guardado (opcional)</label>
+        <select id="client-contact-id" name="client_contact_id">
+          <option value="">Ingresar contacto manualmente</option>
+          {% for contact in contact_options %}<option value="{{contact.id}}" data-client-id="{{contact.client_id}}" data-name="{{contact.full_name}}" data-email="{{contact.email}}" data-phone="{{contact.phone}}">{{contact.full_name}}{{' — ' ~ contact.position if contact.position else ''}}</option>{% endfor %}
+        </select>
+        <p class="muted field-help">Al seleccionar un cliente se muestran solamente sus contactos activos.</p>
+      </div>
       <div>
         <label for="client-contact-name">Nombre y apellido</label>
         <input id="client-contact-name" name="client_contact_name" type="text" maxlength="150" autocomplete="name" value="{{values.get('client_contact_name','')}}" required placeholder="Nombre y apellido">

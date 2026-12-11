@@ -23,6 +23,7 @@ _ID_TABLES = {
     "audit",
     "catalog_entries",
     "clients",
+    "client_contacts",
     "quote_attachments",
     "quote_comments",
     "quote_deliveries",

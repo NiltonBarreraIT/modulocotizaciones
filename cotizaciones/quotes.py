@@ -593,7 +593,21 @@ def form_data(*, validate=True):
     return validate_quote_data(data) if validate else data
 
 
-def request_contact_data():
+def request_contact_data(database=None, client_id=None):
+    raw_contact_id = request.form.get("client_contact_id", "").strip()
+    if raw_contact_id and database is not None and client_id is not None:
+        try:
+            contact_id = int(raw_contact_id)
+        except ValueError:
+            abort(400, "Contacto inválido")
+        contact = database.execute(
+            """SELECT full_name,email,phone FROM client_contacts
+            WHERE id=? AND client_id=? AND active=1""",
+            (contact_id, client_id),
+        ).fetchone()
+        if not contact:
+            abort(400, "El contacto no pertenece al cliente seleccionado")
+        return contact["full_name"], contact["email"], contact["phone"]
     name = " ".join(request.form.get("client_contact_name", "").split())
     email = request.form.get("client_email", "").strip().lower()
     phone = request.form.get("client_phone", "").strip()
@@ -630,6 +644,25 @@ def request_clients(user, current_client_id=None):
             ON client_sellers.client_id=clients.id
             WHERE client_sellers.user_id=? AND clients.active=1
             ORDER BY clients.name""",
+            (user["id"],),
+        ).fetchall()
+
+
+def request_client_contacts(user):
+    with connection() as database:
+        if user["role"] == "admin":
+            return database.execute(
+                """SELECT contact.* FROM client_contacts AS contact
+                JOIN clients ON clients.id=contact.client_id
+                WHERE contact.active=1 AND clients.active=1
+                ORDER BY contact.full_name,contact.id"""
+            ).fetchall()
+        return database.execute(
+            """SELECT contact.* FROM client_contacts AS contact
+            JOIN clients ON clients.id=contact.client_id
+            JOIN client_sellers ON client_sellers.client_id=clients.id
+            WHERE client_sellers.user_id=? AND contact.active=1 AND clients.active=1
+            ORDER BY contact.full_name,contact.id""",
             (user["id"],),
         ).fetchall()
 
@@ -1155,10 +1188,12 @@ def create():
         data["estado"] = ""
         submitted_quote_type = bool(data["tipo_cotizacion"])
         data["tipo_cotizacion"] = data["tipo_cotizacion"] or "Comercial"
-        client_contact_name, client_email, client_phone = request_contact_data()
         with connection() as database:
             client_id, client_name = resolve_request_client(
                 database, user, data["cliente"]
+            )
+            client_contact_name, client_email, client_phone = request_contact_data(
+                database, client_id
             )
         data["cliente"] = client_name
         validate_quote_data(data)
@@ -1250,6 +1285,7 @@ def create():
         is_request_form=True,
         catalogs=catalogs,
         client_options=request_clients(user),
+        contact_options=request_client_contacts(user),
         quote_types=catalogs["tipo_cotizacion"],
     )
 
@@ -1642,6 +1678,7 @@ def edit(quote_id):
             "client_contact_name",
             "client_email",
             "client_phone",
+            "client_contact_id",
             "tipo_cotizacion",
         }
         is_draft = quote["request_status"] == "borrador_solicitud"
@@ -1667,10 +1704,12 @@ def edit(quote_id):
         client_email = quote["client_email"]
         client_phone = quote["client_phone"]
         if is_simple_request:
-            client_contact_name, client_email, client_phone = request_contact_data()
             with connection() as database:
                 selected_client_id, client_name = resolve_request_client(
                     database, user, data["cliente"]
+                )
+                client_contact_name, client_email, client_phone = request_contact_data(
+                    database, selected_client_id
                 )
             data = current_data | {
                 "solicitud": current_data.get("solicitud", ""),
@@ -1826,6 +1865,7 @@ def edit(quote_id):
         technical_responsibles=technical_responsibles,
         catalogs=catalogs,
         client_options=request_clients(user, quote["client_id"]),
+        contact_options=request_client_contacts(user),
         quote_types=catalogs["tipo_cotizacion"],
     )
 

@@ -42,6 +42,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
         self.assertEqual(len(tables), len(set(tables)))
         self.assertIn("clients", tables)
         self.assertIn("client_sellers", tables)
+        self.assertIn("client_contacts", tables)
         self.assertLess(tables.index("users"), tables.index("quotes"))
         self.assertLess(tables.index("clients"), tables.index("quotes"))
         self.assertLess(tables.index("quotes"), tables.index("quote_items"))
@@ -49,13 +50,13 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
     def test_migrator_applies_every_postgresql_migration(self):
         versions = [path.stem for path in postgres_migration.postgres_migration_files()]
         self.assertEqual(versions, sorted(versions))
-        self.assertEqual(versions[-1], "014_request_submission")
+        self.assertEqual(versions[-1], "015_client_contacts")
 
         sqlite_versions = [
             path.stem for path in postgres_migration.sqlite_migration_files()
         ]
         self.assertEqual(sqlite_versions, sorted(sqlite_versions))
-        self.assertEqual(sqlite_versions[-1], "032_request_submission")
+        self.assertEqual(sqlite_versions[-1], "033_client_contacts")
 
     def test_migrator_skips_tables_absent_from_legacy_sqlite(self):
         source = sqlite3.connect(":memory:")
@@ -89,7 +90,7 @@ class PostgreSQLCompatibilityTests(unittest.TestCase):
                     "SELECT version FROM schema_migrations "
                     "ORDER BY version DESC LIMIT 1"
                 ).fetchone()[0]
-                self.assertEqual(latest, "032_request_submission")
+                self.assertEqual(latest, "033_client_contacts")
                 self.assertTrue(
                     postgres_migration.sqlite_table_exists(
                         staged, "password_reset_tokens"

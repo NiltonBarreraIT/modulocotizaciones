@@ -22,6 +22,7 @@ TABLES = (
     "users",
     "login_attempts",
     "clients",
+    "client_contacts",
     "client_sellers",
     "password_reset_tokens",
     "password_reset_requests",
@@ -43,6 +44,7 @@ TABLES = (
 IDENTITY_TABLES = (
     "users",
     "clients",
+    "client_contacts",
     "quotes",
     "audit",
     "password_reset_tokens",

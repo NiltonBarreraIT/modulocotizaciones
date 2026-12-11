@@ -1866,3 +1866,5 @@ header .deadline-alert-actions button.secondary:hover:not(:disabled) {border-col
 .client-metric strong { font-size: 1.75rem; line-height: 1.1; }
 .client-metric:hover, .client-metric:focus-visible { border-color: currentColor; }
 .client-metric-alert { background: #fff7e8; border-color: #e6bb79; color: #754407; }
+.client-contacts-section{margin-top:18px}.client-contact-list{display:grid;gap:10px;margin:16px 0}.client-contact-row{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px;border:1px solid var(--its-border);border-radius:10px;background:#f8fbfc}.client-contact-row>div{display:grid;gap:3px}.client-contact-row span,.client-contact-row small{color:var(--its-muted)}.contact-create-form{padding-top:18px;border-top:1px solid var(--its-border)}
+@media (max-width:640px){.client-contact-row{align-items:stretch;flex-direction:column}.client-contact-row button{width:100%}}

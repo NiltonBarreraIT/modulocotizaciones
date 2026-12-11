@@ -25,4 +25,28 @@
     <div class="form-actions"><a class="btn secondary" href="{{list_url}}">Cancelar</a><button>Guardar cambios</button></div>
   </form>
 </section>
+<section class="surface form-section client-contacts-section">
+  <div class="toolbar"><div><h2>Contactos del cliente</h2><p class="muted">Personas que pueden seleccionarse en solicitudes y visitas.</p></div></div>
+  <div class="client-contact-list">
+    {% for contact in contacts %}
+    <article class="client-contact-row">
+      <div><strong>{{contact.full_name}}</strong><span>{{contact.position or 'Sin cargo informado'}}</span><small>{{contact.email or 'Sin correo'}}{% if contact.phone %} · {{contact.phone}}{% endif %}</small></div>
+      <form method="post" action="{{url_for('admin.update_client_contact_status',client_id=client.id,contact_id=contact.id)}}">
+        <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="active" value="{{0 if contact.active else 1}}">
+        <button class="secondary">{{'Desactivar' if contact.active else 'Activar'}}</button>
+      </form>
+    </article>
+    {% else %}<p class="muted">Todavía no hay contactos registrados para este cliente.</p>{% endfor %}
+  </div>
+  <form method="post" action="{{url_for('admin.create_client_contact',client_id=client.id)}}" class="contact-create-form">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <div class="grid">
+      <div><label for="contact-name">Nombre y apellido</label><input id="contact-name" name="full_name" maxlength="150" required></div>
+      <div><label for="contact-position">Cargo</label><input id="contact-position" name="position" maxlength="150"></div>
+      <div><label for="contact-email">Correo</label><input id="contact-email" name="email" type="email" maxlength="254"></div>
+      <div><label for="contact-phone">Teléfono</label><input id="contact-phone" name="phone" maxlength="50"></div>
+    </div>
+    <div class="form-actions"><button>Agregar contacto</button></div>
+  </form>
+</section>
 {% endblock %}

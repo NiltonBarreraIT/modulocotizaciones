@@ -556,3 +556,29 @@ document.querySelectorAll('input[list="technical-responsibles"]').forEach((input
     }
   });
 });
+
+const clientSelect = document.querySelector("#cliente");
+const contactSelect = document.querySelector("#client-contact-id");
+if (clientSelect && contactSelect) {
+  const contactOptions = Array.from(contactSelect.options);
+  const nameInput = document.querySelector("#client-contact-name");
+  const emailInput = document.querySelector("#client-email");
+  const phoneInput = document.querySelector("#client-phone");
+  function filterContacts() {
+    const clientId = clientSelect.value;
+    contactOptions.forEach((option) => {
+      option.hidden = Boolean(option.value && option.dataset.clientId !== clientId);
+      option.disabled = option.hidden;
+    });
+    if (contactSelect.selectedOptions[0]?.disabled) contactSelect.value = "";
+  }
+  clientSelect.addEventListener("change", filterContacts);
+  contactSelect.addEventListener("change", () => {
+    const option = contactSelect.selectedOptions[0];
+    if (!option?.value) return;
+    nameInput.value = option.dataset.name || "";
+    emailInput.value = option.dataset.email || "";
+    phoneInput.value = option.dataset.phone || "";
+  });
+  filterContacts();
+}

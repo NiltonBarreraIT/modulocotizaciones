@@ -20,6 +20,8 @@ Abrir http://127.0.0.1:5000 — usuario inicial: `admin`. En Windows, sustituya 
 
 La aplicación utiliza PostgreSQL cuando existe `DATABASE_URL`. Si la variable no está definida continúa usando `DATABASE_PATH` y SQLite.
 
+Para permitir que otros portales internos consulten y registren contactos de clientes, configure `INTEGRATION_API_TOKEN` con un secreto largo y distinto de `SECRET_KEY`. La API interna exige `Authorization: Bearer <token>` y expone `GET` y `POST /api/integration/clients/<id>/contacts`. No publique este token en el repositorio ni lo entregue al navegador.
+
 Ejemplo de creación de una base vacía, ejecutado con una cuenta administradora de PostgreSQL:
 
 ```sql

@@ -142,6 +142,20 @@ def _seller_options(database):
     ).fetchall()
 
 
+def _contact_form():
+    full_name = " ".join(request.form.get("full_name", "").split())
+    position = " ".join(request.form.get("position", "").split())
+    email = request.form.get("email", "").strip().lower()
+    phone = " ".join(request.form.get("phone", "").split())
+    if not full_name or len(full_name) > 150:
+        abort(400, "El nombre es obligatorio y admite hasta 150 caracteres")
+    if len(position) > 150 or len(email) > 254 or len(phone) > 50:
+        abort(400, "Los datos del contacto superan el largo permitido")
+    if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        abort(400, "Correo inválido")
+    return full_name, position, email, phone
+
+
 # Count only sellers who can currently work with the client.
 _ACTIVE_CLIENT_SELLERS = """(
     SELECT count(*) FROM client_sellers AS assignment
@@ -361,13 +375,54 @@ def edit_client(client_id):
             )
         }
         sellers = _seller_options(database)
+        contacts = database.execute(
+            "SELECT * FROM client_contacts WHERE client_id=? ORDER BY active DESC,is_primary DESC,full_name,id",
+            (client_id,),
+        ).fetchall()
     return render_template(
         "client_edit.html",
         client=client,
         sellers=sellers,
         assigned=assigned,
+        contacts=contacts,
         list_url=list_url,
     )
+
+
+@bp.post("/clients/<int:client_id>/contacts")
+@admin_required
+def create_client_contact(client_id):
+    full_name, position, email, phone = _contact_form()
+    timestamp = iso()
+    try:
+        with connection() as database:
+            if not database.execute("SELECT 1 FROM clients WHERE id=?", (client_id,)).fetchone():
+                abort(404)
+            database.execute(
+                """INSERT INTO client_contacts(
+                client_id,full_name,position,email,phone,created_at,updated_at
+                ) VALUES(?,?,?,?,?,?,?)""",
+                (client_id, full_name, position, email, phone, timestamp, timestamp),
+            )
+        flash("Contacto agregado al cliente")
+    except INTEGRITY_ERRORS:
+        flash("Ya existe un contacto con ese correo para el cliente", "error")
+    return redirect(url_for("admin.edit_client", client_id=client_id))
+
+
+@bp.post("/clients/<int:client_id>/contacts/<int:contact_id>/status")
+@admin_required
+def update_client_contact_status(client_id, contact_id):
+    active = 1 if request.form.get("active") == "1" else 0
+    with connection() as database:
+        updated = database.execute(
+            "UPDATE client_contacts SET active=?,updated_at=? WHERE id=? AND client_id=?",
+            (active, iso(), contact_id, client_id),
+        )
+        if updated.rowcount != 1:
+            abort(404)
+    flash("Contacto actualizado")
+    return redirect(url_for("admin.edit_client", client_id=client_id))
 
 
 def _catalog_value():

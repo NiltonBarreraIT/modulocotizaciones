@@ -4,7 +4,7 @@ from pathlib import Path
 
 from flask import Flask, session
 
-from . import admin, auth, commercial, dashboard, quotes
+from . import admin, auth, commercial, dashboard, integration, quotes
 from .commercial_service import format_amount
 from .constants import (
     FIELDS,
@@ -79,6 +79,7 @@ def create_app(test_config=None):
         ATTACHMENT_MAX_BYTES=_env_int("ATTACHMENT_MAX_BYTES", 10 * 1024 * 1024),
         MAX_XLSX_UNCOMPRESSED=_env_int("MAX_XLSX_UNCOMPRESSED", 100 * 1024 * 1024),
         DISPLAY_TIMEZONE=os.environ.get("DISPLAY_TIMEZONE", "America/Santiago"),
+        INTEGRATION_API_TOKEN=os.environ.get("INTEGRATION_API_TOKEN", ""),
     )
     if test_config:
         app.config.update(test_config)
@@ -95,6 +96,7 @@ def create_app(test_config=None):
     app.register_blueprint(admin.bp)
     app.register_blueprint(commercial.bp)
     app.register_blueprint(dashboard.bp)
+    app.register_blueprint(integration.bp)
 
     @app.context_processor
     def inject_template_context():

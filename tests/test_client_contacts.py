@@ -1,0 +1,100 @@
+import os
+import tempfile
+import unittest
+
+from cotizaciones import create_app
+from cotizaciones.db import connection
+
+
+class ClientContactTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.app = create_app({
+            "TESTING": True,
+            "DATABASE_PATH": os.path.join(cls.tmp.name, "contacts.db"),
+            "ADMIN_PASSWORD": "AdminPassword123!",
+            "SECRET_KEY": "contact-tests",
+            "INTEGRATION_API_TOKEN": "integration-secret",
+        })
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        with self.app.app_context(), connection() as database:
+            database.execute("DELETE FROM client_contacts")
+            database.execute("DELETE FROM clients")
+            self.client_id = database.execute(
+                "INSERT INTO clients(name,tax_id,active,created_at,updated_at) VALUES(?, '', 1, '', '')",
+                ("Minera Central",),
+            ).lastrowid
+
+    def login_admin(self):
+        browser = self.app.test_client()
+        browser.get("/login")
+        with browser.session_transaction() as session:
+            csrf = session["csrf"]
+        browser.post("/login", data={"csrf": csrf, "username": "admin", "password": "AdminPassword123!"})
+        with browser.session_transaction() as session:
+            return browser, session["csrf"]
+
+    def test_admin_registers_contact_on_client_record(self):
+        browser, csrf = self.login_admin()
+        response = browser.post(
+            f"/clients/{self.client_id}/contacts",
+            data={"csrf": csrf, "full_name": "Mario Ahumada", "position": "Ingeniero de Proyecto", "email": "mario@minera.cl", "phone": "+56 9 1234 5678"},
+        )
+        self.assertEqual(response.status_code, 302)
+        page = browser.get(f"/clients/{self.client_id}/edit").get_data(as_text=True)
+        self.assertIn("Mario Ahumada", page)
+        self.assertIn("Ingeniero de Proyecto", page)
+
+    def test_integration_api_lists_and_creates_client_contacts(self):
+        api = self.app.test_client()
+        headers = {"Authorization": "Bearer integration-secret"}
+        created = api.post(
+            f"/api/integration/clients/{self.client_id}/contacts",
+            headers=headers,
+            json={"fullName": "María González", "position": "Abastecimiento", "email": "maria@minera.cl", "phone": ""},
+        )
+        self.assertEqual(created.status_code, 201)
+        payload = created.get_json()
+        self.assertEqual(payload["fullName"], "María González")
+        listed = api.get(f"/api/integration/clients/{self.client_id}/contacts", headers=headers)
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.get_json()[0]["email"], "maria@minera.cl")
+        self.assertEqual(api.get(f"/api/integration/clients/{self.client_id}/contacts").status_code, 401)
+
+    def test_quote_request_reuses_contact_snapshot(self):
+        browser, csrf = self.login_admin()
+        with self.app.app_context(), connection() as database:
+            contact_id = database.execute(
+                """INSERT INTO client_contacts(
+                client_id,full_name,position,email,phone,created_at,updated_at
+                ) VALUES(?,?,?,?,?,'','')""",
+                (self.client_id, "Mario Ahumada", "Ingeniero", "mario@minera.cl", "+56911111111"),
+            ).lastrowid
+        form = browser.get("/new").get_data(as_text=True)
+        self.assertIn('name="client_contact_id"', form)
+        self.assertIn("Mario Ahumada", form)
+        response = browser.post("/new", data={
+            "csrf": csrf,
+            "client_id": self.client_id,
+            "client_contact_id": contact_id,
+            "tipo_cotizacion": "",
+            "descripcion": "Revisar suministro",
+            "intent": "review",
+        })
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                "SELECT client_contact_name,client_email,client_phone FROM quotes"
+            ).fetchone()
+        self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
+        self.assertEqual(quote["client_email"], "mario@minera.cl")
+
+
+if __name__ == "__main__":
+    unittest.main()
