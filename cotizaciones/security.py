@@ -8,8 +8,12 @@ def register_security(app):
     def csrf_guard():
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
-        if request.method == "POST" and request.blueprint != "integration" and not secrets.compare_digest(
-            session.get("csrf", ""), request.form.get("csrf", "")
+        if (
+            request.method == "POST"
+            and request.blueprint != "integration"
+            and not secrets.compare_digest(
+                session.get("csrf", ""), request.form.get("csrf", "")
+            )
         ):
             abort(400, "Token CSRF inválido")
 

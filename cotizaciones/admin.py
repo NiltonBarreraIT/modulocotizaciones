@@ -376,7 +376,8 @@ def edit_client(client_id):
         }
         sellers = _seller_options(database)
         contacts = database.execute(
-            "SELECT * FROM client_contacts WHERE client_id=? ORDER BY active DESC,is_primary DESC,full_name,id",
+            "SELECT * FROM client_contacts WHERE client_id=? "
+            "ORDER BY active DESC,is_primary DESC,full_name,id",
             (client_id,),
         ).fetchall()
     return render_template(
@@ -396,7 +397,9 @@ def create_client_contact(client_id):
     timestamp = iso()
     try:
         with connection() as database:
-            if not database.execute("SELECT 1 FROM clients WHERE id=?", (client_id,)).fetchone():
+            if not database.execute(
+                "SELECT 1 FROM clients WHERE id=?", (client_id,)
+            ).fetchone():
                 abort(404)
             database.execute(
                 """INSERT INTO client_contacts(
@@ -416,7 +419,8 @@ def update_client_contact_status(client_id, contact_id):
     active = 1 if request.form.get("active") == "1" else 0
     with connection() as database:
         updated = database.execute(
-            "UPDATE client_contacts SET active=?,updated_at=? WHERE id=? AND client_id=?",
+            "UPDATE client_contacts SET active=?,updated_at=? "
+            "WHERE id=? AND client_id=?",
             (active, iso(), contact_id, client_id),
         )
         if updated.rowcount != 1:

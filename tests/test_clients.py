@@ -193,6 +193,7 @@ class ClientPortfolioTests(unittest.TestCase):
                 "csrf": seller_token,
                 "client_id": client_ids["Cliente Norte"],
                 "descripcion": "Solicitud autorizada",
+                "intent": "review",
                 "client_contact_name": "María Compras",
                 "client_email": "compras@norte.cl",
                 "client_phone": "+56 2 2345 6789",
@@ -210,11 +211,10 @@ class ClientPortfolioTests(unittest.TestCase):
             self.assertEqual(quote["client_email"], "compras@norte.cl")
             self.assertEqual(quote["client_phone"], "+56 2 2345 6789")
 
-        admin, admin_token = self.login("admin", "AdminPassword123!")
-        edited = admin.post(
+        edited = seller.post(
             f"/quote/{quote['id']}/edit",
             data={
-                "csrf": admin_token,
+                "csrf": seller_token,
                 "version": quote["version"],
                 "client_id": client_ids["Cliente Norte"],
                 "solicitud": "2026-11-26",

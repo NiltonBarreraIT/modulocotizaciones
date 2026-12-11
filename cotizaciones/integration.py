@@ -31,7 +31,9 @@ def _contact_payload():
         abort(400, "El nombre es obligatorio y admite hasta 150 caracteres")
     if len(position) > 150:
         abort(400, "El cargo admite hasta 150 caracteres")
-    if email and (len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)):
+    if email and (
+        len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+    ):
         abort(400, "Correo inválido")
     if len(phone) > 50:
         abort(400, "El teléfono admite hasta 50 caracteres")
@@ -54,7 +56,9 @@ def _contact_json(row):
 @bp.get("/clients/<int:client_id>/contacts")
 def contacts(client_id):
     with connection() as database:
-        client = database.execute("SELECT 1 FROM clients WHERE id=?", (client_id,)).fetchone()
+        client = database.execute(
+            "SELECT 1 FROM clients WHERE id=?", (client_id,)
+        ).fetchone()
         if not client:
             abort(404)
         rows = database.execute(
