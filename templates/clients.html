@@ -36,18 +36,19 @@
   </form>
   <div class="scroll users-table-wrap">
     <table class="data-table users-table mobile-card-table">
-      <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores activos</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>Cliente</th><th>RUT</th><th>Vendedores activos</th><th>Contactos</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
       {% for client in clients %}
         <tr>
           <td data-label="Cliente"><strong>{{client.name}}</strong></td>
           <td data-label="RUT">{{client.tax_id or 'Sin registrar'}}</td>
           <td data-label="Vendedores activos">{{client.seller_count or "Sin vendedor activo"}}</td>
+          <td data-label="Contactos">{{client.contact_count}}</td>
           <td data-label="Estado"><span class="pill {{'open' if client.active else 'lock'}}">{{'Activo' if client.active else 'Inactivo'}}</span></td>
           <td data-label="Acciones"><a class="btn secondary" href="{{url_for('admin.edit_client',client_id=client.id,page=page if page > 1 else none,**list_filters)}}">Editar</a></td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="5"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p>{% endif %}</div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="6"><div class="empty-state">{% if filtered %}<strong>No se encontraron clientes con esos filtros</strong>{% else %}<strong>Sin clientes registrados</strong><p>Crea el primer cliente y asigna los vendedores autorizados.</p>{% endif %}</div></td></tr>
       {% endfor %}
       </tbody>
     </table>

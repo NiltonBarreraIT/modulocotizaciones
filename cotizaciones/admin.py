@@ -271,7 +271,9 @@ def clients():
         offset = (page - 1) * page_size
         rows = database.execute(
             f"""SELECT clients.id,clients.name,clients.tax_id,clients.active,
-            {_ACTIVE_CLIENT_SELLERS} AS seller_count
+            {_ACTIVE_CLIENT_SELLERS} AS seller_count,
+            (SELECT count(*) FROM client_contacts
+             WHERE client_contacts.client_id=clients.id) AS contact_count
             FROM clients
             {where}
             ORDER BY clients.active DESC,clients.name,clients.id
