@@ -61,14 +61,18 @@
         <label for="client-contact-id">Contacto guardado (opcional)</label>
         <select id="client-contact-id" name="client_contact_id">
           <option value="">Ingresar contacto manualmente</option>
-          {% for contact in contact_options %}<option value="{{contact.id}}" data-client-id="{{contact.client_id}}" data-name="{{contact.full_name}}" data-email="{{contact.email}}" data-phone="{{contact.phone}}">{{contact.full_name}}{{' — ' ~ contact.position if contact.position else ''}}</option>{% endfor %}
+          {% for contact in contact_options %}<option value="{{contact.id}}" data-client-id="{{contact.client_id}}" data-name="{{contact.full_name}}" data-position="{{contact.position}}" data-email="{{contact.email}}" data-phone="{{contact.phone}}">{{contact.full_name}}{{' — ' ~ contact.position if contact.position else ''}}</option>{% endfor %}
         </select>
-        <p class="muted field-help">Al seleccionar un cliente se muestran solamente sus contactos activos.</p>
+        <p class="muted field-help">Si ingresas un contacto nuevo, se guardará en la ficha del cliente.</p>
       </div>
       <div>
         <label for="client-contact-name">Nombre y apellido</label>
         <input id="client-contact-name" name="client_contact_name" type="text" maxlength="150" autocomplete="name" value="{{values.get('client_contact_name','')}}" required placeholder="Nombre y apellido">
         <p class="muted field-help">Obligatorio. Persona de contacto para esta solicitud.</p>
+      </div>
+      <div>
+        <label for="client-contact-position">Cargo (opcional)</label>
+        <input id="client-contact-position" name="client_contact_position" type="text" maxlength="150" autocomplete="organization-title" value="{{values.get('client_contact_position','')}}">
       </div>
       <div>
         <label for="client-email">Correo del cliente</label>

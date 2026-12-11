@@ -562,6 +562,7 @@ const contactSelect = document.querySelector("#client-contact-id");
 if (clientSelect && contactSelect) {
   const contactOptions = Array.from(contactSelect.options);
   const nameInput = document.querySelector("#client-contact-name");
+  const positionInput = document.querySelector("#client-contact-position");
   const emailInput = document.querySelector("#client-email");
   const phoneInput = document.querySelector("#client-phone");
   function filterContacts() {
@@ -572,11 +573,19 @@ if (clientSelect && contactSelect) {
     });
     if (contactSelect.selectedOptions[0]?.disabled) contactSelect.value = "";
   }
-  clientSelect.addEventListener("change", filterContacts);
+  const fields = [nameInput, positionInput, emailInput, phoneInput];
+  clientSelect.addEventListener("change", () => {
+    filterContacts();
+    fields.forEach((field) => { field.value = ""; });
+  });
+  fields.forEach((field) => field.addEventListener("input", () => {
+    contactSelect.value = "";
+  }));
   contactSelect.addEventListener("change", () => {
     const option = contactSelect.selectedOptions[0];
     if (!option?.value) return;
     nameInput.value = option.dataset.name || "";
+    positionInput.value = option.dataset.position || "";
     emailInput.value = option.dataset.email || "";
     phoneInput.value = option.dataset.phone || "";
   });

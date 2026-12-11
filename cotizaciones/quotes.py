@@ -593,24 +593,25 @@ def form_data(*, validate=True):
     return validate_quote_data(data) if validate else data
 
 
-def request_contact_data(database=None, client_id=None):
+def request_contact_data(database, client_id):
     raw_contact_id = request.form.get("client_contact_id", "").strip()
-    if raw_contact_id and database is not None and client_id is not None:
+    if raw_contact_id:
         try:
             contact_id = int(raw_contact_id)
         except ValueError:
             abort(400, "Contacto inválido")
         contact = database.execute(
-            """SELECT full_name,email,phone FROM client_contacts
+            """SELECT id,full_name,email,phone,position FROM client_contacts
             WHERE id=? AND client_id=? AND active=1""",
             (contact_id, client_id),
         ).fetchone()
         if not contact:
             abort(400, "El contacto no pertenece al cliente seleccionado")
-        return contact["full_name"], contact["email"], contact["phone"]
+        return dict(contact)
     name = " ".join(request.form.get("client_contact_name", "").split())
     email = request.form.get("client_email", "").strip().lower()
     phone = request.form.get("client_phone", "").strip()
+    position = request.form.get("client_contact_position", "").strip()
     if not name:
         abort(400, "El nombre del cliente es obligatorio")
     if len(name) > 150:
@@ -621,7 +622,39 @@ def request_contact_data(database=None, client_id=None):
         abort(400, "Correo del cliente inválido")
     if len(phone) > 50:
         abort(400, "El teléfono del cliente no puede superar 50 caracteres")
-    return name, email, phone
+    if len(position) > 150:
+        abort(400, "El cargo del contacto no puede superar 150 caracteres")
+    return {
+        "id": None,
+        "full_name": name,
+        "email": email,
+        "phone": phone,
+        "position": position,
+    }
+
+
+def save_request_contact(database, client_id, contact, timestamp):
+    if contact["id"] or client_id is None:
+        return contact["id"]
+    database.execute(
+        """INSERT INTO client_contacts(
+            client_id,full_name,email,phone,position,created_at,updated_at
+        ) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""",
+        (
+            client_id,
+            contact["full_name"],
+            contact["email"],
+            contact["phone"],
+            contact["position"],
+            timestamp,
+            timestamp,
+        ),
+    )
+    return database.execute(
+        """SELECT id FROM client_contacts WHERE client_id=? AND lower(email)=?
+        ORDER BY active DESC,id LIMIT 1""",
+        (client_id, contact["email"]),
+    ).fetchone()["id"]
 
 
 def request_clients(user, current_client_id=None):
@@ -1192,9 +1225,8 @@ def create():
             client_id, client_name = resolve_request_client(
                 database, user, data["cliente"]
             )
-            client_contact_name, client_email, client_phone = request_contact_data(
-                database, client_id
-            )
+            contact = request_contact_data(database, client_id)
+        data["client_contact_position"] = contact["position"]
         data["cliente"] = client_name
         validate_quote_data(data)
         if submitted_quote_type:
@@ -1217,12 +1249,15 @@ def create():
         attachments = store_attachments(initial_uploads, max_files=5)
         try:
             with connection() as database:
+                contact_id = save_request_contact(
+                    database, client_id, contact, timestamp
+                )
                 cursor = database.execute(
                     """INSERT INTO quotes(
                     number,owner_id,created_at,last_user_edit_at,data,fingerprint,
                     request_status,due_date,client_id,client_contact_name,
-                    client_email,client_phone
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    client_email,client_phone,client_contact_id
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         f"TEMP-{secrets.token_hex(8)}",
                         user["id"],
@@ -1233,9 +1268,10 @@ def create():
                         "borrador_solicitud" if save_draft else "pendiente_asignacion",
                         due_date,
                         client_id,
-                        client_contact_name,
-                        client_email,
-                        client_phone,
+                        contact["full_name"],
+                        contact["email"],
+                        contact["phone"],
+                        contact_id,
                     ),
                 )
                 quote_id = cursor.lastrowid
@@ -1679,6 +1715,7 @@ def edit(quote_id):
             "client_email",
             "client_phone",
             "client_contact_id",
+            "client_contact_position",
             "tipo_cotizacion",
         }
         is_draft = quote["request_status"] == "borrador_solicitud"
@@ -1703,20 +1740,26 @@ def edit(quote_id):
         client_contact_name = quote["client_contact_name"]
         client_email = quote["client_email"]
         client_phone = quote["client_phone"]
+        contact_id = quote["client_contact_id"]
+        data["client_contact_position"] = current_data.get(
+            "client_contact_position", ""
+        )
         if is_simple_request:
             with connection() as database:
                 selected_client_id, client_name = resolve_request_client(
                     database, user, data["cliente"]
                 )
-                client_contact_name, client_email, client_phone = request_contact_data(
-                    database, selected_client_id
-                )
+                contact = request_contact_data(database, selected_client_id)
+            client_contact_name = contact["full_name"]
+            client_email = contact["email"]
+            client_phone = contact["phone"]
             data = current_data | {
                 "solicitud": current_data.get("solicitud", ""),
                 "vendedor": current_data.get("vendedor", user["username"]),
                 "cliente": client_name,
                 "descripcion": data["descripcion"],
                 "tipo_cotizacion": data["tipo_cotizacion"],
+                "client_contact_position": contact["position"],
             }
             validate_quote_data(data)
         catalog_previous = dict(current_data)
@@ -1762,9 +1805,13 @@ def edit(quote_id):
             last_user_edit_at = (
                 timestamp if user["role"] == "usuario" else fresh["last_user_edit_at"]
             )
+            if is_simple_request:
+                contact_id = save_request_contact(
+                    database, selected_client_id, contact, timestamp
+                )
             cursor = database.execute(
                 """UPDATE quotes SET data=?,last_user_edit_at=?,due_date=?,client_id=?,
-                client_contact_name=?,client_email=?,client_phone=?,
+                client_contact_name=?,client_email=?,client_phone=?,client_contact_id=?,
                 version=version+1,fingerprint=?,workflow_status='borrador',
                 approved_by=NULL,approved_at=NULL,approved_version=NULL,sent_at=NULL,
                 request_status=CASE
@@ -1781,6 +1828,7 @@ def edit(quote_id):
                     client_contact_name,
                     client_email,
                     client_phone,
+                    contact_id,
                     quote_fingerprint(data),
                     quote_id,
                     submitted_version,

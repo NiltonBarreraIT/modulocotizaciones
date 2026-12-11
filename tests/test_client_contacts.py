@@ -26,6 +26,7 @@ class ClientContactTests(unittest.TestCase):
 
     def setUp(self):
         with self.app.app_context(), connection() as database:
+            database.execute("DELETE FROM quotes")
             database.execute("DELETE FROM client_contacts")
             database.execute("DELETE FROM clients")
             self.client_id = database.execute(

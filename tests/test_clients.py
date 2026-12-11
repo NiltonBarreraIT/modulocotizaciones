@@ -195,6 +195,7 @@ class ClientPortfolioTests(unittest.TestCase):
                 "descripcion": "Solicitud autorizada",
                 "intent": "review",
                 "client_contact_name": "María Compras",
+                "client_contact_position": "Compras",
                 "client_email": "compras@norte.cl",
                 "client_phone": "+56 2 2345 6789",
             },
@@ -220,6 +221,7 @@ class ClientPortfolioTests(unittest.TestCase):
                 "solicitud": "2026-11-26",
                 "descripcion": "Solicitud autorizada actualizada",
                 "client_contact_name": "Pedro Proyectos",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "proyectos@norte.cl",
                 "client_phone": "",
             },
@@ -234,6 +236,11 @@ class ClientPortfolioTests(unittest.TestCase):
         self.assertEqual(updated["client_contact_name"], "Pedro Proyectos")
         self.assertEqual(updated["client_email"], "proyectos@norte.cl")
         self.assertEqual(updated["client_phone"], "")
+        admin, _ = self.login("admin", "AdminPassword123!")
+        contacts = admin.get(f"/clients/{client_ids['Cliente Norte']}/edit").text
+        self.assertIn("María Compras", contacts)
+        self.assertIn("Ingeniero de proyectos", contacts)
+        self.assertIn("Pedro Proyectos", contacts)
 
         rejected = seller.post(
             "/new",
