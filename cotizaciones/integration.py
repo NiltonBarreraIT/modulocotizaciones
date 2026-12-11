@@ -53,6 +53,30 @@ def _contact_json(row):
     }
 
 
+@bp.get("/clients")
+def clients():
+    seller_email = request.args.get("sellerEmail", "").strip().lower()
+    with connection() as database:
+        if seller_email:
+            rows = database.execute(
+                """SELECT DISTINCT clients.id,clients.name,clients.tax_id,clients.active
+                FROM clients JOIN client_sellers ON client_sellers.client_id=clients.id
+                JOIN users ON users.id=client_sellers.user_id
+                WHERE clients.active=1 AND users.is_active=1
+                AND lower(COALESCE(NULLIF(users.email,''),users.username))=?
+                ORDER BY clients.name,clients.id""",
+                (seller_email,),
+            ).fetchall()
+        else:
+            rows = database.execute(
+                "SELECT id,name,tax_id,active FROM clients WHERE active=1 ORDER BY name,id"
+            ).fetchall()
+    return jsonify([
+        {"id": row["id"], "name": row["name"], "taxId": row["tax_id"], "isActive": bool(row["active"])}
+        for row in rows
+    ])
+
+
 @bp.get("/clients/<int:client_id>/contacts")
 def contacts(client_id):
     with connection() as database:

@@ -127,6 +127,23 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
         self.assertEqual(quote["client_email"], "mario@minera.cl")
 
+    def test_integration_api_lists_master_clients(self):
+        response = self.app.test_client().get(
+            "/api/integration/clients",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            [{"id": self.client_id, "name": "Minera Central", "taxId": "", "isActive": True}],
+        )
+        filtered = self.app.test_client().get(
+            "/api/integration/clients?sellerEmail=sin-cartera@it-solutions.cl",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.get_json(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
