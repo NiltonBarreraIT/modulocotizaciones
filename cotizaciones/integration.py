@@ -53,20 +53,17 @@ def _contact_json(row):
     }
 
 
-def _client_rows(database, seller_email):
+def _client_query(seller_email):
     if seller_email:
-        return database.execute(
+        return (
             """SELECT DISTINCT clients.id,clients.name,clients.tax_id,clients.active
             FROM clients JOIN client_sellers ON client_sellers.client_id=clients.id
             JOIN users ON users.id=client_sellers.user_id
             WHERE clients.active=1 AND users.is_active=1
-            AND lower(COALESCE(NULLIF(users.email,''),users.username))=?
-            ORDER BY clients.name,clients.id""",
+            AND lower(COALESCE(NULLIF(users.email,''),users.username))=?""",
             (seller_email,),
-        ).fetchall()
-    return database.execute(
-        "SELECT id,name,tax_id,active FROM clients WHERE active=1 ORDER BY name,id"
-    ).fetchall()
+        )
+    return "SELECT id,name,tax_id,active FROM clients WHERE active=1", ()
 
 
 def _client_json(row):
@@ -81,31 +78,42 @@ def _client_json(row):
 @bp.get("/clients")
 def clients():
     seller_email = request.args.get("sellerEmail", "").strip().lower()
+    query, parameters = _client_query(seller_email)
     with connection() as database:
-        rows = _client_rows(database, seller_email)
+        rows = database.execute(
+            f"SELECT * FROM ({query}) AS clients ORDER BY clients.name,clients.id",
+            parameters,
+        ).fetchall()
     return jsonify([_client_json(row) for row in rows])
 
 
 @bp.get("/catalog")
 def catalog():
     seller_email = request.args.get("sellerEmail", "").strip().lower()
+    query, parameters = _client_query(seller_email)
     with connection() as database:
-        clients = _client_rows(database, seller_email)
-        client_ids = {row["id"] for row in clients}
-        contact_rows = database.execute(
-            """SELECT * FROM client_contacts
-            WHERE active=1 ORDER BY client_id,is_primary DESC,full_name,id"""
+        rows = database.execute(
+            f"""SELECT clients.id AS catalog_client_id, clients.name, clients.tax_id,
+                clients.active AS client_active,
+                contacts.id, contacts.client_id, contacts.full_name, contacts.position,
+                contacts.email, contacts.phone, contacts.is_primary, contacts.active
+            FROM ({query}) AS clients
+            LEFT JOIN client_contacts AS contacts
+                ON contacts.client_id=clients.id AND contacts.active=1
+            ORDER BY clients.name, clients.id,
+                contacts.is_primary DESC, contacts.full_name, contacts.id""",
+            parameters,
         ).fetchall()
-    contacts = {}
-    for row in contact_rows:
-        if row["client_id"] in client_ids:
-            contacts.setdefault(row["client_id"], []).append(_contact_json(row))
-    payload = []
-    for row in clients:
-        item = _client_json(row)
-        item["contacts"] = contacts.get(row["id"], [])
-        payload.append(item)
-    return jsonify(payload)
+    payload = {}
+    for row in rows:
+        client_id = row["catalog_client_id"]
+        if client_id not in payload:
+            payload[client_id] = _client_json(
+                dict(row) | {"id": client_id, "active": row["client_active"]}
+            ) | {"contacts": []}
+        if row["id"] is not None:
+            payload[client_id]["contacts"].append(_contact_json(row))
+    return jsonify(list(payload.values()))
 
 
 @bp.get("/clients/<int:client_id>/contacts")

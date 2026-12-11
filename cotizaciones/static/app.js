@@ -208,6 +208,8 @@
   let requestInFlight = false;
   let updateNotice;
   const pollIntervalMs = 30000;
+  const maxPollIntervalMs = 300000;
+  let nextPollIntervalMs = pollIntervalMs;
 
   const isEditableField = (element) =>
     element.matches("input:not([type='hidden']):not([readonly]), select, textarea");
@@ -239,10 +241,19 @@
       const response = await fetch(revisionUrl, {
         cache: "no-store",
         headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) return;
+      if (!response.ok) {
+        nextPollIntervalMs = Math.min(nextPollIntervalMs * 2, maxPollIntervalMs);
+        return;
+      }
       const latest = Number.parseInt((await response.json()).revision, 10);
-      if (!Number.isFinite(latest) || latest <= revision) return;
+      if (!Number.isFinite(latest)) {
+        nextPollIntervalMs = Math.min(nextPollIntervalMs * 2, maxPollIntervalMs);
+        return;
+      }
+      nextPollIntervalMs = pollIntervalMs;
+      if (latest <= revision) return;
       revision = latest;
       if (hasUnsavedChanges) {
         showUpdateNotice();
@@ -251,15 +262,16 @@
         location.reload();
       }
     } catch (_error) {
-      // A temporary connection failure is retried on the next scheduled check.
+      nextPollIntervalMs = Math.min(nextPollIntervalMs * 2, maxPollIntervalMs);
     } finally {
       requestInFlight = false;
     }
   };
 
-  const scheduleCheck = (delay = pollIntervalMs) => {
+  const scheduleCheck = () => {
     window.clearTimeout(pollTimer);
     if (isNavigating || document.hidden) return;
+    const delay = nextPollIntervalMs + Math.random() * 5000;
     pollTimer = window.setTimeout(runScheduledCheck, delay);
   };
 
@@ -270,7 +282,11 @@
 
   document.addEventListener("visibilitychange", () => {
     window.clearTimeout(pollTimer);
-    if (!document.hidden) void runScheduledCheck();
+    if (!document.hidden && nextPollIntervalMs === pollIntervalMs) {
+      void runScheduledCheck();
+    } else {
+      scheduleCheck();
+    }
   });
 
   scheduleCheck();

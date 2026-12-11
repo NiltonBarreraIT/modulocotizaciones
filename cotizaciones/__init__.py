@@ -111,11 +111,11 @@ def create_app(test_config=None):
                 ).fetchone()[0]
                 if not user["must_change_password"]:
                     deadline_alerts = quotes.deadline_alerts(database, user)
-        if user and user["role"] == "admin":
-            with connection() as database:
-                pending_approval_count = database.execute(
-                    "SELECT count(*) FROM quotes WHERE workflow_status='en_revision'"
-                ).fetchone()[0]
+                if user["role"] == "admin":
+                    pending_approval_count = database.execute(
+                        "SELECT count(*) FROM quotes "
+                        "WHERE workflow_status='en_revision'"
+                    ).fetchone()[0]
         return {
             "me": user,
             "fields": FIELDS,

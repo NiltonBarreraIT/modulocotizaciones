@@ -7,7 +7,7 @@ from flask import Blueprint, abort, render_template, request
 
 from .auth import current_user, login_required
 from .constants import STATUSES
-from .db import connection
+from .db import connection, now
 from .deadlines import ACTIVE_DUE_STATUSES, local_today, quote_timing
 from .quotes import belongs_to_seller, is_legacy_quote
 
@@ -133,7 +133,9 @@ def dashboard():
     user = current_user()
     with connection() as database:
         quotes = database.execute(
-            """SELECT quotes.*,quote_commercial.currency,
+            """SELECT quotes.id,quotes.number,quotes.owner_id,quotes.data,
+            quotes.request_status,quotes.request_submitted_at,quotes.created_at,
+            quotes.due_date,quote_commercial.currency,
             quote_commercial.total,
             COALESCE(NULLIF(trim(owner.first_name || ' ' ||
                 owner.last_name), ''), owner.username) AS seller_name,
@@ -147,8 +149,10 @@ def dashboard():
             ORDER BY quotes.id DESC"""
         ).fetchall()
 
-    today = local_today()
+    reference = now()
+    today = local_today(reference)
     global_enriched = []
+    enriched = []
     for row in quotes:
         if (
             row["request_status"] == "borrador_solicitud"
@@ -156,7 +160,13 @@ def dashboard():
         ):
             continue
         quote = dict(row) | {"d": json.loads(row["data"])}
-        enriched_quote = quote | quote_timing(quote)
+        quote["commercial_year"] = _quote_year(quote)
+        global_enriched.append(quote)
+        if user["role"] == "usuario" and not belongs_to_seller(
+            quote, user, data=quote["d"]
+        ):
+            continue
+        enriched_quote = quote | quote_timing(quote, reference)
         target_date = enriched_quote["target_date"]
         days_to_due = (target_date - today).days if target_date else None
         enriched_quote["days_to_due"] = days_to_due
@@ -166,17 +176,11 @@ def dashboard():
             and days_to_due is not None
             and 0 <= days_to_due <= 7
         )
-        display_currency, display_total = _display_amount(enriched_quote)
-        enriched_quote["display_currency"] = display_currency
-        enriched_quote["display_total"] = display_total
-        enriched_quote["commercial_year"] = _quote_year(enriched_quote)
-        global_enriched.append(enriched_quote)
+        enriched.append(enriched_quote)
 
-    enriched = (
-        [row for row in global_enriched if belongs_to_seller(row, user)]
-        if user["role"] == "usuario"
-        else global_enriched
-    )
+    recent = enriched[:8]
+    for row in recent:
+        row["display_currency"], row["display_total"] = _display_amount(row)
     seller_legacy = (
         [row for row in enriched if is_legacy_quote(row)]
         if user["role"] == "usuario"
@@ -251,17 +255,14 @@ def dashboard():
     win_rate = (
         round(won_count * 100 / non_reference_count) if non_reference_count else None
     )
-    global_commercial_rows = [
-        row
-        for row in global_enriched
-        if row["commercial_year"] == selected_year
-        and row["d"].get("estado") != "Anulada"
-    ]
     seller_wins = Counter()
     seller_labels = {}
     seller_totals = defaultdict(lambda: defaultdict(Decimal))
-    for row in global_commercial_rows:
-        if row["d"].get("estado") != "Ganada":
+    for row in global_enriched:
+        if (
+            row["commercial_year"] != selected_year
+            or row["d"].get("estado") != "Ganada"
+        ):
             continue
         seller = " ".join(
             str(row["d"].get("vendedor") or row.get("seller_name") or "").split()
@@ -270,8 +271,9 @@ def dashboard():
             continue
         seller_key = seller.casefold()
         seller_wins[seller_key] += 1
-        if row["display_currency"] and row["display_total"] is not None:
-            seller_totals[seller_key][row["display_currency"]] += row["display_total"]
+        currency, total = _display_amount(row)
+        if currency and total is not None:
+            seller_totals[seller_key][currency] += total
         current_label = seller_labels.get(seller_key, "")
         if seller_key not in seller_labels or sum(
             character.isupper() for character in seller
@@ -310,7 +312,7 @@ def dashboard():
         in_progress_count=in_progress_count,
         overdue_count=len(overdue),
         priority=priority[:8],
-        recent=enriched[:8],
+        recent=recent,
         seller_legacy=seller_legacy[:8],
         seller_legacy_count=len(seller_legacy),
     )

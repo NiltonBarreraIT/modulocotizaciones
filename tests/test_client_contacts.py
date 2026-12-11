@@ -135,7 +135,14 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.get_json(),
-            [{"id": self.client_id, "name": "Minera Central", "taxId": "", "isActive": True}],
+            [
+                {
+                    "id": self.client_id,
+                    "name": "Minera Central",
+                    "taxId": "",
+                    "isActive": True,
+                }
+            ],
         )
         filtered = self.app.test_client().get(
             "/api/integration/clients?sellerEmail=sin-cartera@it-solutions.cl",
@@ -161,6 +168,48 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(len(catalog), 1)
         self.assertEqual(catalog[0]["id"], self.client_id)
         self.assertEqual(catalog[0]["contacts"][0]["fullName"], "Pedro Leiva")
+
+    def test_catalog_limits_results_to_the_seller_portfolio(self):
+        with self.app.app_context(), connection() as database:
+            assigned_client = database.execute(
+                "INSERT INTO clients(name,tax_id,active,created_at,updated_at) "
+                "VALUES('Cliente asignado', '', 1, '', '')"
+            ).lastrowid
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) "
+                "SELECT ?,id FROM users WHERE username='admin'",
+                (assigned_client,),
+            )
+            database.execute(
+                """INSERT INTO client_contacts(
+                client_id,full_name,active,created_at,updated_at
+                ) VALUES(?,?,?,'',''),(?,?,?,'','')""",
+                (
+                    self.client_id,
+                    "Contacto fuera de cartera",
+                    1,
+                    assigned_client,
+                    "Contacto inactivo",
+                    0,
+                ),
+            )
+        response = self.app.test_client().get(
+            "/api/integration/catalog?sellerEmail=ADMIN",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            [
+                {
+                    "id": assigned_client,
+                    "name": "Cliente asignado",
+                    "taxId": "",
+                    "isActive": True,
+                    "contacts": [],
+                }
+            ],
+        )
 
 
 if __name__ == "__main__":

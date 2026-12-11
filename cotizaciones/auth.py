@@ -59,6 +59,10 @@ def init_oauth(app):
 def current_user():
     if "user_id" not in session:
         return None
+    identity = (session["user_id"], session.get("auth_version", 0))
+    cached = request.environ.get("its.authenticated_user")
+    if cached is not None and cached[0] == identity:
+        return cached[1]
     with connection() as database:
         user = database.execute(
             """SELECT users.id,users.username,users.email,users.phone,
@@ -68,11 +72,12 @@ def current_user():
             access.profile AS role, access.code AS role_code, access.name AS role_name
             FROM users JOIN effective_user_roles AS access ON access.user_id=users.id
             WHERE users.id=? AND users.is_active=1""",
-            (session["user_id"],),
+            (identity[0],),
         ).fetchone()
-    if not user or session.get("auth_version", 0) != user["auth_version"]:
+    if not user or identity[1] != user["auth_version"]:
         session.clear()
         return None
+    request.environ["its.authenticated_user"] = (identity, user)
     return user
 
 

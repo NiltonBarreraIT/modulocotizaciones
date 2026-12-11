@@ -153,11 +153,12 @@ def _normalized_seller(value):
     return " ".join(str(value or "").split()).casefold()
 
 
-def belongs_to_seller(quote, user):
+def belongs_to_seller(quote, user, *, data=None):
     """Support current ownership and historical imports assigned by seller name."""
     if not is_legacy_quote(quote) and quote["owner_id"] == user["id"]:
         return True
-    data = json.loads(quote["data"])
+    if data is None:
+        data = json.loads(quote["data"])
     assigned_seller = _normalized_seller(data.get("vendedor"))
     identities = {
         _normalized_seller(user["display_name"]),
@@ -374,6 +375,8 @@ def deadline_alerts(database, user):
     role = user["role"]
     scope = "1=1"
     parameters = []
+    last_action = "NULL"
+    action_parameters = []
     tasks = """request_status IN ('pendiente_asignacion','requiere_informacion')
         OR workflow_status='en_revision'"""
     if role == "usuario":
@@ -385,8 +388,16 @@ def deadline_alerts(database, user):
         parameters = [user["id"]]
         tasks = """request_status IN
             ('pendiente_asignacion','en_correccion','en_cotizacion')"""
+        last_action = """CASE WHEN quotes.request_status='en_cotizacion' THEN (
+            SELECT audit.action FROM audit WHERE audit.quote_id=quotes.id
+            AND audit.at>=? AND audit.action!='comentar_cotizacion'
+            ORDER BY audit.id DESC LIMIT 1
+        ) END"""
+        action_parameters = [
+            (reference - timedelta(days=7)).isoformat(timespec="seconds")
+        ]
     rows = database.execute(
-        f"""SELECT quotes.* FROM quotes
+        f"""SELECT quotes.*, {last_action} AS last_alert_action FROM quotes
         WHERE workflow_status!='rechazada' AND {scope} AND (
             ({tasks})
             OR (request_status='pendiente_asignacion'
@@ -396,6 +407,7 @@ def deadline_alerts(database, user):
                 AND due_date!='' AND due_date<=?)
         )""",
         (
+            *action_parameters,
             *parameters,
             assignment_limit.isoformat(timespec="seconds"),
             delivery_limit.isoformat(),
@@ -450,18 +462,8 @@ def deadline_alerts(database, user):
                 alert.update(reason="Solicitud disponible", take=True)
             elif status == "en_correccion":
                 alert["reason"] = "Corrección pendiente"
-            elif status == "en_cotizacion":
-                last_event = database.execute(
-                    """SELECT action FROM audit WHERE quote_id=? AND at>=?
-                    AND action!='comentar_cotizacion'
-                    ORDER BY id DESC LIMIT 1""",
-                    (
-                        quote_id,
-                        (reference - timedelta(days=7)).isoformat(timespec="seconds"),
-                    ),
-                ).fetchone()
-                if last_event and last_event["action"] == "informacion_enviada":
-                    alert["reason"] = "Información recibida"
+            elif quote["last_alert_action"] == "informacion_enviada":
+                alert["reason"] = "Información recibida"
             if status in ("en_correccion", "en_cotizacion") and editable(quote, user):
                 alert.update(
                     action_label="Continuar cotización",
