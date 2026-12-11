@@ -169,7 +169,7 @@ main {
 .approval-table {min-width:1680px}
 .approval-table th {vertical-align:bottom;white-space:nowrap}
 .approval-table td {vertical-align:middle}
-.approval-table .approval-scope {width:15%;overflow-wrap:anywhere;text-align:left}
+.approval-table .approval-scope {width:19%;overflow-wrap:anywhere;text-align:left}
 .approval-scope summary {cursor:pointer}
 .approval-scope-text {margin-top:.5rem;white-space:pre-wrap}
 .approval-table .commercial-term {min-width:190px;max-width:240px;white-space:pre-line}

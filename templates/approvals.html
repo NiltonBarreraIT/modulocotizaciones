@@ -19,7 +19,7 @@
 </div>
   <div class="scroll">
     <table class="data-table approval-table mobile-card-table">
-      <thead><tr><th>Solicitud</th><th>Cliente</th><th>Alcance</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final neto CLP</th><th scope="col" class="approval-actions-heading"><span>Acciones</span><button type="button" class="secondary approval-help-trigger" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></th></tr></thead>
+      <thead><tr><th>Solicitud</th><th>Cliente</th><th scope="col" class="approval-scope">Alcance</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final neto CLP</th><th scope="col" class="approval-actions-heading"><span>Acciones</span><button type="button" class="secondary approval-help-trigger" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></th></tr></thead>
       <tbody>
       {% for q in offers %}
         <tr id="offer-{{q.id}}">
@@ -40,7 +40,6 @@
           <td data-label="Vendedor">{{q.seller_name}}</td>
           <td data-label="Cotizador">{{q.estimator_name}}</td>
           <td data-label="Solicitada">{{q.requested_at|local_datetime if q.requested_at else '—'}}</td>
-          <td data-label="Versión">{{q.version}}</td>
           <td data-label="Plazo de entrega" class="commercial-term">{{q.delivery_time or 'Por confirmar'}}</td>
           <td data-label="Forma de pago / medio" class="commercial-term">{{q.payment_terms or 'Por definir'}}</td>
           <td data-label="Costo CLP" class="money financial-cell">{{'$ ' + format_amount(q.clp_breakdown.cost_clp,'CLP') if q.clp_breakdown else '—'}}</td>
@@ -85,7 +84,7 @@
           </td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="14"><div class="empty-state"><strong>Sin ofertas en revisión o pendientes de envío</strong></div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin ofertas en revisión o pendientes de envío</strong></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
