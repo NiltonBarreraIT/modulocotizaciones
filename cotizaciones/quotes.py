@@ -609,23 +609,35 @@ def request_contact_data(database, client_id):
         ).fetchone()
         if not contact:
             abort(400, "El contacto no pertenece al cliente seleccionado")
-        return dict(contact)
-    name = " ".join(request.form.get("client_contact_name", "").split())
-    email = request.form.get("client_email", "").strip().lower()
-    phone = request.form.get("client_phone", "").strip()
-    position = request.form.get("client_contact_position", "").strip()
-    if not name:
-        abort(400, "El nombre del cliente es obligatorio")
+    else:
+        contact = {
+            "id": None,
+            "full_name": request.form.get("client_contact_name", ""),
+            "email": request.form.get("client_email", ""),
+            "phone": request.form.get("client_phone", ""),
+            "position": request.form.get("client_contact_position", ""),
+        }
+    name_parts = contact["full_name"].split()
+    if len(name_parts) < 2:
+        abort(400, "Ingresa el nombre y apellido de la persona de contacto")
+    name = " ".join(name_parts).title()
     if len(name) > 150:
         abort(400, "El nombre del cliente no puede superar 150 caracteres")
+    position = contact["position"].strip()
+    if not position:
+        abort(400, "El cargo del contacto es obligatorio")
+    if len(position) > 150:
+        abort(400, "El cargo del contacto no puede superar 150 caracteres")
+    if contact["id"] is not None:
+        return dict(contact) | {"full_name": name, "position": position}
+    email = contact["email"].strip().lower()
+    phone = contact["phone"].strip()
     if not email:
         abort(400, "El correo del cliente es obligatorio")
     if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         abort(400, "Correo del cliente inválido")
     if len(phone) > 50:
         abort(400, "El teléfono del cliente no puede superar 50 caracteres")
-    if len(position) > 150:
-        abort(400, "El cargo del contacto no puede superar 150 caracteres")
     return {
         "id": None,
         "full_name": name,

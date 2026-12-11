@@ -220,7 +220,7 @@ class ClientPortfolioTests(unittest.TestCase):
                 "client_id": client_ids["Cliente Norte"],
                 "solicitud": "2026-11-26",
                 "descripcion": "Solicitud autorizada actualizada",
-                "client_contact_name": "Pedro Proyectos",
+                "client_contact_name": "pEDRO   PROYECTOS",
                 "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "proyectos@norte.cl",
                 "client_phone": "",
@@ -249,6 +249,7 @@ class ClientPortfolioTests(unittest.TestCase):
                 "client_id": client_ids["Cliente Sur"],
                 "descripcion": "Intento fuera de cartera",
                 "client_contact_name": "Contacto Sur",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@sur.cl",
             },
         )

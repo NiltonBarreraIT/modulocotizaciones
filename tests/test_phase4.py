@@ -91,6 +91,7 @@ class PhaseFourTests(unittest.TestCase):
                 "descripcion": "Requerimiento preliminar",
                 "tipo_cotizacion": "Comercial",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -113,6 +114,7 @@ class PhaseFourTests(unittest.TestCase):
                 "descripcion": "Requerimiento corregido",
                 "tipo_cotizacion": "Comercial",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -240,6 +242,7 @@ class PhaseFourTests(unittest.TestCase):
                 "descripcion": "Preparar una propuesta técnica y comercial.",
                 "tipo_cotizacion": "Técnica-Comercial",
                 "client_contact_name": "Camila Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto.fase4@cliente.cl",
                 "client_phone": "+56 9 1234 5678",
                 "file": (BytesIO(b"documento de respaldo"), "antecedentes.docx"),
@@ -302,6 +305,7 @@ class PhaseFourTests(unittest.TestCase):
             "cliente": "Cliente contacto",
             "descripcion": "Solicitud con datos de contacto",
             "client_contact_name": "Contacto Cliente",
+            "client_contact_position": "Ingeniero de proyectos",
         }
 
         missing_name = client.post(
@@ -332,6 +336,7 @@ class PhaseFourTests(unittest.TestCase):
                 "cliente": "Cliente inválido",
                 "descripcion": "Solicitud con adjunto no permitido",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
                 "file": (BytesIO(b"contenido"), "archivo.exe"),
             },
@@ -351,6 +356,7 @@ class PhaseFourTests(unittest.TestCase):
                 "cliente": "Cliente con respaldos",
                 "descripcion": "Solicitud con cinco archivos iniciales",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
                 "files": [
                     (BytesIO(f"archivo {index}".encode()), f"respaldo-{index}.pdf")
@@ -381,6 +387,7 @@ class PhaseFourTests(unittest.TestCase):
                 "cliente": "Cliente exceso",
                 "descripcion": "Solicitud con demasiados archivos",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
                 "files": [
                     (BytesIO(f"archivo {index}".encode()), f"exceso-{index}.pdf")
@@ -407,6 +414,7 @@ class PhaseFourTests(unittest.TestCase):
                 "cliente": "Cliente seguimiento",
                 "descripcion": "Solicitud que requiere seguimiento comercial",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )

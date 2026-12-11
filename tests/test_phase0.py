@@ -89,6 +89,7 @@ class PhaseZeroTests(unittest.TestCase):
             "cliente": "Cliente",
             "descripcion": "Descripción",
             "client_contact_name": "Contacto Cliente",
+            "client_contact_position": "Ingeniero de proyectos",
             "client_email": "contacto@cliente.cl",
         }
 
@@ -132,6 +133,7 @@ class PhaseZeroTests(unittest.TestCase):
                 "cliente": "Cliente fecha",
                 "descripcion": "Validar formato visible de fechas",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -151,6 +153,7 @@ class PhaseZeroTests(unittest.TestCase):
                 "cliente": "=2+2",
                 "descripcion": "Descripción",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )

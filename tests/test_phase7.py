@@ -235,6 +235,7 @@ class PhaseSevenTests(unittest.TestCase):
                 "cliente": name,
                 "descripcion": f"Solicitud para {name}",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -642,6 +643,7 @@ class PhaseSevenTests(unittest.TestCase):
                 "cliente": "Plazo inválido",
                 "descripcion": "La fecha no debe aceptarse",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )

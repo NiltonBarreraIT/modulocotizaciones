@@ -169,6 +169,7 @@ class PhaseOneTests(unittest.TestCase):
                 "client_id": str(client_id),
                 "descripcion": "Descripción",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -446,6 +447,7 @@ class PhaseOneTests(unittest.TestCase):
                 "cliente": "Cliente",
                 "descripcion": "Descripción",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )

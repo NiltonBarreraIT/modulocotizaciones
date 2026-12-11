@@ -67,12 +67,13 @@
       </div>
       <div>
         <label for="client-contact-name">Nombre y apellido</label>
-        <input id="client-contact-name" name="client_contact_name" type="text" maxlength="150" autocomplete="name" value="{{values.get('client_contact_name','')}}" required placeholder="Nombre y apellido">
+        <input id="client-contact-name" name="client_contact_name" type="text" maxlength="150" autocomplete="name" value="{{values.get('client_contact_name','')}}" required pattern="\s*\S+\s+\S.*" title="Ingresa el nombre y apellido" placeholder="Nombre y apellido">
         <p class="muted field-help">Obligatorio. Persona de contacto para esta solicitud.</p>
       </div>
       <div>
-        <label for="client-contact-position">Cargo (opcional)</label>
-        <input id="client-contact-position" name="client_contact_position" type="text" maxlength="150" autocomplete="organization-title" value="{{values.get('client_contact_position','')}}">
+        <label for="client-contact-position">Cargo</label>
+        <input id="client-contact-position" name="client_contact_position" type="text" maxlength="150" autocomplete="organization-title" value="{{values.get('client_contact_position','')}}" required pattern=".*\S.*">
+        <p class="muted field-help">Obligatorio. Cargo de la persona de contacto.</p>
       </div>
       <div>
         <label for="client-email">Correo del cliente</label>

@@ -88,6 +88,7 @@ class PhaseSixTests(unittest.TestCase):
                 "cliente": "Cliente fase 6",
                 "descripcion": "Oferta comercial con el formato corporativo.",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )
@@ -158,6 +159,7 @@ class PhaseSixTests(unittest.TestCase):
                     "cliente": "Cliente en revisión",
                     "descripcion": "Requerimiento pendiente de confirmar",
                     "client_contact_name": "Contacto Cliente",
+                    "client_contact_position": "Ingeniero de proyectos",
                     "client_email": "contacto@cliente.cl",
                 },
             )

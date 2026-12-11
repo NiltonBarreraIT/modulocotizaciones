@@ -169,6 +169,9 @@ main {
 .approval-table {min-width:1680px}
 .approval-table th {vertical-align:bottom;white-space:nowrap}
 .approval-table td {vertical-align:middle}
+.approval-table .approval-scope {width:15%;overflow-wrap:anywhere;text-align:left}
+.approval-scope summary {cursor:pointer}
+.approval-scope-text {margin-top:.5rem;white-space:pre-wrap}
 .approval-table .commercial-term {min-width:190px;max-width:240px;white-space:pre-line}
 .approval-table .financial-heading {background:#d7f0e6;color:#105c43;text-align:right}
 .approval-table .financial-cell {background:#f5fbf8}
@@ -1194,6 +1197,8 @@ tbody tr:hover td {
   .mobile-card-table td:last-child {
     border-bottom: 0;
   }
+
+  .approval-table .approval-scope {width:auto}
 
   .mobile-card-table td.quote-version-author,
   .mobile-card-table td.quote-list-estimator,

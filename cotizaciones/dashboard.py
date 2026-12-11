@@ -83,6 +83,7 @@ def approvals():
         rows = database.execute(
             """SELECT quotes.*,quote_commercial.currency,quote_commercial.total,
             quote_commercial.delivery_time,quote_commercial.payment_terms,
+            quote_commercial.supply_scope,
             quote_commercial.profit_percent,
             COALESCE(NULLIF(trim(owner.first_name || ' ' || owner.last_name), ''),
                 owner.username) AS seller_name,

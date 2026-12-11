@@ -99,7 +99,7 @@ class ClientContactTests(unittest.TestCase):
                 ) VALUES(?,?,?,?,?,'','')""",
                 (
                     self.client_id,
-                    "Mario Ahumada",
+                    "mARIO   aHUMADA",
                     "Ingeniero",
                     "mario@minera.cl",
                     "+56911111111",
@@ -107,7 +107,7 @@ class ClientContactTests(unittest.TestCase):
             ).lastrowid
         form = browser.get("/new").get_data(as_text=True)
         self.assertIn('name="client_contact_id"', form)
-        self.assertIn("Mario Ahumada", form)
+        self.assertIn("mARIO   aHUMADA", form)
         response = browser.post(
             "/new",
             data={
@@ -126,6 +126,41 @@ class ClientContactTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
         self.assertEqual(quote["client_email"], "mario@minera.cl")
+
+    def test_quote_request_requires_position_and_normalizes_full_name(self):
+        browser, csrf = self.login_admin()
+        data = {
+            "csrf": csrf,
+            "client_id": self.client_id,
+            "client_contact_name": "  jUAN   pÉREZ ",
+            "client_email": "juan@minera.cl",
+            "descripcion": "Revisar suministro",
+            "intent": "review",
+        }
+        for position in ("", "   "):
+            response = browser.post(
+                "/new", data=data | {"client_contact_position": position}
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(
+                "El cargo del contacto es obligatorio", response.get_data(as_text=True)
+            )
+
+        data["client_contact_position"] = "Ingeniero"
+        response = browser.post("/new", data=data | {"client_contact_name": "Juan"})
+        self.assertEqual(response.status_code, 400)
+        response = browser.post("/new", data=data)
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                "SELECT client_contact_name FROM quotes"
+            ).fetchone()
+            contact = database.execute(
+                "SELECT full_name,position FROM client_contacts"
+            ).fetchone()
+        self.assertEqual(quote["client_contact_name"], "Juan Pérez")
+        self.assertEqual(contact["full_name"], "Juan Pérez")
+        self.assertEqual(contact["position"], "Ingeniero")
 
     def test_integration_api_lists_master_clients(self):
         response = self.app.test_client().get(

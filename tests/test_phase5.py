@@ -73,6 +73,7 @@ class PhaseFiveTests(unittest.TestCase):
                 "cliente": "Cliente asignación",
                 "descripcion": "Preparar cotización de instrumentación.",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
             },
         )

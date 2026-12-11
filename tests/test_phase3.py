@@ -94,6 +94,7 @@ class PhaseThreeTests(unittest.TestCase):
                 "cliente": name,
                 "descripcion": "Solución tecnológica integral",
                 "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
                 "client_email": "contacto@cliente.cl",
                 "vendedor": "Ana Comercial",
                 "rfq": "RFQ-300",
@@ -889,7 +890,9 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertIn("50% anticipo, saldo contra entrega", approvals)
         self.assertIn("Costo CLP", approvals)
         self.assertIn("Utilidad CLP", approvals)
-        self.assertIn("Valor final CLP", approvals)
+        self.assertIn("Valor final neto CLP", approvals)
+        self.assertIn('data-label="Alcance"', approvals)
+        self.assertIn("Suministro de 2 equipos y servicio de instalación", approvals)
         self.assertIn("18,50%", approvals)
         self.assertIn("$ 175", approvals)
         self.assertIn("$ 32", approvals)

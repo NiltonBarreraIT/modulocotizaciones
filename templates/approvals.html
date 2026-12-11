@@ -19,12 +19,24 @@
 </div>
   <div class="scroll">
     <table class="data-table approval-table mobile-card-table">
-      <thead><tr><th>Solicitud</th><th>Cliente</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final CLP</th><th scope="col" class="approval-actions-heading"><span>Acciones</span><button type="button" class="secondary approval-help-trigger" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></th></tr></thead>
+      <thead><tr><th>Solicitud</th><th>Cliente</th><th>Alcance</th><th>Vendedor</th><th>Cotizador</th><th>Solicitada</th><th>Versión</th><th>Plazo de entrega</th><th>Forma de pago / medio</th><th class="financial-heading">Costo CLP</th><th class="financial-heading">% utilidad</th><th class="financial-heading">Utilidad CLP</th><th class="financial-heading">Valor final neto CLP</th><th scope="col" class="approval-actions-heading"><span>Acciones</span><button type="button" class="secondary approval-help-trigger" popovertarget="approval-help" aria-label="Ayuda sobre las acciones">?</button></th></tr></thead>
       <tbody>
       {% for q in offers %}
         <tr id="offer-{{q.id}}">
           <td data-label="Solicitud"><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td>
           <td data-label="Cliente">{{q.d.cliente or '—'}}</td>
+          {% set scope = (q.supply_scope or '')|trim %}
+          {% set preview = scope.split()|join(' ') %}
+          <td data-label="Alcance" class="approval-scope">
+            {% if preview|length > 100 %}
+            <details>
+              <summary>{{preview|truncate(100, false, '…', 0)}}</summary>
+              <div class="approval-scope-text">{{scope}}</div>
+            </details>
+            {% else %}
+            <span>{{preview or 'Sin alcance registrado'}}</span>
+            {% endif %}
+          </td>
           <td data-label="Vendedor">{{q.seller_name}}</td>
           <td data-label="Cotizador">{{q.estimator_name}}</td>
           <td data-label="Solicitada">{{q.requested_at|local_datetime if q.requested_at else '—'}}</td>
@@ -34,7 +46,7 @@
           <td data-label="Costo CLP" class="money financial-cell">{{'$ ' + format_amount(q.clp_breakdown.cost_clp,'CLP') if q.clp_breakdown else '—'}}</td>
           <td data-label="% utilidad" class="money financial-cell">{{format_amount(q.profit_percent,'USD') + '%' if q.clp_breakdown else '—'}}</td>
           <td data-label="Utilidad CLP" class="money financial-cell">{{'$ ' + format_amount(q.clp_breakdown.profit_clp,'CLP') if q.clp_breakdown else '—'}}</td>
-          <td data-label="Valor final CLP" class="money financial-cell final-value">{{'$ ' + format_amount(q.clp_breakdown.final_clp,'CLP') if q.clp_breakdown else '—'}}</td>
+          <td data-label="Valor final neto CLP" class="money financial-cell final-value">{{'$ ' + format_amount(q.clp_breakdown.final_clp,'CLP') if q.clp_breakdown else '—'}}</td>
           <td data-label="Acciones" class="approval-row-actions">
             {% if q.workflow_status == 'en_revision' %}
             <div class="approval-action-layout">
@@ -73,7 +85,7 @@
           </td>
         </tr>
       {% else %}
-        <tr class="mobile-empty-row"><td colspan="13"><div class="empty-state"><strong>Sin ofertas en revisión o pendientes de envío</strong></div></td></tr>
+        <tr class="mobile-empty-row"><td colspan="14"><div class="empty-state"><strong>Sin ofertas en revisión o pendientes de envío</strong></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
