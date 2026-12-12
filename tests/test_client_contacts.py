@@ -65,6 +65,28 @@ class ClientContactTests(unittest.TestCase):
         self.assertIn("Mario Ahumada", page)
         self.assertIn("Ingeniero de Proyecto", page)
 
+    def test_integration_authenticates_active_local_user_without_exposing_password(
+        self,
+    ):
+        response = self.app.test_client().post(
+            "/api/integration/v1/authenticate",
+            headers={"Authorization": "Bearer integration-secret"},
+            json={"email": "admin", "password": "AdminPassword123!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["contractVersion"], "1.0")
+        self.assertEqual(payload["email"], "admin")
+        self.assertNotIn("password", payload)
+
+        rejected = self.app.test_client().post(
+            "/api/integration/v1/authenticate",
+            headers={"Authorization": "Bearer integration-secret"},
+            json={"email": "admin", "password": "incorrecta"},
+        )
+        self.assertEqual(rejected.status_code, 401)
+        self.assertEqual(rejected.get_json()["code"], "invalid_credentials")
+
     def test_integration_api_lists_and_creates_client_contacts(self):
         api = self.app.test_client()
         headers = {"Authorization": "Bearer integration-secret"}
@@ -193,13 +215,29 @@ class ClientContactTests(unittest.TestCase):
                 """INSERT INTO users(
                 username,password_hash,role,first_name,last_name,email,phone,is_active
                 ) VALUES(?,?,?,?,?,?,?,1)""",
-                ("assistant@its.cl", "unused", "usuario", "Ana", "Técnica", "assistant@its.cl", "+56911111111"),
+                (
+                    "assistant@its.cl",
+                    "unused",
+                    "usuario",
+                    "Ana",
+                    "Técnica",
+                    "assistant@its.cl",
+                    "+56911111111",
+                ),
             ).lastrowid
             database.execute(
                 """INSERT INTO users(
                 username,password_hash,role,first_name,last_name,email,phone,is_active
                 ) VALUES(?,?,?,?,?,?,?,0)""",
-                ("inactive@its.cl", "unused", "usuario", "Usuario", "Inactivo", "inactive@its.cl", ""),
+                (
+                    "inactive@its.cl",
+                    "unused",
+                    "usuario",
+                    "Usuario",
+                    "Inactivo",
+                    "inactive@its.cl",
+                    "",
+                ),
             )
         response = self.app.test_client().get(
             "/api/integration/users",
@@ -211,7 +249,9 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(assistant["displayName"], "Ana Técnica")
         self.assertEqual(assistant["email"], "assistant@its.cl")
         self.assertFalse(any(item["email"] == "inactive@its.cl" for item in directory))
-        self.assertEqual(self.app.test_client().get("/api/integration/users").status_code, 401)
+        self.assertEqual(
+            self.app.test_client().get("/api/integration/users").status_code, 401
+        )
 
     def test_integration_api_exports_custom_access_role_name(self):
         with self.app.app_context(), connection() as database:
@@ -223,7 +263,17 @@ class ClientContactTests(unittest.TestCase):
                 """INSERT INTO users(
                 username,password_hash,role,first_name,last_name,email,phone,is_active,access_role
                 ) VALUES(?,?,?,?,?,?,?,?,?)""",
-                ("director@its.cl", "unused", "admin", "David", "Sanchez", "director@its.cl", "", 1, "rol_directorio_test"),
+                (
+                    "director@its.cl",
+                    "unused",
+                    "admin",
+                    "David",
+                    "Sanchez",
+                    "director@its.cl",
+                    "",
+                    1,
+                    "rol_directorio_test",
+                ),
             ).lastrowid
 
         response = self.app.test_client().get(
@@ -260,14 +310,16 @@ class ClientContactTests(unittest.TestCase):
                 "SELECT ?,id FROM users WHERE username='admin'",
                 (self.client_id,),
             )
-        headers={"Authorization": "Bearer integration-secret"}
-        response=self.app.test_client().get("/api/integration/v1/snapshot",headers=headers)
-        self.assertEqual(response.status_code,200)
-        payload=response.get_json()
-        self.assertEqual(payload["contractVersion"],"1.0")
-        self.assertEqual(payload["clients"][0]["id"],self.client_id)
+        headers = {"Authorization": "Bearer integration-secret"}
+        response = self.app.test_client().get(
+            "/api/integration/v1/snapshot", headers=headers
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["contractVersion"], "1.0")
+        self.assertEqual(payload["clients"][0]["id"], self.client_id)
         self.assertTrue(payload["users"])
-        self.assertEqual(payload["portfolios"][0]["clientIds"],[self.client_id])
+        self.assertEqual(payload["portfolios"][0]["clientIds"], [self.client_id])
         self.assertEqual(
             self.app.test_client().get("/api/integration/v1/snapshot").status_code,
             401,

@@ -5,7 +5,13 @@ import secrets
 from datetime import UTC, datetime
 
 from flask import Blueprint, abort, current_app, jsonify, request
+from werkzeug.security import check_password_hash
 
+from .auth import (
+    _clear_login_failures,
+    _login_locked,
+    _record_login_failure,
+)
 from .db import INTEGRITY_ERRORS, connection, iso
 from .numbering import next_correlative, quote_number
 
@@ -240,6 +246,72 @@ def status_v1():
             "service": "quotes-portal-integration",
             "contractVersion": "1.0",
             "status": "ready",
+        }
+    )
+
+
+@bp.post("/v1/authenticate")
+def authenticate_v1():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _problem(400, "invalid_json", "Envía un objeto JSON válido.")
+    identifier = str(data.get("email") or "").strip().lower()
+    password = data.get("password")
+    if not identifier or not isinstance(password, str) or not password:
+        return _problem(401, "invalid_credentials", "Credenciales incorrectas.")
+
+    # The integration token makes this a trusted server-to-server call.  Keep
+    # the lockout key independent per account even though calls share an IP.
+    key = f"opportunities|{identifier.casefold()}"
+    lock_seconds = current_app.config["LOGIN_LOCK_MINUTES"] * 60
+    if _login_locked(key):
+        return (
+            *_problem(429, "temporarily_locked", "Demasiados intentos."),
+            {"Retry-After": str(lock_seconds)},
+        )
+
+    with connection() as database:
+        user = database.execute(
+            """SELECT users.*,access.code AS effective_access_role,
+                access.name AS effective_access_role_name
+            FROM users
+            LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
+            WHERE users.is_active=1 AND (
+                lower(users.username)=? OR lower(COALESCE(users.email,''))=?)
+            LIMIT 1""",
+            (identifier, identifier),
+        ).fetchone()
+    if not user or not check_password_hash(user["password_hash"], password):
+        locked_until = _record_login_failure(key)
+        if locked_until:
+            return (
+                *_problem(429, "temporarily_locked", "Demasiados intentos."),
+                {"Retry-After": str(lock_seconds)},
+            )
+        return _problem(401, "invalid_credentials", "Credenciales incorrectas.")
+
+    _clear_login_failures(key)
+    if user["must_change_password"]:
+        return _problem(
+            403,
+            "password_change_required",
+            "Debes cambiar tu contraseña inicial en el Portal de Cotizaciones.",
+        )
+    display_name = (
+        f"{user['first_name']} {user['last_name']}".strip()
+        or user["email"]
+        or user["username"]
+    )
+    return jsonify(
+        {
+            "contractVersion": "1.0",
+            "userId": user["id"],
+            "displayName": display_name,
+            "email": (user["email"] or user["username"]).strip().lower(),
+            "accessRole": user["effective_access_role_name"]
+            or user["effective_access_role"]
+            or user["access_role"]
+            or user["role"],
         }
     )
 
