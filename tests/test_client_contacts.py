@@ -186,6 +186,32 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(filtered.status_code, 200)
         self.assertEqual(filtered.get_json(), [])
 
+    def test_integration_api_lists_only_active_directory_users(self):
+        with self.app.app_context(), connection() as database:
+            active_id = database.execute(
+                """INSERT INTO users(
+                username,password_hash,role,first_name,last_name,email,phone,is_active
+                ) VALUES(?,?,?,?,?,?,?,1)""",
+                ("assistant@its.cl", "unused", "usuario", "Ana", "Técnica", "assistant@its.cl", "+56911111111"),
+            ).lastrowid
+            database.execute(
+                """INSERT INTO users(
+                username,password_hash,role,first_name,last_name,email,phone,is_active
+                ) VALUES(?,?,?,?,?,?,?,0)""",
+                ("inactive@its.cl", "unused", "usuario", "Usuario", "Inactivo", "inactive@its.cl", ""),
+            )
+        response = self.app.test_client().get(
+            "/api/integration/users",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(response.status_code, 200)
+        directory = response.get_json()
+        assistant = next(item for item in directory if item["id"] == active_id)
+        self.assertEqual(assistant["displayName"], "Ana Técnica")
+        self.assertEqual(assistant["email"], "assistant@its.cl")
+        self.assertFalse(any(item["email"] == "inactive@its.cl" for item in directory))
+        self.assertEqual(self.app.test_client().get("/api/integration/users").status_code, 401)
+
     def test_integration_api_returns_catalog_in_one_request(self):
         with self.app.app_context(), connection() as database:
             database.execute(

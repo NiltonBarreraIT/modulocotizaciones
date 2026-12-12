@@ -75,6 +75,39 @@ def _client_json(row):
     }
 
 
+@bp.get("/users")
+def users():
+    with connection() as database:
+        rows = database.execute(
+            """SELECT users.id,users.username,users.first_name,users.last_name,
+                users.email,users.phone,users.role,users.access_role,
+                access.code AS effective_access_role
+            FROM users
+            LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
+            WHERE users.is_active=1
+            ORDER BY lower(COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
+                NULLIF(users.email,''),users.username)),users.id"""
+        ).fetchall()
+    return jsonify(
+        [
+            {
+                "id": row["id"],
+                "displayName": (
+                    f"{row['first_name']} {row['last_name']}".strip()
+                    or row["email"]
+                    or row["username"]
+                ),
+                "email": row["email"] or row["username"],
+                "phone": row["phone"],
+                "role": row["role"],
+                "accessRole": row["effective_access_role"] or row["access_role"],
+                "isActive": True,
+            }
+            for row in rows
+        ]
+    )
+
+
 @bp.get("/clients")
 def clients():
     seller_email = request.args.get("sellerEmail", "").strip().lower()
