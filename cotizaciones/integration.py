@@ -1,5 +1,6 @@
 import re
 import secrets
+from datetime import UTC, datetime
 
 from flask import Blueprint, abort, current_app, jsonify, request
 
@@ -75,36 +76,97 @@ def _client_json(row):
     }
 
 
+def _directory_users(database):
+    return database.execute(
+        """SELECT users.id,users.username,users.first_name,users.last_name,
+            users.email,users.phone,users.role,users.access_role,
+            access.code AS effective_access_role
+        FROM users
+        LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
+        WHERE users.is_active=1
+        ORDER BY lower(COALESCE(
+            NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
+            NULLIF(users.email,''),users.username)),users.id"""
+    ).fetchall()
+
+
+def _directory_user_json(row):
+    return {
+        "id": row["id"],
+        "displayName": (
+            f"{row['first_name']} {row['last_name']}".strip()
+            or row["email"]
+            or row["username"]
+        ),
+        "email": row["email"] or row["username"],
+        "phone": row["phone"],
+        "role": row["role"],
+        "accessRole": row["effective_access_role"] or row["access_role"],
+        "isActive": True,
+    }
+
+
 @bp.get("/users")
 def users():
     with connection() as database:
-        rows = database.execute(
-            """SELECT users.id,users.username,users.first_name,users.last_name,
-                users.email,users.phone,users.role,users.access_role,
-                access.code AS effective_access_role
-            FROM users
-            LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
-            WHERE users.is_active=1
-            ORDER BY lower(COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
-                NULLIF(users.email,''),users.username)),users.id"""
-        ).fetchall()
+        rows = _directory_users(database)
+    return jsonify([_directory_user_json(row) for row in rows])
+
+
+@bp.get("/v1/status")
+def status_v1():
     return jsonify(
-        [
-            {
-                "id": row["id"],
-                "displayName": (
-                    f"{row['first_name']} {row['last_name']}".strip()
-                    or row["email"]
-                    or row["username"]
-                ),
-                "email": row["email"] or row["username"],
-                "phone": row["phone"],
-                "role": row["role"],
-                "accessRole": row["effective_access_role"] or row["access_role"],
-                "isActive": True,
-            }
-            for row in rows
-        ]
+        {
+            "service": "quotes-portal-integration",
+            "contractVersion": "1.0",
+            "status": "ready",
+        }
+    )
+
+
+@bp.get("/v1/snapshot")
+def snapshot_v1():
+    """Return one bounded, consistent master-data snapshot for background consumers."""
+    with connection() as database:
+        user_rows = _directory_users(database)
+        client_rows = database.execute(
+            "SELECT id,name,tax_id,active FROM clients WHERE active=1 ORDER BY name,id"
+        ).fetchall()
+        contact_rows = database.execute(
+            """SELECT * FROM client_contacts WHERE active=1
+            ORDER BY client_id,is_primary DESC,full_name,id"""
+        ).fetchall()
+        portfolio_rows = database.execute(
+            """SELECT lower(COALESCE(
+                NULLIF(users.email,''),users.username)) AS seller_email,
+                client_sellers.client_id
+            FROM client_sellers JOIN users ON users.id=client_sellers.user_id
+            JOIN clients ON clients.id=client_sellers.client_id
+            WHERE users.is_active=1 AND clients.active=1
+            ORDER BY seller_email,client_sellers.client_id"""
+        ).fetchall()
+
+    contacts_by_client = {}
+    for row in contact_rows:
+        contacts_by_client.setdefault(row["client_id"], []).append(_contact_json(row))
+    clients_payload = [
+        _client_json(row) | {"contacts": contacts_by_client.get(row["id"], [])}
+        for row in client_rows
+    ]
+    portfolios = {}
+    for row in portfolio_rows:
+        portfolios.setdefault(row["seller_email"], []).append(row["client_id"])
+    return jsonify(
+        {
+            "contractVersion": "1.0",
+            "generatedAt": datetime.now(UTC).isoformat(),
+            "clients": clients_payload,
+            "users": [_directory_user_json(row) for row in user_rows],
+            "portfolios": [
+                {"sellerEmail": email, "clientIds": client_ids}
+                for email, client_ids in portfolios.items()
+            ],
+        }
     )
 
 

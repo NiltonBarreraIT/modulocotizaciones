@@ -230,6 +230,26 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(catalog[0]["id"], self.client_id)
         self.assertEqual(catalog[0]["contacts"][0]["fullName"], "Pedro Leiva")
 
+    def test_versioned_snapshot_returns_master_data_in_one_request(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) "
+                "SELECT ?,id FROM users WHERE username='admin'",
+                (self.client_id,),
+            )
+        headers={"Authorization": "Bearer integration-secret"}
+        response=self.app.test_client().get("/api/integration/v1/snapshot",headers=headers)
+        self.assertEqual(response.status_code,200)
+        payload=response.get_json()
+        self.assertEqual(payload["contractVersion"],"1.0")
+        self.assertEqual(payload["clients"][0]["id"],self.client_id)
+        self.assertTrue(payload["users"])
+        self.assertEqual(payload["portfolios"][0]["clientIds"],[self.client_id])
+        self.assertEqual(
+            self.app.test_client().get("/api/integration/v1/snapshot").status_code,
+            401,
+        )
+
     def test_catalog_limits_results_to_the_seller_portfolio(self):
         with self.app.app_context(), connection() as database:
             assigned_client = database.execute(
