@@ -2,6 +2,8 @@ import os
 import tempfile
 import unittest
 
+from werkzeug.security import generate_password_hash
+
 from cotizaciones import create_app
 from cotizaciones.db import connection
 
@@ -86,6 +88,39 @@ class ClientContactTests(unittest.TestCase):
         )
         self.assertEqual(rejected.status_code, 401)
         self.assertEqual(rejected.get_json()["code"], "invalid_credentials")
+
+    def test_integration_changes_required_initial_password(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """UPDATE users SET email=?,password_hash=?,must_change_password=1
+                WHERE username='admin'""",
+                ("admin@example.test", generate_password_hash("Temporal123!")),
+            )
+        client = self.app.test_client()
+        headers = {"Authorization": "Bearer integration-secret"}
+        response = client.post(
+            "/api/integration/v1/change-initial-password",
+            headers=headers,
+            json={
+                "email": "admin@example.test",
+                "currentPassword": "Temporal123!",
+                "newPassword": "Definitiva123!",
+                "confirmation": "Definitiva123!",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        authenticated = client.post(
+            "/api/integration/v1/authenticate",
+            headers=headers,
+            json={"email": "admin@example.test", "password": "Definitiva123!"},
+        )
+        self.assertEqual(authenticated.status_code, 200)
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                """UPDATE users SET email='',password_hash=?,must_change_password=0
+                WHERE username='admin'""",
+                (generate_password_hash("AdminPassword123!"),),
+            )
 
     def test_integration_api_lists_and_creates_client_contacts(self):
         api = self.app.test_client()

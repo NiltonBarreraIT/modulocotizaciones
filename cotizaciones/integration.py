@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, datetime
 
 from flask import Blueprint, abort, current_app, jsonify, request
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .auth import (
     _clear_login_failures,
@@ -297,23 +297,97 @@ def authenticate_v1():
             "password_change_required",
             "Debes cambiar tu contraseña inicial en el Portal de Cotizaciones.",
         )
+    return jsonify(_authentication_payload(user))
+
+
+def _authentication_payload(user):
     display_name = (
         f"{user['first_name']} {user['last_name']}".strip()
         or user["email"]
         or user["username"]
     )
-    return jsonify(
-        {
-            "contractVersion": "1.0",
-            "userId": user["id"],
-            "displayName": display_name,
-            "email": (user["email"] or user["username"]).strip().lower(),
-            "accessRole": user["effective_access_role_name"]
-            or user["effective_access_role"]
-            or user["access_role"]
-            or user["role"],
-        }
-    )
+    return {
+        "contractVersion": "1.0",
+        "userId": user["id"],
+        "displayName": display_name,
+        "email": (user["email"] or user["username"]).strip().lower(),
+        "accessRole": user["effective_access_role_name"]
+        or user["effective_access_role"]
+        or user["access_role"]
+        or user["role"],
+    }
+
+
+@bp.post("/v1/change-initial-password")
+def change_initial_password_v1():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _problem(400, "invalid_json", "Envía un objeto JSON válido.")
+    identifier = str(data.get("email") or "").strip().lower()
+    current_password = data.get("currentPassword")
+    new_password = data.get("newPassword")
+    confirmation = data.get("confirmation")
+    if not identifier or not isinstance(current_password, str):
+        return _problem(401, "invalid_credentials", "Credenciales incorrectas.")
+    if not isinstance(new_password, str) or len(new_password) < 12:
+        return _problem(
+            400,
+            "weak_password",
+            "La nueva contraseña debe tener al menos 12 caracteres.",
+        )
+    if new_password != confirmation:
+        return _problem(400, "password_mismatch", "Las contraseñas no coinciden.")
+
+    key = f"opportunities|{identifier.casefold()}"
+    lock_seconds = current_app.config["LOGIN_LOCK_MINUTES"] * 60
+    if _login_locked(key):
+        return (
+            *_problem(429, "temporarily_locked", "Demasiados intentos."),
+            {"Retry-After": str(lock_seconds)},
+        )
+    with connection() as database:
+        user = database.execute(
+            """SELECT users.*,access.code AS effective_access_role,
+                access.name AS effective_access_role_name
+            FROM users
+            LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
+            WHERE users.is_active=1 AND (
+                lower(users.username)=? OR lower(COALESCE(users.email,''))=?)
+            LIMIT 1""",
+            (identifier, identifier),
+        ).fetchone()
+    if not user or not check_password_hash(user["password_hash"], current_password):
+        locked_until = _record_login_failure(key)
+        if locked_until:
+            return (
+                *_problem(429, "temporarily_locked", "Demasiados intentos."),
+                {"Retry-After": str(lock_seconds)},
+            )
+        return _problem(401, "invalid_credentials", "Credenciales incorrectas.")
+    if not user["must_change_password"]:
+        return _problem(
+            409, "password_already_changed", "La contraseña ya fue actualizada."
+        )
+    if check_password_hash(user["password_hash"], new_password):
+        return _problem(
+            400,
+            "password_reused",
+            "La nueva contraseña debe ser distinta de la temporal.",
+        )
+
+    with connection() as database:
+        database.execute(
+            """UPDATE users SET password_hash=?,must_change_password=0,
+            auth_version=auth_version+1 WHERE id=? AND must_change_password=1""",
+            (generate_password_hash(new_password), user["id"]),
+        )
+        database.execute(
+            """INSERT INTO audit(quote_id,user_id,action,at,before,after)
+            VALUES(NULL,?,?,?,?,?)""",
+            (user["id"], "cambiar_contrasena_inicial", iso(), None, None),
+        )
+    _clear_login_failures(key)
+    return jsonify(_authentication_payload(user))
 
 
 @bp.get("/v1/snapshot")
