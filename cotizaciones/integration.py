@@ -195,7 +195,8 @@ def _directory_users(database):
     return database.execute(
         """SELECT users.id,users.username,users.first_name,users.last_name,
             users.email,users.phone,users.role,users.access_role,
-            access.code AS effective_access_role
+            access.code AS effective_access_role,
+            access.name AS effective_access_role_name
         FROM users
         LEFT JOIN effective_user_roles AS access ON access.user_id=users.id
         WHERE users.is_active=1
@@ -216,7 +217,11 @@ def _directory_user_json(row):
         "email": row["email"] or row["username"],
         "phone": row["phone"],
         "role": row["role"],
-        "accessRole": row["effective_access_role"] or row["access_role"],
+        "accessRole": (
+            row["effective_access_role_name"]
+            or row["effective_access_role"]
+            or row["access_role"]
+        ),
         "isActive": True,
     }
 

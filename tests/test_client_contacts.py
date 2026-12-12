@@ -213,6 +213,28 @@ class ClientContactTests(unittest.TestCase):
         self.assertFalse(any(item["email"] == "inactive@its.cl" for item in directory))
         self.assertEqual(self.app.test_client().get("/api/integration/users").status_code, 401)
 
+    def test_integration_api_exports_custom_access_role_name(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "INSERT INTO system_roles(code,name,description,profile) VALUES(?,?,?,?)",
+                ("rol_directorio_test", "Directorio", "Consulta global", "admin"),
+            )
+            user_id = database.execute(
+                """INSERT INTO users(
+                username,password_hash,role,first_name,last_name,email,phone,is_active,access_role
+                ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                ("director@its.cl", "unused", "admin", "David", "Sanchez", "director@its.cl", "", 1, "rol_directorio_test"),
+            ).lastrowid
+
+        response = self.app.test_client().get(
+            "/api/integration/users",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        director = next(item for item in response.get_json() if item["id"] == user_id)
+        self.assertEqual(director["accessRole"], "Directorio")
+
     def test_integration_api_returns_catalog_in_one_request(self):
         with self.app.app_context(), connection() as database:
             database.execute(
