@@ -26,6 +26,7 @@ class ClientContactTests(unittest.TestCase):
 
     def setUp(self):
         with self.app.app_context(), connection() as database:
+            database.execute("DELETE FROM integration_quote_requests")
             database.execute("DELETE FROM quotes")
             database.execute("DELETE FROM client_contacts")
             database.execute("DELETE FROM clients")
@@ -249,6 +250,106 @@ class ClientContactTests(unittest.TestCase):
             self.app.test_client().get("/api/integration/v1/snapshot").status_code,
             401,
         )
+
+    def quote_request_payload(self):
+        return {
+            "contractVersion": "1.0",
+            "opportunityId": 81,
+            "clientId": self.client_id,
+            "quoteType": "Comercial",
+            "dueDate": "2026-12-20",
+            "sellerEmail": "admin@example.test",
+            "description": "Cotizar solución de medición para línea principal.",
+            "contact": {
+                "name": "Mario Ahumada",
+                "position": "Ingeniero de Proyecto",
+                "email": "mario@minera.cl",
+                "phone": "+56 9 1234 5678",
+            },
+        }
+
+    def test_quote_request_is_created_once_and_replayed_idempotently(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE users SET email='admin@example.test' WHERE username='admin'"
+            )
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) "
+                "SELECT ?,id FROM users WHERE username='admin'",
+                (self.client_id,),
+            )
+        api = self.app.test_client()
+        headers = {
+            "Authorization": "Bearer integration-secret",
+            "Idempotency-Key": "opportunity-81-v1",
+            "X-Correlation-Id": "correlation-81",
+        }
+        created = api.post(
+            "/api/integration/v1/quote-requests",
+            headers=headers,
+            json=self.quote_request_payload(),
+        )
+        replayed = api.post(
+            "/api/integration/v1/quote-requests",
+            headers=headers,
+            json=self.quote_request_payload(),
+        )
+
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(replayed.status_code, 200)
+        self.assertFalse(created.get_json()["replayed"])
+        self.assertTrue(replayed.get_json()["replayed"])
+        self.assertEqual(
+            created.get_json()["internalId"], replayed.get_json()["internalId"]
+        )
+        self.assertEqual(created.get_json()["status"], "pendiente_asignacion")
+        with self.app.app_context(), connection() as database:
+            count = database.execute("SELECT count(*) FROM quotes").fetchone()[0]
+            self.assertEqual(count, 1)
+            quote = database.execute("SELECT * FROM quotes").fetchone()
+            self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
+            self.assertEqual(quote["due_date"], "2026-12-20")
+
+    def test_quote_request_rejects_changed_replay_and_foreign_portfolio(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE users SET email='admin@example.test' WHERE username='admin'"
+            )
+        api = self.app.test_client()
+        headers = {
+            "Authorization": "Bearer integration-secret",
+            "Idempotency-Key": "opportunity-81-v1",
+            "X-Correlation-Id": "correlation-81",
+        }
+        outside = api.post(
+            "/api/integration/v1/quote-requests",
+            headers=headers,
+            json=self.quote_request_payload(),
+        )
+        self.assertEqual(outside.status_code, 422)
+        self.assertEqual(outside.get_json()["code"], "client_outside_portfolio")
+
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) "
+                "SELECT ?,id FROM users WHERE username='admin'",
+                (self.client_id,),
+            )
+        self.assertEqual(
+            api.post(
+                "/api/integration/v1/quote-requests",
+                headers=headers,
+                json=self.quote_request_payload(),
+            ).status_code,
+            201,
+        )
+        changed = self.quote_request_payload()
+        changed["description"] = "Contenido diferente"
+        conflict = api.post(
+            "/api/integration/v1/quote-requests", headers=headers, json=changed
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.get_json()["code"], "idempotency_conflict")
 
     def test_catalog_limits_results_to_the_seller_portfolio(self):
         with self.app.app_context(), connection() as database:

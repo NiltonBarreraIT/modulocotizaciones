@@ -102,6 +102,7 @@ class PhaseOneTests(unittest.TestCase):
                 "032_request_submission",
                 "033_client_contacts",
                 "034_audit_lookup_indexes",
+                "035_integration_quote_requests",
             ],
         )
 

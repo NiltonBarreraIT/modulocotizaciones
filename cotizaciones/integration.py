@@ -1,3 +1,5 @@
+import hashlib
+import json
 import re
 import secrets
 from datetime import UTC, datetime
@@ -5,6 +7,7 @@ from datetime import UTC, datetime
 from flask import Blueprint, abort, current_app, jsonify, request
 
 from .db import INTEGRITY_ERRORS, connection, iso
+from .numbering import next_correlative, quote_number
 
 bp = Blueprint("integration", __name__, url_prefix="/api/integration")
 
@@ -73,6 +76,118 @@ def _client_json(row):
         "name": row["name"],
         "taxId": row["tax_id"],
         "isActive": bool(row["active"]),
+    }
+
+
+def _problem(status, code, detail):
+    return jsonify({"code": code, "detail": detail, "status": status}), status
+
+
+def _clean_text(value, maximum):
+    normalized = " ".join(str(value or "").split())
+    return normalized if len(normalized) <= maximum else None
+
+
+def _quote_request_payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None, _problem(400, "invalid_json", "Envía un objeto JSON válido.")
+    if data.get("contractVersion") != "1.0":
+        return None, _problem(
+            400, "unsupported_contract", "La versión de contrato debe ser 1.0."
+        )
+    quote_type = _clean_text(data.get("quoteType"), 100)
+    description = _clean_text(data.get("description"), 5000)
+    seller_email = _clean_text(data.get("sellerEmail"), 254)
+    contact = data.get("contact") if isinstance(data.get("contact"), dict) else {}
+    contact_name = _clean_text(contact.get("name"), 150)
+    contact_position = _clean_text(contact.get("position"), 150)
+    contact_email = _clean_text(contact.get("email"), 254)
+    contact_phone = _clean_text(contact.get("phone"), 50)
+    if not quote_type:
+        return None, _problem(
+            400, "invalid_quote_type", "El tipo de cotización es obligatorio."
+        )
+    if not description:
+        return None, _problem(
+            400, "invalid_description", "El requerimiento es obligatorio."
+        )
+    if not seller_email or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", seller_email):
+        return None, _problem(
+            400, "invalid_seller_email", "El correo del vendedor no es válido."
+        )
+    if not contact_name or len(contact_name.split()) < 2 or not contact_position:
+        return None, _problem(
+            400,
+            "invalid_contact",
+            "El nombre, apellido y cargo del contacto son obligatorios.",
+        )
+    if not contact_email or not re.fullmatch(
+        r"[^\s@]+@[^\s@]+\.[^\s@]+", contact_email
+    ):
+        return None, _problem(
+            400, "invalid_contact_email", "El correo del contacto no es válido."
+        )
+    try:
+        client_id = int(data.get("clientId"))
+        opportunity_id = int(data.get("opportunityId"))
+        contact_id = int(contact["id"]) if contact.get("id") else None
+    except (TypeError, ValueError):
+        return None, _problem(
+            400,
+            "invalid_reference",
+            "Los identificadores de cliente, contacto y oportunidad "
+            "deben ser numéricos.",
+        )
+    due_date = str(data.get("dueDate") or "").strip()
+    if due_date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due_date):
+        return None, _problem(400, "invalid_due_date", "La fecha límite no es válida.")
+    invalid_contact = contact_id is not None and contact_id <= 0
+    if client_id <= 0 or opportunity_id <= 0 or invalid_contact:
+        return None, _problem(
+            400, "invalid_reference", "Los identificadores no son válidos."
+        )
+    return {
+        "contractVersion": "1.0",
+        "opportunityId": opportunity_id,
+        "clientId": client_id,
+        "quoteType": quote_type,
+        "dueDate": due_date,
+        "description": description,
+        "sellerEmail": seller_email.lower(),
+        "contact": {
+            "id": contact_id,
+            "name": contact_name.title(),
+            "position": contact_position,
+            "email": contact_email.lower(),
+            "phone": contact_phone or "",
+        },
+    }, None
+
+
+def _received_quote_request(database, source, idempotency_key):
+    return database.execute(
+        """SELECT integration_quote_requests.request_hash,
+            integration_quote_requests.correlation_id,
+            integration_quote_requests.received_at,
+            quotes.id,quotes.number,quotes.request_status
+        FROM integration_quote_requests
+        JOIN quotes ON quotes.id=integration_quote_requests.quote_id
+        WHERE integration_quote_requests.source=?
+        AND integration_quote_requests.idempotency_key=?""",
+        (source, idempotency_key),
+    ).fetchone()
+
+
+def _quote_request_response(row, replayed):
+    return {
+        "contractVersion": "1.0",
+        "internalId": row["id"],
+        "number": row["number"],
+        "status": row["request_status"],
+        "receivedAt": row["received_at"],
+        "correlationId": row["correlation_id"],
+        "replayed": replayed,
     }
 
 
@@ -168,6 +283,212 @@ def snapshot_v1():
             ],
         }
     )
+
+
+@bp.post("/v1/quote-requests")
+def create_quote_request_v1():
+    source = "opportunities-portal"
+    idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+    correlation_id = request.headers.get("X-Correlation-Id", "").strip()
+    if not idempotency_key or len(idempotency_key) > 200:
+        return _problem(
+            400,
+            "invalid_idempotency_key",
+            "Idempotency-Key es obligatorio y admite hasta 200 caracteres.",
+        )
+    if not correlation_id or len(correlation_id) > 200:
+        return _problem(
+            400,
+            "invalid_correlation_id",
+            "X-Correlation-Id es obligatorio y admite hasta 200 caracteres.",
+        )
+    payload, error = _quote_request_payload()
+    if error:
+        return error
+    canonical = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    request_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    try:
+        with connection() as database:
+            previous = _received_quote_request(database, source, idempotency_key)
+            if previous:
+                if previous["request_hash"] != request_hash:
+                    return _problem(
+                        409,
+                        "idempotency_conflict",
+                        "La clave ya fue utilizada con una solicitud diferente.",
+                    )
+                return jsonify(_quote_request_response(previous, True)), 200
+
+            seller = database.execute(
+                """SELECT id,first_name,last_name,email,username FROM users
+                WHERE is_active=1
+                AND lower(COALESCE(NULLIF(email,''),username))=?""",
+                (payload["sellerEmail"],),
+            ).fetchone()
+            if not seller:
+                return _problem(
+                    422, "seller_not_found", "El vendedor no está registrado."
+                )
+            client = database.execute(
+                """SELECT clients.id,clients.name FROM clients
+                JOIN client_sellers ON client_sellers.client_id=clients.id
+                WHERE clients.id=? AND clients.active=1
+                AND client_sellers.user_id=?""",
+                (payload["clientId"], seller["id"]),
+            ).fetchone()
+            if not client:
+                return _problem(
+                    422,
+                    "client_outside_portfolio",
+                    "El cliente no pertenece a la cartera activa del vendedor.",
+                )
+            quote_type = database.execute(
+                """SELECT value FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND active=1
+                AND lower(value)=lower(?)""",
+                (payload["quoteType"],),
+            ).fetchone()
+            if not quote_type:
+                return _problem(
+                    422,
+                    "quote_type_not_found",
+                    "Selecciona un tipo de cotización activo.",
+                )
+
+            contact_payload = payload["contact"]
+            contact = None
+            if contact_payload["id"]:
+                contact = database.execute(
+                    """SELECT * FROM client_contacts
+                    WHERE id=? AND client_id=? AND active=1""",
+                    (contact_payload["id"], client["id"]),
+                ).fetchone()
+                if not contact:
+                    return _problem(
+                        422,
+                        "contact_not_found",
+                        "El contacto no pertenece al cliente seleccionado.",
+                    )
+            if contact is None:
+                contact = database.execute(
+                    """SELECT * FROM client_contacts
+                    WHERE client_id=? AND lower(email)=? AND active=1""",
+                    (client["id"], contact_payload["email"]),
+                ).fetchone()
+            timestamp = iso()
+            if contact is None:
+                contact_id = database.execute(
+                    """INSERT INTO client_contacts(
+                    client_id,full_name,position,email,phone,created_at,updated_at
+                    ) VALUES(?,?,?,?,?,?,?)""",
+                    (
+                        client["id"],
+                        contact_payload["name"],
+                        contact_payload["position"],
+                        contact_payload["email"],
+                        contact_payload["phone"],
+                        timestamp,
+                        timestamp,
+                    ),
+                ).lastrowid
+                contact = database.execute(
+                    "SELECT * FROM client_contacts WHERE id=?", (contact_id,)
+                ).fetchone()
+
+            seller_name = (
+                f"{seller['first_name']} {seller['last_name']}".strip()
+                or seller["email"]
+                or seller["username"]
+            )
+            quote_data = {
+                "solicitud": timestamp[:10],
+                "fecha": "",
+                "vendedor": seller_name,
+                "deteccion": "Portal de oportunidades",
+                "levantamiento": "",
+                "propuesta": "",
+                "fabrica": "",
+                "area": "",
+                "rfq": f"OP-{payload['opportunityId']}",
+                "cliente": client["name"],
+                "descripcion": payload["description"],
+                "clp": "",
+                "usd": "",
+                "eur": "",
+                "margen": "",
+                "utilidad_usd": "",
+                "estado": "",
+                "tipo_cotizacion": quote_type["value"],
+            }
+            serialized = json.dumps(quote_data, ensure_ascii=False)
+            quote_id = database.execute(
+                """INSERT INTO quotes(
+                number,owner_id,created_at,last_user_edit_at,data,fingerprint,
+                request_status,due_date,client_id,client_contact_name,
+                client_email,client_phone,client_contact_id
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    f"TEMP-{secrets.token_hex(8)}",
+                    seller["id"],
+                    timestamp,
+                    timestamp,
+                    serialized,
+                    request_hash,
+                    "pendiente_asignacion",
+                    payload["dueDate"] or None,
+                    client["id"],
+                    contact["full_name"],
+                    contact["email"],
+                    contact["phone"],
+                    contact["id"],
+                ),
+            ).lastrowid
+            correlative = next_correlative(database)
+            number = quote_number("SOL", correlative)
+            database.execute(
+                "UPDATE quotes SET number=?,correlative=? WHERE id=?",
+                (number, correlative, quote_id),
+            )
+            database.execute(
+                """INSERT INTO audit(quote_id,user_id,action,at,before,after)
+                VALUES(?,?,?,?,?,?)""",
+                (
+                    quote_id,
+                    seller["id"],
+                    "crear_solicitud_integracion",
+                    timestamp,
+                    None,
+                    canonical,
+                ),
+            )
+            database.execute(
+                """INSERT INTO integration_quote_requests(
+                source,idempotency_key,request_hash,quote_id,correlation_id,received_at
+                ) VALUES(?,?,?,?,?,?)""",
+                (
+                    source,
+                    idempotency_key,
+                    request_hash,
+                    quote_id,
+                    correlation_id,
+                    timestamp,
+                ),
+            )
+            row = _received_quote_request(database, source, idempotency_key)
+            return jsonify(_quote_request_response(row, False)), 201
+    except INTEGRITY_ERRORS:
+        with connection() as database:
+            previous = _received_quote_request(database, source, idempotency_key)
+        if previous and previous["request_hash"] == request_hash:
+            return jsonify(_quote_request_response(previous, True)), 200
+        return _problem(
+            409,
+            "idempotency_conflict",
+            "La solicitud entró en conflicto con otra operación concurrente.",
+        )
 
 
 @bp.get("/clients")
