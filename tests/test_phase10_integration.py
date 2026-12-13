@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 import unittest
 
@@ -79,6 +80,25 @@ class PhaseTenStatusContractTests(unittest.TestCase):
                     "2026-12-13T10:00:00+00:00",
                 ),
             )
+            status_payload = {
+                "version": 3,
+                "changedAt": "2026-12-13T10:07:00+00:00",
+                "reason": "Cotizador asignado",
+                "url": f"https://cotizaciones.example.test/quote/{quote_id}",
+            }
+            database.execute(
+                """INSERT INTO quote_status_webhook_outbox(
+                event_id,quote_id,remote_version,payload,next_attempt_at,created_at
+                ) VALUES(?,?,?,?,?,?)""",
+                (
+                    "event-status-3",
+                    quote_id,
+                    3,
+                    json.dumps(status_payload),
+                    "2026-12-13T10:07:00+00:00",
+                    "2026-12-13T10:07:00+00:00",
+                ),
+            )
 
         response = self.app.test_client().get(
             f"/api/integration/v1/quote-requests/{quote_id}/status",
@@ -94,9 +114,9 @@ class PhaseTenStatusContractTests(unittest.TestCase):
                 "number": "ITS-SOL-001234",
                 "status": "in_preparation",
                 "sourceStatus": "en_cotizacion/borrador",
-                "version": 7,
-                "changedAt": "2026-12-13T10:05:00+00:00",
-                "reason": None,
+                "version": 3,
+                "changedAt": "2026-12-13T10:07:00+00:00",
+                "reason": "Cotizador asignado",
                 "url": f"https://cotizaciones.example.test/quote/{quote_id}",
             },
         )

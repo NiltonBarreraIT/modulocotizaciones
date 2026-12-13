@@ -65,7 +65,7 @@ def enqueue_quote_status_event(database, quote_id, reason=None):
         "status": status,
         "sourceStatus": source_status,
         "reason": normalized_reason,
-        "changedAt": quote["last_user_edit_at"] or created_at,
+        "changedAt": created_at,
         "version": version,
         "url": f"{base_url}/quote/{quote_id}" if base_url else None,
     }

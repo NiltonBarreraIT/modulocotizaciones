@@ -231,6 +231,12 @@ def quote_request_status(quote_id):
             WHERE quotes.id=? AND integration_quote_requests.source=?""",
             (quote_id, "opportunities-portal"),
         ).fetchone()
+        latest_event = database.execute(
+            """SELECT remote_version,payload
+            FROM quote_status_webhook_outbox
+            WHERE quote_id=? ORDER BY remote_version DESC LIMIT 1""",
+            (quote_id,),
+        ).fetchone()
     if row is None:
         return _problem(
             404, "quote_request_not_found", "La solicitud integrada no existe."
@@ -246,6 +252,7 @@ def quote_request_status(quote_id):
             "La solicitud tiene un estado que no puede sincronizarse.",
         )
     base_url = current_app.config.get("QUOTES_PUBLIC_BASE_URL", "").rstrip("/")
+    latest_payload = json.loads(latest_event["payload"]) if latest_event else {}
     return jsonify(
         {
             "contractVersion": "1.0",
@@ -253,10 +260,10 @@ def quote_request_status(quote_id):
             "number": row["number"],
             "status": status,
             "sourceStatus": f"{row['request_status']}/{row['workflow_status']}",
-            "version": row["version"],
-            "changedAt": row["last_user_edit_at"],
-            "reason": None,
-            "url": f"{base_url}/quote/{row['id']}" if base_url else None,
+            "version": latest_event["remote_version"] if latest_event else row["version"],
+            "changedAt": latest_payload.get("changedAt") or row["last_user_edit_at"],
+            "reason": latest_payload.get("reason"),
+            "url": latest_payload.get("url") or (f"{base_url}/quote/{row['id']}" if base_url else None),
         }
     )
 
