@@ -20,6 +20,26 @@ from .numbering import next_correlative, quote_number
 bp = Blueprint("integration", __name__, url_prefix="/api/integration")
 
 
+def normalize_quote_status(request_status, workflow_status):
+    if workflow_status == "rechazada":
+        return "rejected"
+    if request_status == "cancelada":
+        return "cancelled"
+    if workflow_status == "enviada" or request_status == "entregada":
+        return "issued"
+    mapping = {
+        "registrada": "received",
+        "pendiente_asignacion": "received",
+        "en_cotizacion": "in_preparation",
+        "en_correccion": "in_preparation",
+        "requiere_informacion": "requires_information",
+    }
+    try:
+        return mapping[request_status]
+    except KeyError as error:
+        raise ValueError("Estado de cotización no soportado") from error
+
+
 def _authorized():
     expected = current_app.config.get("INTEGRATION_API_TOKEN", "")
     authorization = request.headers.get("Authorization", "")
@@ -197,6 +217,48 @@ def _quote_request_response(row, replayed):
         "correlationId": row["correlation_id"],
         "replayed": replayed,
     }
+
+
+@bp.get("/v1/quote-requests/<int:quote_id>/status")
+def quote_request_status(quote_id):
+    with connection() as database:
+        row = database.execute(
+            """SELECT quotes.id,quotes.number,quotes.request_status,
+                quotes.workflow_status,quotes.version,quotes.last_user_edit_at
+            FROM quotes
+            JOIN integration_quote_requests
+              ON integration_quote_requests.quote_id=quotes.id
+            WHERE quotes.id=? AND integration_quote_requests.source=?""",
+            (quote_id, "opportunities-portal"),
+        ).fetchone()
+    if row is None:
+        return _problem(
+            404, "quote_request_not_found", "La solicitud integrada no existe."
+        )
+    try:
+        status = normalize_quote_status(
+            row["request_status"], row["workflow_status"]
+        )
+    except ValueError:
+        return _problem(
+            409,
+            "unsupported_quote_status",
+            "La solicitud tiene un estado que no puede sincronizarse.",
+        )
+    base_url = current_app.config.get("QUOTES_PUBLIC_BASE_URL", "").rstrip("/")
+    return jsonify(
+        {
+            "contractVersion": "1.0",
+            "internalId": row["id"],
+            "number": row["number"],
+            "status": status,
+            "sourceStatus": f"{row['request_status']}/{row['workflow_status']}",
+            "version": row["version"],
+            "changedAt": row["last_user_edit_at"],
+            "reason": None,
+            "url": f"{base_url}/quote/{row['id']}" if base_url else None,
+        }
+    )
 
 
 @bp.post("/v1/quote-requests/<int:quote_id>/attachments")
