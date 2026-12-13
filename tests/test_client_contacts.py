@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -418,6 +419,14 @@ class ClientContactTests(unittest.TestCase):
             quote = database.execute("SELECT * FROM quotes").fetchone()
             self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
             self.assertEqual(quote["due_date"], "2026-12-20")
+            request_date = json.loads(quote["data"])["solicitud"]
+        browser, _ = self.login_admin()
+        listing = browser.get("/").get_data(as_text=True)
+        self.assertIn("Fecha de solicitud", listing)
+        formatted_request_date = (
+            request_date[-2:] + "-" + request_date[5:7] + "-" + request_date[:4]
+        )
+        self.assertIn(formatted_request_date, listing)
 
     def test_quote_request_rejects_changed_replay_and_foreign_portfolio(self):
         with self.app.app_context(), connection() as database:
