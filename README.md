@@ -22,6 +22,22 @@ La aplicación utiliza PostgreSQL cuando existe `DATABASE_URL`. Si la variable n
 
 Para permitir que otros portales internos consulten y registren contactos de clientes, configure `INTEGRATION_API_TOKEN` con un secreto largo y distinto de `SECRET_KEY`. La API interna exige `Authorization: Bearer <token>` y expone `GET` y `POST /api/integration/clients/<id>/contacts`. No publique este token en el repositorio ni lo entregue al navegador.
 
+### Sincronización de estados con Oportunidades
+
+Configure `QUOTES_PUBLIC_BASE_URL`, `QUOTE_STATUS_WEBHOOK_URL` y `QUOTE_STATUS_WEBHOOK_SECRET` según `.env.example`. El secreto del webhook debe ser independiente de `SECRET_KEY` y `INTEGRATION_API_TOKEN`, y debe coincidir con `QuoteStatusWebhook__Secret` en Oportunidades.
+
+Cada transición genera un evento durable. Programe su entrega al menos una vez por minuto (systemd timer o cron) ejecutando desde el entorno de la aplicación:
+
+```bash
+flask --app app deliver-status-webhooks
+```
+
+El comando es seguro para reintentos: solo procesa eventos pendientes y aplica espera incremental ante errores. Después del despliegue, cambie una solicitud integrada y compruebe que la cola no mantiene eventos vencidos:
+
+```bash
+flask --app app deliver-status-webhooks
+```
+
 Ejemplo de creación de una base vacía, ejecutado con una cuenta administradora de PostgreSQL:
 
 ```sql
