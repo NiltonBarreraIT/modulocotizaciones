@@ -48,3 +48,14 @@ def format_local_date(value):
     if isinstance(parsed, datetime) and parsed.tzinfo is not None:
         parsed = parsed.astimezone(_display_timezone())
     return parsed.strftime("%d-%m-%Y")
+
+
+def format_file_size_mb(value):
+    try:
+        size = max(0, int(value or 0))
+    except (TypeError, ValueError):
+        size = 0
+    megabytes = size / (1024 * 1024)
+    if 0 < megabytes < 0.01:
+        return "< 0.01 MB"
+    return f"{megabytes:.2f} MB"

@@ -242,9 +242,9 @@
   <section class="panel">
     <h2>Adjuntos</h2>
     {% if (is_draft_request and is_creator and attachments|length < 5) or (not is_draft_request and me.role!='usuario') %}<form method="post" enctype="multipart/form-data" action="{{url_for('commercial.add_attachment',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="file" name="file" accept=".pdf,.xlsx,.docx,.png,.jpg,.jpeg" required><p><button>Subir archivo</button></p></form>{% endif %}
-    <ul>{% for attachment in attachments %}<li>
-      <a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a>
-      <span class="muted">{{attachment.size}} bytes · {{attachment.username}}</span>
+    <ul class="quote-attachment-list">{% for attachment in attachments %}<li class="quote-attachment-item">
+      <div class="quote-attachment-main"><a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a>
+      <span class="quote-attachment-meta"><span>{{attachment.size|file_size_mb}}</span><span>{{attachment.source_label}}</span>{% if attachment.is_integrated %}<strong>Integrado</strong>{% endif %}</span></div>
       {% if is_draft_request and is_creator %}
       <form method="post" action="{{url_for('commercial.remove_draft_attachment',quote_id=q.id,attachment_id=attachment.id)}}">
         <input type="hidden" name="csrf" value="{{csrf}}">

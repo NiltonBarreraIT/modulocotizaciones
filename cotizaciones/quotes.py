@@ -1382,9 +1382,17 @@ def detail(quote_id):
             (quote_id,),
         ).fetchall()
         attachments = database.execute(
-            """SELECT quote_attachments.*,users.username FROM quote_attachments
+            """SELECT quote_attachments.*,users.username,
+            CASE WHEN integration_quote_attachments.id IS NOT NULL
+                THEN 'Portal de Oportunidades'
+                ELSE COALESCE(users.username,'Sistema') END AS source_label,
+            CASE WHEN integration_quote_attachments.id IS NOT NULL
+                THEN 1 ELSE 0 END AS is_integrated
+            FROM quote_attachments
             LEFT JOIN users ON users.id=quote_attachments.user_id
-            WHERE quote_id=? ORDER BY quote_attachments.id DESC""",
+            LEFT JOIN integration_quote_attachments
+              ON integration_quote_attachments.attachment_id=quote_attachments.id
+            WHERE quote_attachments.quote_id=? ORDER BY quote_attachments.id DESC""",
             (quote_id,),
         ).fetchall()
         versions = database.execute(

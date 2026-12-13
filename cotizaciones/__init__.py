@@ -14,7 +14,7 @@ from .constants import (
 )
 from .db import connection, migrate_database
 from .errors import register_error_handlers
-from .formatting import format_local_date, format_local_datetime
+from .formatting import format_file_size_mb, format_local_date, format_local_datetime
 from .security import register_security
 
 
@@ -91,6 +91,7 @@ def create_app(test_config=None):
     register_error_handlers(app)
     app.add_template_filter(format_local_datetime, "local_datetime")
     app.add_template_filter(format_local_date, "local_date")
+    app.add_template_filter(format_file_size_mb, "file_size_mb")
     app.register_blueprint(auth.bp)
     app.register_blueprint(quotes.bp)
     app.register_blueprint(admin.bp)

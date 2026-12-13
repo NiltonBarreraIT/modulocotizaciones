@@ -1,0 +1,56 @@
+.quote-attachment-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #c9dce6;
+  border-radius: 4px;
+  background: #f8fbfc;
+}
+
+.quote-attachment-main {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.quote-attachment-main > a {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.quote-attachment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  color: #526f7f;
+  font-size: .82rem;
+}
+
+.quote-attachment-meta strong {
+  padding: 2px 7px;
+  border: 1px solid #8ac7b8;
+  border-radius: 999px;
+  background: #e9f7f2;
+  color: #14634f;
+  font-size: .75rem;
+}
+
+.quote-attachment-item form { margin: 0; }
+
+@media (max-width: 640px) {
+  .quote-attachment-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

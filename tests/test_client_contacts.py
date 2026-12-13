@@ -523,6 +523,11 @@ class ClientContactTests(unittest.TestCase):
                 ).fetchone()[0],
                 1,
             )
+        browser, _ = self.login_admin()
+        detail = browser.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Portal de Oportunidades", detail)
+        self.assertIn("Integrado", detail)
+        self.assertIn("&lt; 0.01 MB", detail)
 
     def test_catalog_limits_results_to_the_seller_portfolio(self):
         with self.app.app_context(), connection() as database:
