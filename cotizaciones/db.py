@@ -30,6 +30,7 @@ _ID_TABLES = {
     "quote_items",
     "quote_versions",
     "quotes",
+    "integration_quote_attachments",
     "users",
     "password_reset_requests",
     "password_reset_tokens",

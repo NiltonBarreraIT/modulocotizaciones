@@ -1,3 +1,5 @@
+import hashlib
+import io
 import json
 import os
 import tempfile
@@ -292,7 +294,8 @@ class ClientContactTests(unittest.TestCase):
     def test_integration_api_exports_custom_access_role_name(self):
         with self.app.app_context(), connection() as database:
             database.execute(
-                "INSERT INTO system_roles(code,name,description,profile) VALUES(?,?,?,?)",
+                "INSERT INTO system_roles(code,name,description,profile) "
+                "VALUES(?,?,?,?)",
                 ("rol_directorio_test", "Directorio", "Consulta global", "admin"),
             )
             user_id = database.execute(
@@ -468,6 +471,58 @@ class ClientContactTests(unittest.TestCase):
         )
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.get_json()["code"], "idempotency_conflict")
+
+    def test_quote_request_attachment_is_stored_once_and_replayed(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE users SET email='admin@example.test' WHERE username='admin'"
+            )
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) "
+                "SELECT ?,id FROM users WHERE username='admin'",
+                (self.client_id,),
+            )
+        api = self.app.test_client()
+        headers = {
+            "Authorization": "Bearer integration-secret",
+            "Idempotency-Key": "opportunity-attachment-v1",
+            "X-Correlation-Id": "correlation-attachment",
+        }
+        created = api.post(
+            "/api/integration/v1/quote-requests",
+            headers=headers,
+            json=self.quote_request_payload(),
+        )
+        quote_id = created.get_json()["internalId"]
+        content = b"\x89PNG\r\n\x1a\n" + b"evidence"
+        digest = hashlib.sha256(content).hexdigest()
+
+        def upload():
+            return api.post(
+                f"/api/integration/v1/quote-requests/{quote_id}/attachments",
+                headers={"Authorization": "Bearer integration-secret"},
+                data={
+                    "sourceId": "visit-attachment-91",
+                    "sha256": digest,
+                    "file": (io.BytesIO(content), "evidencia.png"),
+                },
+                content_type="multipart/form-data",
+            )
+
+        first = upload()
+        replay = upload()
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(replay.status_code, 200)
+        self.assertFalse(first.get_json()["replayed"])
+        self.assertTrue(replay.get_json()["replayed"])
+        with self.app.app_context(), connection() as database:
+            self.assertEqual(
+                database.execute(
+                    "SELECT count(*) FROM quote_attachments WHERE quote_id=?",
+                    (quote_id,),
+                ).fetchone()[0],
+                1,
+            )
 
     def test_catalog_limits_results_to_the_seller_portfolio(self):
         with self.app.app_context(), connection() as database:

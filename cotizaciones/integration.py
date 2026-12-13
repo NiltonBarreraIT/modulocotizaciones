@@ -3,10 +3,12 @@ import json
 import re
 import secrets
 from datetime import UTC, datetime
+from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .attachments import insert_attachment, remove_attachment, store_attachment
 from .auth import (
     _clear_login_failures,
     _login_locked,
@@ -195,6 +197,98 @@ def _quote_request_response(row, replayed):
         "correlationId": row["correlation_id"],
         "replayed": replayed,
     }
+
+
+@bp.post("/v1/quote-requests/<int:quote_id>/attachments")
+def receive_quote_request_attachment(quote_id):
+    source_id = _clean_text(request.form.get("sourceId"), 200)
+    expected_sha = str(request.form.get("sha256") or "").strip().lower()
+    upload = request.files.get("file")
+    if not source_id:
+        return _problem(
+            400, "invalid_source_id", "El identificador de origen es obligatorio."
+        )
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+        return _problem(400, "invalid_sha256", "El hash SHA-256 no es válido.")
+    if upload is None or not upload.filename:
+        return _problem(
+            400, "missing_attachment", "Selecciona un archivo para transferir."
+        )
+
+    with connection() as database:
+        quote = database.execute(
+            """SELECT quotes.id FROM quotes
+            JOIN integration_quote_requests
+              ON integration_quote_requests.quote_id=quotes.id
+            WHERE quotes.id=? AND integration_quote_requests.source=?""",
+            (quote_id, "opportunities-portal"),
+        ).fetchone()
+        if quote is None:
+            return _problem(
+                404,
+                "quote_request_not_found",
+                "La solicitud integrada no existe.",
+            )
+        previous = database.execute(
+            """SELECT integration_quote_attachments.sha256,
+                quote_attachments.id,quote_attachments.original_name
+            FROM integration_quote_attachments
+            JOIN quote_attachments
+              ON quote_attachments.id=integration_quote_attachments.attachment_id
+            WHERE integration_quote_attachments.quote_id=?
+              AND integration_quote_attachments.source_id=?""",
+            (quote_id, source_id),
+        ).fetchone()
+        if previous:
+            if previous["sha256"] != expected_sha:
+                return _problem(
+                    409,
+                    "attachment_idempotency_conflict",
+                    "El archivo de origen ya fue recibido con otro contenido.",
+                )
+            return jsonify(
+                {
+                    "contractVersion": "1.0",
+                    "attachmentId": previous["id"],
+                    "originalName": previous["original_name"],
+                    "replayed": True,
+                }
+            )
+
+    stored = store_attachment(upload, required=True)
+    target = Path(current_app.config["UPLOAD_FOLDER"]) / stored["stored_name"]
+    with target.open("rb") as transferred:
+        actual_sha = hashlib.sha256(transferred.read()).hexdigest()
+    if actual_sha != expected_sha:
+        remove_attachment(stored)
+        return _problem(
+            400,
+            "attachment_hash_mismatch",
+            "El archivo recibido no coincide con su hash.",
+        )
+    try:
+        with connection() as database:
+            attachment_id = insert_attachment(database, quote_id, None, stored)
+            database.execute(
+                """INSERT INTO integration_quote_attachments(
+                quote_id,source_id,sha256,attachment_id,received_at
+                ) VALUES(?,?,?,?,?)""",
+                (quote_id, source_id, expected_sha, attachment_id, iso()),
+            )
+    except Exception:
+        remove_attachment(stored)
+        raise
+    return (
+        jsonify(
+            {
+                "contractVersion": "1.0",
+                "attachmentId": attachment_id,
+                "originalName": stored["original_name"],
+                "replayed": False,
+            }
+        ),
+        201,
+    )
 
 
 def _directory_users(database):
