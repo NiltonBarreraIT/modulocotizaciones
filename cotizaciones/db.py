@@ -31,6 +31,7 @@ _ID_TABLES = {
     "quote_versions",
     "quotes",
     "integration_quote_attachments",
+    "quote_status_webhook_outbox",
     "users",
     "password_reset_requests",
     "password_reset_tokens",

@@ -104,6 +104,7 @@ class PhaseOneTests(unittest.TestCase):
                 "034_audit_lookup_indexes",
                 "035_integration_quote_requests",
                 "036_integration_quote_attachments",
+                "037_quote_status_webhook_outbox",
             ],
         )
 

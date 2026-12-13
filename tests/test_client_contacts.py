@@ -419,6 +419,12 @@ class ClientContactTests(unittest.TestCase):
         with self.app.app_context(), connection() as database:
             count = database.execute("SELECT count(*) FROM quotes").fetchone()[0]
             self.assertEqual(count, 1)
+            self.assertEqual(
+                database.execute(
+                    "SELECT count(*) FROM quote_status_webhook_outbox"
+                ).fetchone()[0],
+                1,
+            )
             quote = database.execute("SELECT * FROM quotes").fetchone()
             self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
             self.assertEqual(quote["due_date"], "2026-12-20")

@@ -40,6 +40,7 @@ from .quotes import (
     load_quote,
     quote_fingerprint,
 )
+from .status_webhooks import enqueue_quote_status_event
 from .word_pdf import PdfConversionError, convert_docx_to_pdf
 
 bp = Blueprint("commercial", __name__)
@@ -298,6 +299,7 @@ def request_workflow(quote_id):
                 json.dumps({"request_status": new_status}),
             ),
         )
+        enqueue_quote_status_event(database, quote_id, body)
     if action == "correction":
         flash("Solicitud de modificación enviada al cotizador")
     else:
@@ -540,6 +542,7 @@ def workflow(quote_id):
                 ) VALUES(?,?,?,?)""",
                 (quote_id, user["id"], reason[:2000], iso()),
             )
+        enqueue_quote_status_event(database, quote_id, reason)
         if action == "send":
             snapshot_quote(database, quote_id, user["id"])
     flash(f"Estado de aprobación actualizado a {new_status.replace('_', ' ')}")

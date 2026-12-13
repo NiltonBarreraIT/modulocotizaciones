@@ -784,6 +784,9 @@ def create_quote_request_v1():
                     timestamp,
                 ),
             )
+            from .status_webhooks import enqueue_quote_status_event
+
+            enqueue_quote_status_event(database, quote_id)
             row = _received_quote_request(database, source, idempotency_key)
             return jsonify(_quote_request_response(row, False)), 201
     except INTEGRITY_ERRORS:

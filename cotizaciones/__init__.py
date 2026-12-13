@@ -80,6 +80,11 @@ def create_app(test_config=None):
         MAX_XLSX_UNCOMPRESSED=_env_int("MAX_XLSX_UNCOMPRESSED", 100 * 1024 * 1024),
         DISPLAY_TIMEZONE=os.environ.get("DISPLAY_TIMEZONE", "America/Santiago"),
         INTEGRATION_API_TOKEN=os.environ.get("INTEGRATION_API_TOKEN", ""),
+        QUOTES_PUBLIC_BASE_URL=os.environ.get("QUOTES_PUBLIC_BASE_URL", ""),
+        QUOTE_STATUS_WEBHOOK_URL=os.environ.get("QUOTE_STATUS_WEBHOOK_URL", ""),
+        QUOTE_STATUS_WEBHOOK_SECRET=os.environ.get(
+            "QUOTE_STATUS_WEBHOOK_SECRET", ""
+        ),
     )
     if test_config:
         app.config.update(test_config)
@@ -98,6 +103,13 @@ def create_app(test_config=None):
     app.register_blueprint(commercial.bp)
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(integration.bp)
+
+    @app.cli.command("deliver-status-webhooks")
+    def deliver_status_webhooks_command():
+        from .status_webhooks import deliver_pending_status_events
+
+        delivered = deliver_pending_status_events()
+        print(f"{delivered} evento(s) entregado(s)")
 
     @app.context_processor
     def inject_template_context():

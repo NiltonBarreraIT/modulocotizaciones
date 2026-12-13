@@ -47,6 +47,7 @@ from .deadlines import (
 from .formatting import format_local_date, format_local_datetime
 from .numbering import next_correlative, quote_number
 from .quote_timeline import build_quote_timeline
+from .status_webhooks import enqueue_quote_status_event
 
 bp = Blueprint("quotes", __name__)
 FIELD_LABELS = {key: label for key, label, _ in FIELDS}
@@ -1504,6 +1505,7 @@ def take_request(quote_id):
                 ),
             ),
         )
+        enqueue_quote_status_event(database, quote_id)
     flash("Solicitud asignada correctamente")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
@@ -1709,6 +1711,7 @@ def reassign_request(quote_id):
                 ),
             ),
         )
+        enqueue_quote_status_event(database, quote_id)
     flash("Asignación actualizada")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
