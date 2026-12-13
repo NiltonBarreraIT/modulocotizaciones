@@ -25,7 +25,7 @@ def normalize_quote_status(request_status, workflow_status):
         return "rejected"
     if request_status == "cancelada":
         return "cancelled"
-    if workflow_status == "enviada" or request_status == "entregada":
+    if workflow_status == "enviada":
         return "issued"
     mapping = {
         "registrada": "received",
@@ -33,6 +33,7 @@ def normalize_quote_status(request_status, workflow_status):
         "en_cotizacion": "in_preparation",
         "en_correccion": "in_preparation",
         "requiere_informacion": "requires_information",
+        "entregada": "in_preparation",
     }
     try:
         return mapping[request_status]

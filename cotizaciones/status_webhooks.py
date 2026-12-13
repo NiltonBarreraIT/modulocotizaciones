@@ -43,7 +43,6 @@ def enqueue_quote_status_event(database, quote_id, reason=None):
         prior = json.loads(previous["payload"])
         if (
             prior.get("status") == status
-            and prior.get("sourceStatus") == source_status
             and prior.get("reason") == normalized_reason
         ):
             return False

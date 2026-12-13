@@ -123,6 +123,28 @@ class PhaseTenWebhookTests(unittest.TestCase):
         self.assertIn("portal no disponible", row["last_error"])
         self.assertIsNotNone(row["next_attempt_at"])
 
+    def test_internal_workflow_changes_do_not_duplicate_external_status(self):
+        with self.app.app_context(), connection() as database:
+            database.execute(
+                "UPDATE quotes SET request_status='en_cotizacion',workflow_status='borrador' WHERE id=?",
+                (self.quote_id,),
+            )
+            first = enqueue_quote_status_event(database, self.quote_id)
+            database.execute(
+                "UPDATE quotes SET workflow_status='en_revision' WHERE id=?",
+                (self.quote_id,),
+            )
+            duplicate = enqueue_quote_status_event(database, self.quote_id)
+            rows = database.execute(
+                "SELECT payload FROM quote_status_webhook_outbox WHERE quote_id=?",
+                (self.quote_id,),
+            ).fetchall()
+
+        self.assertTrue(first)
+        self.assertFalse(duplicate)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(json.loads(rows[0]["payload"])["status"], "in_preparation")
+
 
 if __name__ == "__main__":
     unittest.main()
