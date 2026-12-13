@@ -260,7 +260,7 @@ def quote_request_status(quote_id):
             "number": row["number"],
             "status": status,
             "sourceStatus": f"{row['request_status']}/{row['workflow_status']}",
-            "version": latest_event["remote_version"] if latest_event else row["version"],
+            "version": latest_event["remote_version"] if latest_event else 0,
             "changedAt": latest_payload.get("changedAt") or row["last_user_edit_at"],
             "reason": latest_payload.get("reason"),
             "url": latest_payload.get("url") or (f"{base_url}/quote/{row['id']}" if base_url else None),

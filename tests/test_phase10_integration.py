@@ -135,6 +135,38 @@ class PhaseTenStatusContractTests(unittest.TestCase):
             404,
         )
 
+    def test_status_without_published_event_starts_at_remote_version_zero(self):
+        with self.app.app_context(), connection() as database:
+            owner_id = database.execute(
+                "SELECT id FROM users WHERE username='admin'"
+            ).fetchone()[0]
+            quote_id = database.execute(
+                """INSERT INTO quotes(
+                number,owner_id,created_at,last_user_edit_at,data,
+                request_status,workflow_status,version
+                ) VALUES(?,?,?,?,?,?,?,?)""",
+                (
+                    "ITS-SOL-009999", owner_id,
+                    "2026-12-13T10:00:00+00:00", "2026-12-13T10:05:00+00:00",
+                    "{}", "pendiente_asignacion", "borrador", 7,
+                ),
+            ).lastrowid
+            database.execute(
+                """INSERT INTO integration_quote_requests(
+                source,idempotency_key,request_hash,quote_id,correlation_id,received_at
+                ) VALUES(?,?,?,?,?,?)""",
+                ("opportunities-portal", "legacy-quote", "digest", quote_id,
+                 "legacy-correlation", "2026-12-13T10:00:00+00:00"),
+            )
+
+        response = self.app.test_client().get(
+            f"/api/integration/v1/quote-requests/{quote_id}/status",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["version"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
