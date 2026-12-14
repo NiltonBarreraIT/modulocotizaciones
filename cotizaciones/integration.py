@@ -888,3 +888,43 @@ def create_contact(client_id):
     except INTEGRITY_ERRORS:
         abort(409, "Ya existe un contacto con ese correo para el cliente")
     return jsonify(_contact_json(row)), 201
+
+
+@bp.put("/v1/whatsapp/opportunities/<int:opportunity_id>")
+def whatsapp_opportunity(opportunity_id):
+    """Renovar o retirar una oportunidad validada por el portal de origen."""
+    import time
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not 0 < opportunity_id < 2**63:
+        abort(400)
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if data.get("active") is False:
+            db.execute(
+                "DELETE FROM whatsapp_opportunities WHERE opportunity_id=?",
+                (opportunity_id,),
+            )
+            return "", 204
+        uid, cid = data.get("sellerId"), data.get("clientId")
+        if data.get("active") is not True or any(
+            type(x) is not int or not 0 < x < 2**31 for x in (uid, cid)
+        ):
+            abort(400)
+        if not db.execute(
+            """SELECT 1 FROM client_sellers s
+            JOIN users u ON u.id=s.user_id JOIN clients c ON c.id=s.client_id
+            JOIN effective_user_roles r ON r.user_id=u.id
+            WHERE u.id=? AND c.id=? AND u.is_active=1 AND c.active=1
+            AND r.code='vendedor'""",
+            (uid, cid),
+        ).fetchone():
+            abort(422)
+        db.execute(
+            """INSERT INTO whatsapp_opportunities
+            (opportunity_id,seller_id,client_id,expires) VALUES(?,?,?,?)
+            ON CONFLICT(opportunity_id) DO UPDATE SET seller_id=excluded.seller_id,
+            client_id=excluded.client_id,expires=excluded.expires""",
+            (opportunity_id, uid, cid, int(time.time()) + 900),
+        )
+    return "", 204

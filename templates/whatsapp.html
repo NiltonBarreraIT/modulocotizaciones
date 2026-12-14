@@ -14,6 +14,12 @@
     {% if link.verified_at and link.can_read %}
     <p><a class="btn" href="{{url_for('whatsapp.simulator')}}">Consultar mis solicitudes en el simulador</a></p>
     {% endif %}
+    {% if link.verified_at and link.can_create %}
+    <form method="post" action="{{url_for('whatsapp.new_request')}}">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <button name="action" value="start">Nueva solicitud por WhatsApp</button>
+    </form>
+    {% endif %}
     <form method="post">
       <input type="hidden" name="csrf" value="{{csrf}}">
       {% if not link.verified_at %}

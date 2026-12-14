@@ -30,6 +30,8 @@ def create_app(test_config=None):
     )
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+        WHATSAPP_AI_KEY=os.getenv("WHATSAPP_AI_KEY"),
+        WHATSAPP_AI_MODEL=os.getenv("WHATSAPP_AI_MODEL"),
         DATABASE_URL=os.environ.get("DATABASE_URL"),
         DATABASE_PATH=os.environ.get(
             "DATABASE_PATH", str(project_root / "cotizaciones.db")

@@ -18,6 +18,9 @@
       <h2>{{me.display_name}}</h2>
       <p>Consultas de solo lectura sobre tus solicitudes del portal.</p>
       {% endif %}
+      {% if demo or can_create %}
+      <button formaction="{{url_for('whatsapp.new_request')}}" name="action" value="start">Nueva solicitud</button>
+      {% endif %}
       <h2>Consultas rápidas</h2>
       {% set prompts = ['Mis pendientes', 'Esta semana', 'Cotizaciones listas', 'En cotización', 'Mis solicitudes'] %}
       {% for prompt in prompts + (['Cliente Banco Sur','ITS-SOL-000458'] if demo else []) %}

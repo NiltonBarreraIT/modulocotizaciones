@@ -30,6 +30,7 @@ TABLES = (
     "password_reset_tokens",
     "password_reset_requests",
     "quotes",
+    "whatsapp_requests",
     "integration_quote_requests",
     "audit",
     "quote_alert_reads",

@@ -109,6 +109,7 @@ class PhaseOneTests(unittest.TestCase):
                 "039_notification_preferences",
                 "040_help_tour",
                 "041_whatsapp",
+                "042_whatsapp_requests",
             ],
         )
 

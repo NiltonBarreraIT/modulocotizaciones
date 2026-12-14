@@ -35,7 +35,7 @@
   <script src="{{url_for('static',filename='help.js')}}" defer></script>
   {% endif %}
   <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css',v='20261214-mobile')}}">
-  {% if request.endpoint == 'whatsapp.simulator' %}
+  {% if request.endpoint in ('whatsapp.simulator','whatsapp.new_request') %}
   <link rel="stylesheet" href="{{url_for('static',filename='whatsapp.css')}}">
   {% endif %}
 </head>

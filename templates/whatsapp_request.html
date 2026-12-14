@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block content %}
+{% macro hidden() %}
+  <input type="hidden" name="csrf" value="{{csrf}}">
+  {% if demo %}<input type="hidden" name="profile" value="{{profile}}">{% endif %}
+  <input type="hidden" name="token" value="{{token}}">
+  <input type="hidden" name="revision" value="{{revision}}">
+{% endmacro %}
+<div class="wa-shell">
+  <a href="{{url_for('whatsapp.simulator' if demo else 'whatsapp.account')}}">← {{'Simulador' if demo else 'Mi WhatsApp'}}</a>
+  <h1>Nueva solicitud</h1>
+  <div class="wa-layout wa-request">
+    <section class="wa-tools">
+      <h2>{{('Ana Ríos' if profile=='ana' else 'Leo Díaz') if demo else me.display_name}}</h2>
+      <p>{{'Práctica con datos ficticios. No se creará una solicitud real.' if demo else 'Al confirmar, la solicitud ingresará a la cola de Preventa del portal.'}}</p>
+      {% if not result %}
+      <p>El borrador vence a los 30 minutos.</p>
+      <form method="post" action="#respuesta">{{hidden()}}<button class="secondary" name="action" value="cancel">Cancelar solicitud</button></form>
+      {% endif %}
+    </section>
+    <section class="wa-chat">
+      <div class="wa-head"><div><strong>Asistente ITS</strong><small>{{'Simulación' if demo else 'Registro real en el portal'}} · Sin envío a WhatsApp</small></div></div>
+      <div class="wa-thread"{% if not field %} id="resumen"{% endif %}>
+      {% if result %}
+        <div>{% if result=='cancel' %}Solicitud cancelada. No se generó ningún folio.{% elif demo %}Práctica completada · {{result}}. No se registró una solicitud real.{% else %}Solicitud registrada · <strong>{{result}}</strong><br>Pendiente de asignación{% endif %}</div>
+      {% else %}
+        {% for key,label in labels.items() if key in answers %}
+        <div class="wa-out"><form method="post" action="#respuesta">{{hidden()}}<input type="hidden" name="field" value="{{key}}"><b>{{label}}</b><button name="action" value="edit" aria-label="Editar {{label}}">Editar</button></form>{{answers[key].label}}</div>
+        {% endfor %}
+        {% if error %}<div role="alert">{{error}}</div>{% endif %}
+        <div>{{questions[field] if field else 'Revisa el resumen antes de confirmar.'}}</div>
+      {% endif %}
+      </div>
+      {% if not result %}
+      <form id="respuesta" class="wa-answer" method="post" action="{{'#resumen' if field=='due' else '#respuesta'}}">
+        {{hidden()}}
+        {% if not field %}
+        <button name="action" value="confirm">{{'Confirmar simulación' if demo else 'Confirmar y registrar solicitud'}}</button>
+        {% else %}
+        <input type="hidden" name="action" value="answer">
+        <label for="wa-value">{{labels[field]}}</label>
+        {% if field=='description' %}
+        <textarea id="wa-value" name="value" maxlength="5000" rows="4" placeholder="Ej. 15 notebooks con 16 GB de RAM y garantía de 3 años" required>{{previous}}</textarea>
+        {% if ai %}
+        <p>Si solicitas una sugerencia, se enviará el texto del requerimiento a OpenAI. Evita incluir datos personales.</p>
+        <button type="button" class="secondary" data-ai="{{url_for('whatsapp.improve_description')}}">Sugerir redacción con IA</button>
+        <div id="wa-suggestion" aria-live="polite"></div>
+        <script src="{{url_for('static',filename='whatsapp-ai.js')}}" defer></script>
+        {% endif %}
+        {% elif field=='due' %}
+        <input type="date" id="wa-value" name="value" min="{{today}}" value="{{previous}}">
+        <p>Puedes dejar la fecha en blanco.</p>
+        {% elif choices %}
+        <select id="wa-value" name="value" required>
+          <option value="">Selecciona una opción</option>
+          {% for key,label in choices.items() %}<option value="{{key}}" {% if previous==key %}selected{% endif %}>{{label}}</option>{% endfor %}
+        </select>
+        {% if field=='opportunity' and choices|length==1 %}<p>No hay oportunidades vigentes sincronizadas para este cliente.</p>{% endif %}
+        {% else %}
+        <p>No hay opciones disponibles. {{'Registra un contacto activo con nombre, apellido y cargo o cambia de cliente.' if field=='contact' else 'Solicita al administrador que revise la cartera y los catálogos.'}}</p>
+        {% endif %}
+        {% if choices or field in ['description','due'] %}<button>{{'Revisar solicitud' if field=='due' else 'Continuar'}}</button>{% endif %}
+        {% endif %}
+      </form>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

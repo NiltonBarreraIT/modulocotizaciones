@@ -3,6 +3,37 @@ info:
   title: API de integración del Portal de Cotizaciones
   version: 1.0.0
 paths:
+  /api/integration/v1/whatsapp/opportunities/{opportunityId}:
+    put:
+      summary: Habilita una oportunidad durante 15 minutos o la retira de WhatsApp
+      description: Los identificadores de vendedor y cliente corresponden al portal de cotizaciones.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: opportunityId
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [active, sellerId, clientId]
+                  properties:
+                    active: {const: true}
+                    sellerId: {type: integer, minimum: 1}
+                    clientId: {type: integer, minimum: 1}
+                - type: object
+                  required: [active]
+                  properties:
+                    active: {const: false}
+      responses:
+        "204": { description: Cambio aplicado }
+        "400": { description: Datos inválidos }
+        "401": { description: Credenciales ausentes o inválidas }
+        "422": { description: Cliente fuera de la cartera activa del vendedor }
   /api/integration/v1/status:
     get:
       summary: Verifica la versión disponible del contrato

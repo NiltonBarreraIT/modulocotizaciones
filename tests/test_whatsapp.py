@@ -257,3 +257,190 @@ class WhatsAppTests(unittest.TestCase):
         rows[0].update(workflow_status="rechazada", request_status="cancelada")
         self.assertIn("Rechazada", reply(rows, "ITS-SOL-000458")[0])
         self.assertNotIn("000458", reply(rows, "Mis pendientes")[0])
+
+    def start_request(self, demo=False, linked=False):
+        import re
+
+        self.path = "/whatsapp/solicitud"
+        self.browser = self.admin if demo else self.seller
+        self.fields = dict(csrf="csrf")
+        if demo:
+            self.fields["profile"] = "ana"
+        else:
+            self.verify()
+            self.admin.post(
+                self.url, data=dict(csrf="csrf", action="save", read="on", create="on")
+            )
+            with connection() as db:
+                db.execute("""INSERT INTO clients
+                 (id,name,tax_id,active,created_at,updated_at)
+                 VALUES(1,'Banco Sur','',1,'','')""")
+                db.execute("INSERT INTO client_sellers(client_id,user_id) VALUES(1,81)")
+                db.execute("""INSERT INTO client_contacts(id,client_id,full_name,
+                  position,email,created_at,updated_at)
+                  VALUES(1,1,'Ana Test','TI','ana@example.org','','')""")
+                kind = db.execute("""SELECT id FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
+            if linked:
+                self.app.config["INTEGRATION_API_TOKEN"] = "test-token"
+                result = self.admin.put(
+                    "/api/integration/v1/whatsapp/opportunities/101",
+                    json=dict(active=True, clientId=1, sellerId=81),
+                    headers={"Authorization": "Bearer test-token"},
+                )
+                self.assertEqual(result.status_code, 204)
+        page = self.browser.post(self.path, data=dict(self.fields, action="start"))
+        self.assertEqual(page.status_code, 200)
+        self.fields.update(
+            token=re.search(r'name="token" value="(\w+)"', page.text)[1], revision=0
+        )
+        for value in (
+            "1",
+            "101" if linked else "0",
+            "1",
+            "10 equipos",
+            "1" if demo else str(kind),
+            "",
+        ):
+            page = self.turn("answer", value=value)
+        self.assertIn('value="confirm"', page.text)
+        return page
+
+    def turn(self, action, **extra):
+        response = self.browser.post(
+            self.path, data=dict(self.fields, action=action, **extra)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.fields["revision"] += 1
+        return response
+
+    def test_demo_request(self):
+        self.start_request(demo=True, linked=True)
+        self.assertIn("DEMO-", self.turn("confirm").text)
+        with connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM quotes").fetchone()[0], 0)
+
+    def test_real_request(self):
+        self.start_request(linked=True)
+        self.turn("edit", field="description")
+        self.turn("answer", value="20 pantallas")
+        before = dict(self.fields, action="confirm")
+        self.assertIn("ITS-SOL-", self.turn("confirm").text)
+        self.assertIn("ITS-SOL-", self.seller.post(self.path, data=before).text)
+        with connection() as db:
+            rows = db.execute("""SELECT q.*,w.opportunity_id FROM quotes q
+                JOIN whatsapp_requests w ON q.id=w.quote_id""").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["opportunity_id"], 101)
+            self.assertIn("20 pantallas", rows[0]["data"])
+            self.assertEqual(rows[0]["owner_id"], 81)
+            self.assertEqual(rows[0]["request_status"], "pendiente_asignacion")
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM quote_versions").fetchone()[0], 1
+            )
+
+    def test_lost_portfolio(self):
+        self.start_request()
+        with connection() as db:
+            db.execute("DELETE FROM client_sellers")
+        self.assertNotIn("ITS-SOL-", self.turn("confirm").text)
+        self.turn("cancel")
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM quotes").fetchone())
+            self.assertFalse(db.execute("SELECT 1 FROM whatsapp_drafts").fetchone())
+
+    def test_direct_and_stale(self):
+        self.start_request()
+        stale = dict(self.fields, revision=0, action="confirm")
+        self.assertNotIn("ITS-SOL-", self.seller.post(self.path, data=stale).text)
+        self.assertIn("ITS-SOL-", self.turn("confirm").text)
+        with connection() as db:
+            self.assertIsNone(
+                db.execute("SELECT opportunity_id FROM whatsapp_requests").fetchone()[0]
+            )
+            self.assertFalse(
+                db.execute("SELECT 1 FROM integration_quote_requests").fetchone()
+            )
+
+    def test_expired_draft(self):
+        self.start_request(demo=True)
+        with connection() as db:
+            db.execute("UPDATE whatsapp_drafts SET expires=1")
+        self.assertEqual(
+            self.browser.post(
+                self.path, data=dict(self.fields, action="confirm")
+            ).status_code,
+            410,
+        )
+
+    def test_withdrawn_opportunity(self):
+        self.start_request(linked=True)
+        url = "/api/integration/v1/whatsapp/opportunities/101"
+        self.assertEqual(self.admin.put(url, json={"active": False}).status_code, 401)
+        self.assertEqual(
+            self.admin.put(
+                url,
+                json={"active": False},
+                headers={"Authorization": "Bearer test-token"},
+            ).status_code,
+            204,
+        )
+        self.assertNotIn("ITS-SOL-", self.turn("confirm").text)
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM quotes").fetchone())
+
+    def test_ai_only_suggests(self):
+        import io
+        import json
+        from unittest.mock import patch
+
+        self.start_request(demo=True)
+        self.turn("edit", field="description")
+        self.app.config.update(WHATSAPP_AI_KEY="test", WHATSAPP_AI_MODEL="test")
+        body = {
+            "status": "completed",
+            "output": [{"content": [{"type": "output_text", "text": "Diez equipos"}]}],
+        }
+        with patch(
+            "urllib.request.urlopen", return_value=io.BytesIO(json.dumps(body).encode())
+        ) as call:
+            response = self.admin.post(
+                "/whatsapp/redactar", data=dict(self.fields, value="10 equipos")
+            )
+            self.assertEqual(response.json["suggestion"], "Diez equipos")
+            sent = json.loads(call.call_args.args[0].data)
+            self.assertEqual(sent["input"], "10 equipos")
+            self.assertNotIn("Banco Sur", str(sent))
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM quotes").fetchone())
+
+    def test_parallel_confirmations(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.start_request()
+        barrier = Barrier(2)
+
+        def confirm(_):
+            browser = self.client(81)
+            barrier.wait(timeout=10)
+            result = browser.post(self.path, data=dict(self.fields, action="confirm"))
+            self.assertEqual(result.status_code, 200)
+            return result.text
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(confirm, range(2)))
+        with connection() as db:
+            numbers = db.execute("SELECT number FROM quotes").fetchall()
+            self.assertEqual(len(numbers), 1)
+            for result in results:
+                self.assertIn(numbers[0][0], result)
+
+    def test_create_permission_revoked(self):
+        self.start_request()
+        self.admin.post(self.url, data=dict(csrf="csrf", action="save", read="on"))
+        response = self.seller.post(self.path, data=dict(self.fields, action="confirm"))
+        self.assertEqual(response.status_code, 403)
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM whatsapp_drafts").fetchone())
+            self.assertFalse(db.execute("SELECT 1 FROM quotes").fetchone())

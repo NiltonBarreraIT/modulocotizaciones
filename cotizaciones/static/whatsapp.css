@@ -22,3 +22,12 @@
  .wa-thread { min-height:170px }
  .wa-compose button { width:auto }
 }
+.wa-request .wa-out { margin:0 0 10px auto; min-width:min(230px,90%) }
+.wa-request .wa-out form { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 }
+.wa-request .wa-out button { background:transparent; color:#075b55; text-decoration:underline; padding:2px; min-height:28px; width:auto; font-size:.85rem }
+.wa-answer { padding:18px; display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.wa-answer p { margin:0; font-size:.9rem }
+.wa-answer button:not(.secondary) { background:#075b55; justify-self:end }
+.wa-request .wa-thread { min-height:120px }
+.wa-request [role=alert] { color:#922516; margin-bottom:10px }
+#wa-suggestion { white-space:pre-wrap; overflow-wrap:anywhere }
