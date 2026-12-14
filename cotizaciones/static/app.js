@@ -163,14 +163,22 @@
     panel.classList.toggle("is-open", open);
   };
   sync(toggle.getAttribute("aria-expanded") === "true");
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      sync(false);
+      toggle.focus();
+    }
+  });
   toggle.addEventListener("click", () => {
-    sync(toggle.getAttribute("aria-expanded") !== "true");
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    sync(open);
+    if (open) panel.querySelector("input,select")?.focus();
   });
 })();
 
 (() => {
   document.querySelectorAll("table").forEach((table) => {
-    if (table.classList.contains("commercial-lines-table")) {
+    if (table.closest("[data-commercial-form]")) {
       table.classList.add("mobile-scroll-table");
       return;
     }
@@ -180,8 +188,17 @@
     );
     if (!headers.length) return;
 
-    table.classList.add("mobile-card-table");
+    if (table.closest(".offer-breakdown")) {
+      table.classList.add("offer-breakdown-table");
+      headers[0] = "Línea";
+      headers[5] = "Descuento";
+    } else {
+      table.classList.add("mobile-card-table");
+    }
     table.closest(".scroll")?.classList.add("mobile-card-table-wrap");
+    table.querySelectorAll("thead th").forEach(header => {
+      if (!header.scope) header.scope = "col";
+    });
 
     table.querySelectorAll("tbody tr").forEach((row) => {
       const cells = [...row.children].filter((cell) => cell.tagName === "TD");

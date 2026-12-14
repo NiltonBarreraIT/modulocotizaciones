@@ -1,0 +1,114 @@
+/* Keep the focus indicator visible on both navigation and page surfaces. */
+:root {--its-muted:#455f70;--color-muted:#455f70}
+body :is(a,button,summary,input,select,textarea,[tabindex="0"]):focus-visible {
+  outline:3px solid #005779;
+  outline-offset:2px;
+  box-shadow:0 0 0 2px white;
+}
+.app-header :is(a,summary,button):focus-visible {outline-color:white;box-shadow:0 0 0 2px #005779}
+.app-header :is(.profile-menu-panel,.deadline-alerts-panel) :focus-visible {outline-color:#005779}
+.login-control:focus-within {outline:3px solid #005779;outline-offset:2px}
+main:focus {outline:none}
+main :is(a,button,input,select,textarea,summary) {scroll-margin-block:5rem}
+main form[data-recovery] :is(input,select,textarea) {scroll-margin-bottom:13rem}
+main :is(input,textarea)::placeholder {color:#526878;opacity:1}
+.login-context p,.quote-record [data-record-group] h3 {color:#124f6d}
+.login-panel .login-field label.sr-only {
+  position:static;clip:auto;overflow:visible;white-space:normal;
+  width:auto;height:auto;margin:0 0 6px;font-size:1rem
+}
+.guided-offer .commercial-editor-heading a.quote-record-back {color:#005779;opacity:1;transition:none}
+.app-header .nav-badge {background:#b4232d;color:white}
+body :is(button,.btn,summary) {touch-action:manipulation}
+main :is(input,select,textarea):not([type=checkbox],[type=radio],[type=hidden]) {font-size:1rem}
+main :is(input,textarea,select):not([readonly],[disabled]) {border-color:#748b98}
+main .login-control {border-color:#748b98}
+:is(.record-admin-zone,.quote-record-heading,.record-facts,.grid,.compare,.item-actions) > * {min-width:0}
+.quote-record-actions,.quote-record-actions .item-actions,.record-admin-zone .assignment-form {flex-wrap:wrap}
+.record-admin-zone .assignment-form>div {min-width:0;flex:1 1 15rem}
+.quote-record :is(.quote-record-client,.request-description,.workflow-version,.quote-record-status,.record-description) {overflow-wrap:anywhere}
+.quote-record .record-admin-zone {grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+.quote-record .workflow-actions .item-actions {flex-wrap:wrap}
+.quote-record .record-admin-zone :is(button,.btn) {white-space:normal}
+.offer-breakdown .money {font-variant-numeric:tabular-nums}
+@media (max-width:1050px) {
+  .quote-record .record-admin-zone {grid-template-columns:minmax(0,1fr)}
+  .quote-record .record-admin-zone > * {grid-column:1}
+  .quote-record .commercial-status-form {grid-template-columns:minmax(0,1fr)}
+  .quote-record .record-facts {grid-template-columns:minmax(0,1fr)}
+  .quote-record .record-fact-group {border-left:0}
+  .quote-record .record-fact-group + .record-fact-group {border-top:1px solid #cbdce5}
+  .app-header .profile-menu summary {max-width:16rem;overflow-wrap:anywhere}
+}
+@media (max-width:1000px) {
+  .js .mobile-scroll-hint:has(+ .offer-breakdown) {display:none}
+  .offer-breakdown table.offer-breakdown-table {display:block;min-width:0;width:100%;font-size:1rem}
+  .offer-breakdown-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .offer-breakdown-table tbody {display:grid;gap:16px}
+  .offer-breakdown-table tr {display:grid;border:1px solid #cbdce5;border-radius:6px;overflow-wrap:anywhere}
+  .offer-breakdown .offer-breakdown-table tr td {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;
+    text-align:right;white-space:normal;width:auto;padding:10px 12px;
+  }
+  .offer-breakdown-table td::before {content:attr(data-label);font-weight:600;color:#38586a;text-align:left}
+  .offer-breakdown .offer-breakdown-table tr td:nth-child(3) {display:block;text-align:left}
+  .offer-breakdown-table td:nth-child(3)::before {display:block;margin-bottom:4px}
+  .offer-breakdown-table td:first-child {background:#edf6fa}
+  .offer-breakdown-table td:last-child {background:#edf6fa;border:0;font-weight:700}
+  .offer-breakdown .offer-breakdown-table .mobile-empty-row td {display:block;text-align:left}
+}
+@media (max-width:760px) {
+  main {overflow-x:visible}
+  .app-header .app-navigation {max-height:calc(100dvh - 72px);overflow-y:auto}
+  .app-header .app-navigation :focus-visible {outline-color:#005779}
+  .app-header .app-navigation :is(a,summary),main :is(button,.btn,select,input:not([type=radio],[type=checkbox],[type=hidden])) {min-height:44px}
+  .app-header .app-navigation a {display:flex;align-items:center}
+  main :is(.panel,.grid,.compare,.toolbar,.form-actions,.record-admin-zone) {min-width:0;overflow-wrap:anywhere}
+  main :is(.form-actions,.item-actions,.pagination,.filter-actions) {flex-wrap:wrap}
+  .quote-record .quote-record-heading {grid-template-columns:minmax(0,1fr)}
+  .quote-record .item-actions,.quote-record .assignment-form {display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+  .quote-record .item-actions :is(button,.btn,form),.quote-record .assignment-form button {width:100%}
+  .quote-record .quote-record-actions .item-actions:empty {display:none}
+  .quote-record .record-fact-group dl>div {grid-template-columns:minmax(0,1fr);gap:3px}
+  .quote-record .record-fact-group dd,.quote-record .record-fact-group dt {font-size:1rem}
+  .quote-record .quote-record-status {gap:8px}
+  main .commercial-total {white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+  main .mobile-card-table td {font-size:.94rem}
+  main .mobile-card-table td::before {font-size:.875rem}
+  main .mobile-card-table td .pill {white-space:normal;text-align:left;overflow-wrap:anywhere}
+  main .mobile-card-table tr {min-width:0}
+  main .mobile-card-table td :focus-visible {outline-offset:-3px}
+  main .mobile-card-table a:not(.btn) {display:inline-block;padding-block:6px;text-decoration:underline}
+  .app-header .nav-toggle:focus-visible {outline-offset:-4px;outline-color:#07334d}
+}
+@media (max-height:560px) {
+  main form .form-actions,main .offer-footer {position:static}
+  main form[data-recovery] :is(input,select,textarea) {scroll-margin-block:1rem}
+}
+@media (forced-colors:active) {
+  :focus-visible {outline:3px solid Highlight!important}
+  button,.btn,.pill {border:1px solid ButtonText}
+  [aria-current],[aria-pressed=true] {text-decoration:underline}
+}
+
+#search-hint {margin:0 0 12px;color:#38586a;line-height:1.45}
+@media (max-width:700px) {
+  .login-layout .login-context :is(.login-logo,p) {display:none}
+  .login-layout .login-context h1 {font-size:1.32rem;max-width:30ch;margin:0}
+  .login-layout {gap:16px;margin-block:16px}
+  .app-header .deadline-alerts-panel :is(button,.btn) {min-height:44px}
+  .app-header .deadline-alerts-panel .deadline-alert-actions {flex-wrap:wrap}
+}
+
+.skip-link:not(:focus) {clip-path:inset(50%)}
+.filter-panel > *, .date-filter-inputs > * {min-width:0}
+@media(max-width:760px) {
+  .quote-filter-form .filter-panel {grid-template-columns:minmax(0,1fr)}
+  .quote-filter-form .date-filter-group {grid-column:1/-1}
+  .quote-filter-form .filter-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quote-filter-form .filter-actions > * {white-space:normal}
+}
+@media(max-width:460px) {
+  .quote-filter-form :is(.date-filter-inputs,.filter-actions) {grid-template-columns:minmax(0,1fr)}
+  .quote-filter-form input[type=date] {min-width:0;max-width:100%}
+}

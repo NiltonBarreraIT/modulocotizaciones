@@ -7,8 +7,9 @@
     <a class="btn" href="{{url_for('quotes.create')}}">Nueva solicitud</a>
   </div>
   <form method="get" class="quote-filter-form">
+    <p id="search-hint">Busca por cliente, RUT, número de solicitud o descripción.</p>
     <div class="filter-search-row">
-      <div><label for="q">Buscar solicitudes</label><input id="q" name="q" type="search" list="client-matches" autocomplete="off" data-clients="{{url_for('quotes.list_client_names')}}" placeholder="Cliente, RUT, número o descripción" value="{{filters.q}}"><datalist id="client-matches"></datalist></div>
+      <div><label for="q">Buscar solicitudes</label><input id="q" name="q" type="search" list="client-matches" autocomplete="off" data-clients="{{url_for('quotes.list_client_names')}}" placeholder="Nombre o número" aria-describedby="search-hint" value="{{filters.q}}"><datalist id="client-matches"></datalist></div>
       <button class="secondary filter-toggle" type="button" data-filter-toggle aria-controls="secondary-filters" aria-expanded="false">Más filtros</button>
       <button name="vista" value="{{filters.vista}}">Buscar</button>
     </div>

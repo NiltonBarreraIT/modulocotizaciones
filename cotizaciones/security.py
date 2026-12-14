@@ -29,7 +29,16 @@ def register_security(app):
             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
             "form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
         )
-        response.headers["Cache-Control"] = "no-store"
+        # Only public assets may be reused. Revalidate scripts and styles via ETag.
+        if request.endpoint == "static" and response.status_code in (200, 304):
+            versioned_image = request.path.endswith(
+                (".png", ".svg")
+            ) and request.args.get("v")
+            response.headers["Cache-Control"] = (
+                "private, max-age=86400" if versioned_image else "private, no-cache"
+            )
+        else:
+            response.headers["Cache-Control"] = "no-store"
         if request.is_secure or app.config["SESSION_COOKIE_SECURE"]:
             response.headers["Strict-Transport-Security"] = (
                 "max-age=31536000; includeSubDomains"

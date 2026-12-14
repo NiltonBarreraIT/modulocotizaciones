@@ -6,7 +6,9 @@
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
   <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261210-delivery-compliance')}}">
+  {% if request.endpoint == 'quotes.detail' %}
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
+  {% endif %}
   {% if is_request_form and not q %}
   <link rel="stylesheet" href="{{url_for('static',filename='request-guide.css')}}">
   <script src="{{url_for('static',filename='request-guide.js',v='recovery1')}}" defer></script>
@@ -27,11 +29,12 @@
   {% if recovery %}
   <link rel="stylesheet" href="{{url_for('static',filename='recovery.css')}}">
   {% endif %}
-  <link rel="stylesheet" href="{{url_for('static',filename='notifications.css')}}">
   {% if me and not me.must_change_password %}
+  <link rel="stylesheet" href="{{url_for('static',filename='notifications.css')}}">
   <link rel="stylesheet" href="{{url_for('static',filename='help.css')}}">
   <script src="{{url_for('static',filename='help.js')}}" defer></script>
   {% endif %}
+  <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css')}}">
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -60,7 +63,7 @@
             <a href="{{url_for('quotes.export')}}">Exportar</a>
           {% endif %}
           <details class="deadline-alerts">
-            <summary aria-label="Alertas ({{deadline_alerts|length}})">
+            <summary aria-label="{{deadline_alerts|length}} notificaciones pendientes">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
               {% if deadline_alerts %}<span class="nav-badge">{{deadline_alerts|length}}</span>{% endif %}
             </summary>
@@ -119,7 +122,7 @@
       </nav>
     {% endif %}
   </header>
-  <main id="main-content">
+  <main id="main-content" tabindex="-1">
     {% for category,msg in get_flashed_messages(with_categories=true) %}<div class="flash flash-{{category}}" role="{{'alert' if category in ['error','danger'] else 'status'}}">{{msg}}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
@@ -129,7 +132,7 @@
     <div data-help-content></div>
   </dialog>
   {% endif %}
-  <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts')}}" defer></script>
+  <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts',ui=9)}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
   <script src="{{url_for('static',filename='commercial-guide.js',v='recovery1')}}" defer></script>
   {% endif %}

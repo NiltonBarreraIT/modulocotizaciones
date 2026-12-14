@@ -132,7 +132,8 @@ class FrontendDesignTests(unittest.TestCase):
             self.assertIn(f'value="{quote_type}"', page)
 
     def test_won_status_requests_the_order_reference(self):
-        script = self.app.test_client().get("/static/app.js").get_data(as_text=True)
+        with self.app.test_client().get("/static/app.js") as response:
+            script = response.get_data(as_text=True)
 
         self.assertIn("Ingrese la referencia de la orden", script)
         self.assertNotIn("Ingrese orden de compra", script)
@@ -237,6 +238,27 @@ class FrontendDesignTests(unittest.TestCase):
         self.assertIn("overflow-x: auto", css)
         self.assertIn("@media (max-width:700px)", css)
         self.assertRegex(css, r"\.nav-toggle \{[^}]*width:44px;min-height:44px")
+
+    def test_only_static_assets_can_be_reused(self):
+        client = self.login()
+        for path in ("/dashboard", "/notifications", "/new"):
+            self.assertEqual(client.get(path).headers["Cache-Control"], "no-store")
+        with client.get("/static/accessibility.css") as response:
+            self.assertEqual(response.headers["Cache-Control"], "private, no-cache")
+            tag = response.headers["ETag"]
+        with client.get(
+            "/static/accessibility.css", headers={"If-None-Match": tag}
+        ) as cached:
+            self.assertEqual(cached.status_code, 304)
+        with client.get("/static/its-solutions-logo.png?v=1") as logo:
+            self.assertIn("max-age=86400", logo.headers["Cache-Control"])
+
+    def test_list_search_instructions_are_visible_and_linked(self):
+        page = self.login().get("/").text
+        self.assertIn('aria-describedby="search-hint"', page)
+        self.assertIn('id="search-hint"', page)
+        self.assertIn("accessibility.css", page)
+        self.assertIn('id="main-content" tabindex="-1"', page)
 
     def test_shell_exposes_keyboard_skip_navigation(self):
         page = self.login().get("/dashboard").get_data(as_text=True)
