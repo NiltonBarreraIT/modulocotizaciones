@@ -21,7 +21,7 @@
 {% if is_rejected %}
   {{guide('Oferta rechazada', 'La revisión terminó. Consulta el motivo en los comentarios.', label='Ver comentarios', link='#comentarios-internos')}}
 {% elif is_draft_request %}
-  {{guide('Borrador sin enviar', 'Revisa el cliente, el contacto y el pedido. Cuando estén correctos, confirma el envío.', q.owner_name, 'Revisar datos', '#record-data-heading')}}
+  {{guide('Borrador sin enviar', 'Revisa el cliente, el contacto y el requerimiento. Cuando estén correctos, confirma el envío.', q.owner_name, 'Revisar datos', '#record-data-heading')}}
 {% elif closed %}
   {{guide('Cotización ' ~ q.d.estado|lower, 'El resultado comercial ya está registrado. Puedes consultar los cambios en el historial.')}}
 {% elif q.is_legacy %}

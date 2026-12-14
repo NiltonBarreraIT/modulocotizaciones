@@ -293,7 +293,10 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("Fecha límite vencida", dashboard)
         self.assertIn("Trabajo de hoy", dashboard)
         self.assertIn("Prioridades", dashboard)
-        self.assertIn("Operación interna", dashboard)
+        self.assertNotIn("today-status", dashboard)
+        self.assertIn("1 de 2 fuera de plazo", dashboard)
+        self.assertIn("Ver 2 solicitudes fuera de plazo", dashboard)
+        self.assertNotIn("Hay atrasos", dashboard)
 
         estimator, _ = self.login("jean")
         for client in (admin, seller, estimator):
@@ -361,6 +364,8 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn('data-task="available"', work)
         self.assertNotIn("Borrador privado", work)
         management = tasks(admin)
+        self.assertIn("Cotizaciones en preparación", management)
+        self.assertEqual(management.count(f'href="/quote/{active}"'), 1)
         self.assertIn("Asignar cotizador", management)
         self.assertNotIn("Borrador privado", management)
 
@@ -370,6 +375,7 @@ class PhaseSevenTests(unittest.TestCase):
                 (active,),
             )
         self.assertIn(f"/approvals#offer-{active}", tasks(admin))
+        self.assertNotIn('data-task="in_progress"', tasks(admin))
         self.assertNotIn("Revisar oferta", tasks(estimator))
         self.assertNotIn("Revisar oferta", tasks(seller))
 

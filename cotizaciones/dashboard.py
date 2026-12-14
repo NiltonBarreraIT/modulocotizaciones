@@ -172,6 +172,8 @@ def _home_task(row, user):
             return "assign"
         if row["is_overdue"] or row["is_due_soon"]:
             return "deadline"
+        if status in ("en_cotizacion", "en_correccion"):
+            return "in_progress"
     if role == "cotizador":
         if status == "pendiente_asignacion" and not row["estimator_id"]:
             return "available"
@@ -315,14 +317,6 @@ def dashboard():
         row["d"].get("estado") or "Sin estado" for row in commercial_rows
     )
     active_business_count = status_counts["Activa"]
-    pending_count = sum(
-        row["request_status"] == "pendiente_asignacion" for row in enriched
-    )
-    in_progress_count = sum(
-        row["request_status"]
-        in ("en_cotizacion", "requiere_informacion", "en_correccion")
-        for row in enriched
-    )
     overdue = [row for row in enriched if row["is_overdue"]]
     commercial_labels = [*STATUSES, "Sin estado"]
     commercial_total_quotes = len(commercial_rows)
@@ -393,8 +387,6 @@ def dashboard():
         non_reference_count=non_reference_count,
         active_business_count=active_business_count,
         top_sellers=top_sellers,
-        pending_count=pending_count,
-        in_progress_count=in_progress_count,
         overdue_count=len(overdue),
         home_groups=_home_groups(enriched, user),
         recent=recent,

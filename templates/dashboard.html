@@ -28,22 +28,6 @@
   </div>
   {% include 'welcome_tour.html' %}
   {% include 'home_tasks.html' %}
-  {% if me.role == 'admin' %}
-  <div class="today-status" aria-label="Operación interna">
-    <a href="{{url_for('quotes.index',timing='atrasadas')}}" class="today-status-item {{'is-critical' if overdue_count else ''}}">
-      <span>Fuera de plazo</span><strong>{{overdue_count}}</strong>
-    </a>
-    <a href="{{url_for('quotes.index',request_status='pendiente_asignacion')}}" class="today-status-item {{'is-attention' if pending_count else ''}}">
-      <span>Por asignar</span><strong>{{pending_count}}</strong>
-    </a>
-    <a href="{{url_for('dashboard.approvals')}}" class="today-status-item {{'is-attention' if pending_approval_count else ''}}">
-      <span>Por aprobar</span><strong>{{pending_approval_count}}</strong>
-    </a>
-    <a href="{{url_for('quotes.index')}}" class="today-status-item">
-      <span>En trabajo</span><strong>{{in_progress_count}}</strong>
-    </a>
-  </div>
-  {% endif %}
 </section>
 
 {% if not recent and me.role_code=='superadmin' %}

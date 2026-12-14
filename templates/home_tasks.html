@@ -9,6 +9,7 @@
   'reply': ('Consultas del cotizador', 'Responder'),
   'assign': ('Solicitudes sin cotizador', 'Asignar cotizador'),
   'deadline': ('Entregas próximas o atrasadas', 'Ver avance'),
+  'in_progress': ('Cotizaciones en preparación', 'Ver avance'),
   'available': ('Solicitudes disponibles', 'Revisar solicitud'),
   'correct': ('Correcciones pendientes', 'Continuar corrección'),
   'prepare': ('Cotizaciones a mi cargo', 'Continuar cotización')
@@ -16,6 +17,9 @@
 {% set anchors = {'assign':'gestion-expediente', 'available':'gestion-expediente', 'reply':'information-response', 'follow':'commercial-status'} %}
 <section class="home-tasks" aria-labelledby="tasks-title">
   <h2 id="tasks-title">{{'Mis solicitudes' if me.role == 'usuario' else 'Trabajo de hoy'}}</h2>
+  {% if me.role == 'admin' and overdue_count %}
+  <p><a href="{{url_for('quotes.index',timing='atrasadas')}}">Ver {{overdue_count}} {{'solicitud' if overdue_count == 1 else 'solicitudes'}} fuera de plazo</a></p>
+  {% endif %}
   {% if home_groups %}
   <p>{{'Tus solicitudes' if me.role == 'usuario' else 'Prioridades'}} por tipo de tarea. Selecciona un grupo para ver los detalles.</p>
   {% for key, rows in home_groups %}
@@ -23,7 +27,8 @@
     <summary>
       <span class="task-count">{{rows|length}}</span>
       <span>{{actions[key][0]}}</span>
-      {% if rows[0].is_overdue %}<span class="task-late">Hay atrasos</span>
+      {% set late = rows|selectattr('is_overdue')|list|length %}
+      {% if late %}<span class="task-late">{{late}} de {{rows|length}} fuera de plazo</span>
       {% elif rows[0].is_due_soon %}<span class="task-soon">Vence pronto</span>{% endif %}
     </summary>
     <div class="task-rows">
