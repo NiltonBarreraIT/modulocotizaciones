@@ -1,0 +1,234 @@
+"""Conversación de texto de WhatsApp. Se ejecuta dentro de la transacción de entrada."""
+
+import json
+import re
+import time
+
+from . import whatsapp as wa
+from . import whatsapp_queries as queries
+from . import whatsapp_requests as drafts
+
+
+def menu(user, link):
+    lines = [f"Hola, {user['display_name']}. Soy el asistente de ITS."]
+    if link["can_create"]:
+        lines.append("1. Nueva solicitud real")
+    if link["can_read"]:
+        lines.extend(
+            [
+                "2. Consultar folio",
+                "3. Pendientes",
+                "4. Cotizaciones listas",
+                "5. Buscar cliente",
+            ]
+        )
+        if link["pilot"]:
+            lines.append("6. Buscar por vendedor")
+    if link["pilot"]:
+        lines.append("7. Simular solicitud")
+    return "\n".join(lines + ["Responde con el número o escribe Menú."])
+
+
+def admin_rows(db):
+    return db.execute("""SELECT number,request_status,workflow_status,last_user_edit_at,
+        COALESCE(NULLIF(request_submitted_at,''),created_at) AS submitted,
+        json_extract(data,'$.cliente') AS client,
+        json_extract(data,'$.vendedor') AS seller
+        FROM quotes ORDER BY last_user_edit_at DESC,id DESC""").fetchall()
+
+
+def search(db, link, text, state):
+    key = queries.clean(text)
+    page = 0
+    if key == "siguiente" and state.get("query"):
+        text = state["query"]
+        page = state["page"] + 1
+    state.clear()
+    key = queries.clean(text)
+    admin = link["pilot"]
+    if key.startswith("vendedor ") and not admin:
+        return "La búsqueda por vendedor es exclusiva del administrador piloto."
+    rows = admin_rows(db) if admin else queries.seller_rows(db, link["user_id"])
+    legacy = re.search(r"\bits leg (\d+)\b", key)
+    if admin and legacy:
+        rows = [r for r in rows if queries.clean(r["number"]) == legacy[0]]
+        result, more = queries.reply(rows, "todas", page)
+    elif key.startswith("vendedor "):
+        rows = [r for r in rows if key[9:] in queries.clean(r["seller"] or "")]
+        result, more = queries.reply(rows, "todas", page)
+    elif admin and key.startswith("cliente "):
+        target = key[8:]
+        clients = db.execute("SELECT name FROM clients ORDER BY name").fetchall()
+        names = [r["name"] for r in clients if target in queries.clean(r["name"])]
+        rows = [r for r in rows if target in queries.clean(r["client"] or "")]
+        result, more = queries.reply(rows, "todas", page)
+        if names and page == 0:
+            result = "Clientes: " + ", ".join(names[:6]) + "\n" + result
+    else:
+        result, more = queries.reply(rows, text, page)
+    if more:
+        state.update(query=text, page=page)
+        result += "\nEscribe Siguiente para ver más."
+    return result
+
+
+def show_step(state, result):
+    if "result" in result:
+        state.clear()
+        number = result["result"]
+        if number == "cancel":
+            return "Solicitud cancelada. Escribe Menú para continuar."
+        if number.startswith("DEMO-"):
+            return f"Simulación completada: {number}. No se creó una solicitud real."
+        return f"Solicitud {number} registrada. Pendiente de asignación."
+    state.update(
+        token=result["token"], revision=str(result["revision"]), field=result["field"]
+    )
+    field = result["field"]
+    lines = ["Simulación" if state.get("demo") else "Solicitud real"]
+    if result["error"]:
+        lines.append(result["error"])
+    choices = result["choices"]
+    if not field:
+        for i, k in enumerate(drafts.QUESTIONS, 1):
+            lines.append(f"{i}. {drafts.LABELS[k]}: {result['answers'][k]['label']}")
+        lines.append("Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR.")
+    else:
+        lines.append(drafts.QUESTIONS[field])
+        if field == "description":
+            lines.append("Describe productos y cantidades (máximo 1500 caracteres).")
+        elif field == "due":
+            lines.append("Escribe AAAA-MM-DD o Sin fecha.")
+        elif not choices:
+            lines.append("Sin opciones. Escribe Cancelar y revisa el portal.")
+        else:
+            offset = state.get("offset", 0)
+            items = list(choices.items())
+            if offset >= len(items):
+                offset = 0
+            state["offset"] = offset
+            state["options"] = dict(items[offset : offset + 7])
+            for k, v in state["options"].items():
+                lines.append(f"{k} · {v[:200]}")
+            lines.append("Responde con el número de la opción.")
+            if offset + 7 < len(items):
+                lines.append("Siguiente para ver más.")
+            if offset:
+                lines.append("Anterior para volver.")
+    return "\n".join(lines)
+
+
+def draft_turn(db, user, state, text):
+    key = queries.clean(text)
+    form = {"action": "start"}
+    if "token" in state:
+        form.update(token=state["token"], revision=state["revision"])
+        field = state["field"]
+        if key == "cancelar":
+            form["action"] = "cancel"
+        elif (
+            key.startswith("editar ")
+            and not field
+            and key[7:] in ("1", "2", "3", "4", "5", "6")
+        ):
+            form.update(action="edit", field=list(drafts.QUESTIONS)[int(key[7:]) - 1])
+        elif not field:
+            if key != "confirmar":
+                return "Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR."
+            form["action"] = "confirm"
+        elif field not in ("description", "due") and key in ("siguiente", "anterior"):
+            state["offset"] = max(
+                0, state.get("offset", 0) + (7 if key == "siguiente" else -7)
+            )
+            form.update(action="browse")
+        else:
+            if field == "description" and len(text) > 1500:
+                return "Reduce el requerimiento a 1500 caracteres."
+            if field not in ("description", "due") and text not in state.get(
+                "options", {}
+            ):
+                return "Elige un número de la lista o escribe Cancelar."
+            form.update(
+                action="answer",
+                value="" if field == "due" and key == "sin fecha" else text,
+            )
+            state.pop("offset", None)
+    result = drafts.process(db, user, "ana" if state.get("demo") else "", form)
+    return show_step(state, result)
+
+
+def respond(db, link, text, state):
+    uid = link["user_id"]
+    user = db.execute(
+        """SELECT id,COALESCE(NULLIF(trim(first_name || ' ' || last_name),''),
+        username) AS display_name FROM users WHERE id=?""",
+        (uid,),
+    ).fetchone()
+    key = queries.clean(text)
+    if "token" in state:
+        if not (link["can_create"] or (link["pilot"] and state.get("demo"))):
+            state.clear()
+            return "Permiso de creación desactivado."
+        draft = db.execute(
+            "SELECT expires FROM whatsapp_drafts WHERE token=?", (state["token"],)
+        ).fetchone()
+        if not draft or draft[0] <= time.time():
+            state.clear()
+            return "El borrador venció. Escribe Menú."
+        if key in ("menu", "hola", "ayuda"):
+            return "Solicitud en curso. Responde al último paso o escribe Cancelar."
+        return draft_turn(db, user, state, text)
+    if key in ("hola", "menu", "ayuda", "cancelar", "inicio"):
+        state.clear()
+        return menu(user, link)
+    if key in ("1", "nueva solicitud", "7"):
+        demo = key == "7"
+        if not (link["pilot"] if demo else link["can_create"]):
+            return "Opción no habilitada."
+        state.clear()
+        state["demo"] = demo
+        return draft_turn(db, user, state, text)
+    if not link["can_read"]:
+        return menu(user, link)
+    if key in ("2", "5", "6"):
+        if key == "6" and not link["pilot"]:
+            return "Opción no habilitada."
+        state.clear()
+        state["ask"] = key
+        return {
+            "2": "Escribe el folio completo.",
+            "5": "Escribe el nombre del cliente.",
+            "6": "Escribe el nombre del vendedor.",
+        }[key]
+    ask = state.pop("ask", None)
+    if ask:
+        text = {"2": "", "5": "Cliente ", "6": "Vendedor "}[ask] + text
+    else:
+        text = {"3": "Mis pendientes", "4": "Cotizaciones listas"}.get(key, text)
+    return search(db, link, text, state)
+
+
+def incoming(db, link, text):
+    uid = link["user_id"]
+    if not link["verified_at"]:
+        code = wa.issue_in_transaction(db, link["mobile"])
+        if not code:
+            return "Ya se emitió un código. Revisa Mi WhatsApp en el portal ITS."
+        return (
+            f"Tu código ITS es {code}. Ingrésalo en Mi WhatsApp del portal. "
+            "Vence en 10 minutos. No lo compartas."
+        )
+    row = db.execute(
+        "SELECT context FROM whatsapp_chat WHERE user_id=? AND expires>?",
+        (uid, int(time.time())),
+    ).fetchone()
+    state = json.loads(row[0]) if row else {}
+    result = respond(db, link, text, state)
+    db.execute(
+        """INSERT INTO whatsapp_chat(user_id,context,expires) VALUES(?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET context=excluded.context,
+        expires=excluded.expires""",
+        (uid, json.dumps(state), int(time.time()) + 1800),
+    )
+    wa.event(db, uid, "pilot_chat" if link["pilot"] else "seller_chat")
+    return result

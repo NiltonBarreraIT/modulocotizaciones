@@ -240,7 +240,15 @@ def process(db, user, profile, form):
             error = refresh(db, uid, profile, answers)
             field = next((k for k in QUESTIONS if k not in answers), None)
             if not error:
-                if action == "answer" and field:
+                if action == "browse" and field in (
+                    "client",
+                    "contact",
+                    "kind",
+                    "opportunity",
+                ):
+                    # Se vuelve a presentar el catálogo sin registrar una respuesta.
+                    pass
+                elif action == "answer" and field:
                     try:
                         answers[field] = answer(
                             db, uid, profile, field, answers, form.get("value", "")

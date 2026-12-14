@@ -24,13 +24,13 @@
   </form>
 </section>
 
-{% if edited_user.role == 'vendedor' %}
+{% if edited_user.role == 'vendedor' or (wa_pilot and me.id == edited_user.id) %}
 <section class="surface">
   <h2>WhatsApp · {{'Verificado' if link and link.verified_at else 'Pendiente de verificación' if link else 'Deshabilitado'}}</h2>
   <p class="muted">Guarda primero el teléfono del perfil. Cambiar de número o desactivar la cuenta elimina la vinculación.</p>
   <form method="post" action="{{url_for('whatsapp.configure', user_id=edited_user.id)}}">
     <input type="hidden" name="csrf" value="{{csrf}}">
-    <label><input type="checkbox" name="read" {% if link and link.can_read %}checked{% endif %}> Consultar solicitudes propias</label>
+    <label><input type="checkbox" name="read" {% if link and link.can_read %}checked{% endif %}> {{'Consultar todas las solicitudes y clientes' if wa_pilot else 'Consultar solicitudes propias'}}</label>
     <label><input type="checkbox" name="create" {% if link and link.can_create %}checked{% endif %}> Crear solicitudes</label>
     <div class="form-actions">
       <button name="action" value="save">{{'Guardar permisos' if link else 'Habilitar WhatsApp'}}</button>

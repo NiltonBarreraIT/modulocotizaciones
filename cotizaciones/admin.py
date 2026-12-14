@@ -787,7 +787,8 @@ def _set_user_role(database, user_id, role, actor_id):
         "UPDATE users SET role=?,access_role=? WHERE id=?",
         ("admin" if role["profile"] == "admin" else "usuario", role["code"], user_id),
     )
-    if role["code"] != "vendedor":
+    linked = whatsapp.get_link(database, user_id)
+    if linked and role["code"] != ("superadmin" if linked["pilot"] else "vendedor"):
         whatsapp.revoke(database, user_id, actor_id)
     if role["profile"] == "cotizador":
         database.execute("INSERT INTO quote_estimators(user_id) VALUES(?)", (user_id,))

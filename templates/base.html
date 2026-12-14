@@ -116,7 +116,7 @@
           <summary>{{me.display_name}}</summary>
           <div class="profile-menu-panel">
             <span>{{me.role_name}}</span>
-            {% if me.role_code == 'vendedor' %}
+            {% if me.role_code == 'vendedor' or wa_pilot %}
             <a href="{{url_for('whatsapp.account')}}">Mi WhatsApp</a>
             {% endif %}
             <form action="{{url_for('auth.logout')}}" method="post">

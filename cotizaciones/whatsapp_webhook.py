@@ -1,12 +1,12 @@
-"""Recepción de prueba de Meta. Sin mensajes salientes ni acciones comerciales."""
+"""Recepción firmada de Meta y respuestas opcionales."""
 
 import hashlib
 import hmac
-from datetime import timedelta
 
 from flask import Blueprint, Response, current_app, request
 
-from .db import connection, iso, now
+from .db import connection
+from .whatsapp_delivery import accept, deliver
 
 bp = Blueprint("whatsapp_webhook", __name__)
 
@@ -24,7 +24,7 @@ def messages(payload, phone_id):
             for message in value.get("messages", []):
                 mid = message.get("id")
                 if isinstance(mid, str) and mid:
-                    yield hashlib.sha256(mid.encode()).hexdigest()
+                    yield hashlib.sha256(mid.encode()).hexdigest(), message
 
 
 @bp.route("/api/whatsapp/webhook", methods=["GET", "POST"])
@@ -57,18 +57,14 @@ def receive():
     if not isinstance(payload, dict):
         return "", 400
     try:
-        hashes = set(messages(payload, phone_id))
+        batch = dict(messages(payload, phone_id))
     except (AttributeError, KeyError, TypeError):
         return "", 400
-    if hashes:
+    with_errors = False
+    for mid, message in batch.items():
         with connection() as db:
-            db.execute(
-                "DELETE FROM whatsapp_receipts WHERE received_at<?",
-                (iso(now() - timedelta(days=14)),),
-            )
-            db.executemany(
-                """INSERT INTO whatsapp_receipts(message_hash,received_at)
-                VALUES(?,?) ON CONFLICT(message_hash) DO NOTHING""",
-                [(mid, iso()) for mid in hashes],
-            )
-    return "", 200
+            db.execute("BEGIN IMMEDIATE")
+            accept(db, mid, message)
+        if config["WHATSAPP_ACCESS_TOKEN"] and not deliver(mid):
+            with_errors = True
+    return "", 503 if with_errors else 200

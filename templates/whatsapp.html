@@ -3,18 +3,18 @@
 <section class="surface">
   <h1>Mi WhatsApp</h1>
   {% if not link %}
-    <p>Solicita a un administrador que habilite WhatsApp para tu cuenta.</p>
+    {% if pilot %}<a href="{{url_for('admin.edit_user',user_id=me.id)}}">Habilitar mi cuenta piloto</a>{% else %}<p>Solicita a un administrador que habilite WhatsApp para tu cuenta.</p>{% endif %}
   {% else %}
     <p>Móvil terminado en {{link.mobile[-4:]}} · {{'Verificado' if link.verified_at else 'Pendiente de verificación'}}</p>
     <p>Permisos asignados</p>
     <ul>
-      {% if link.can_read %}<li>Consultar solicitudes propias</li>{% endif %}
+      {% if link.can_read %}<li>{{'Consultar todas las solicitudes y clientes' if wa_pilot else 'Consultar solicitudes propias'}}</li>{% endif %}
       {% if link.can_create %}<li>Crear solicitudes</li>{% endif %}
     </ul>
-    {% if link.verified_at and link.can_read %}
+    {% if not pilot and link.verified_at and link.can_read %}
     <p><a class="btn" href="{{url_for('whatsapp.simulator')}}">Consultar mis solicitudes en el simulador</a></p>
     {% endif %}
-    {% if link.verified_at and link.can_create %}
+    {% if not pilot and link.verified_at and link.can_create %}
     <form method="post" action="{{url_for('whatsapp.new_request')}}">
       <input type="hidden" name="csrf" value="{{csrf}}">
       <button name="action" value="start">Nueva solicitud por WhatsApp</button>
@@ -33,7 +33,7 @@
         <p>El código vence en 10 minutos. Tienes hasta 5 intentos.</p>
         <button name="action" value="confirm">Verificar número</button>
         {% else %}
-        <p>La entrega de códigos por WhatsApp aún no está habilitada.</p>
+        <p>{{'Envía Hola al número de ITS y vuelve a cargar esta página para ingresar el código.' if enabled else 'La entrega de códigos por WhatsApp aún no está habilitada.'}}</p>
         {% endif %}
       {% endif %}
       <button class="secondary" name="action" value="revoke" formnovalidate>Desvincular WhatsApp</button>
