@@ -24,7 +24,7 @@ PENDING = {
 }
 PAGE = 5
 EMPTY = "No encontré solicitudes tuyas que coincidan. Revisa el folio o el cliente."
-HELP = "Prueba con «Mis pendientes», «Cliente Banco Sur» o un folio completo."
+HELP = "Prueba con «Mis pendientes», «Cliente Banco Sur» o «Cotización 4018»."
 
 
 def clean(value):
@@ -89,12 +89,27 @@ def demo_rows(profile):
 def reply(rows, message, page=0):
     text = clean(message)
     folio = re.search(r"\b(?:its )?(sol|cot) (\d{1,10})\b", text)
+    short = re.fullmatch(r"(\d{1,10})", text) or re.search(
+        r"\b(?:cotizacion|solicitud|folio|pedido|estado)"
+        r"(?: (?:numero|n|no|nro|num))? (\d{1,10})\b",
+        text,
+    )
     if folio:
         number = f"ITS-{folio[1].upper()}-{int(folio[2]):06d}"
         matches = [r for r in rows if r["number"] == number]
+    elif short:
+        suffix = f"{int(short[1]):06d}"
+        numbers = {f"ITS-SOL-{suffix}", f"ITS-COT-{suffix}"}
+        matches = [r for r in rows if r["number"] in numbers]
+        if len(matches) > 1:
+            options = " o ".join(sorted(r["number"] for r in matches))
+            return f"Hay dos coincidencias. ¿Cuál quieres consultar? {options}", False
     else:
         if re.search(r"\b(its|folio|sol|cot)\b", text):
-            return "Escribe el folio completo, por ejemplo ITS-SOL-000458.", False
+            return (
+                "Escribe el número o el folio, por ejemplo 458 o ITS-SOL-000458.",
+                False,
+            )
         matches = list(rows)
         week = "esta semana" in text
         states = None

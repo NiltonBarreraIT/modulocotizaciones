@@ -400,3 +400,34 @@ class ChatTests(unittest.TestCase):
         self.assertIn("registrada", self.post("confirmar"))
         with connection() as db:
             self.assertFalse(db.execute("SELECT 1 FROM quote_attachments").fetchone())
+
+    def test_short_folios(self):
+        self.verify(self.uid)
+        with connection() as db:
+            db.execute("UPDATE quotes SET number='ITS-SOL-004018'")
+        for msg in (
+            "Como va mi cotización 4018",
+            "¿Cómo va mi cotización número 4018?",
+            "Solicitud N° 004018",
+            "folio #4018",
+            "4018",
+            "004018",
+        ):
+            self.assertIn("ITS-SOL-004018", self.post(msg))
+        self.assertNotIn("Cliente global", self.post("cotización 418"))
+        self.post("2")
+        self.assertIn("ITS-SOL-004018", self.post("4018"))
+        with connection() as db:
+            db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-COT-004018',81,?,?,?,'registrada')""",
+                (iso(), iso(), '{"cliente":"Otro cliente"}'),
+            )
+        self.assertIn("dos coincidencias", self.post("4018"))
+        self.assertIn("Otro cliente", self.post("ITS-COT-004018"))
+        self.app.config["WHATSAPP_PILOT_ONLY"] = False
+        self.sender = "56912345678"
+        self.verify(81)
+        result = self.post("4018")
+        self.assertIn("Otro cliente", result)
+        self.assertNotIn("ITS-SOL", result)

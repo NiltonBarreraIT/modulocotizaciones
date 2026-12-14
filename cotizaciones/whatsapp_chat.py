@@ -341,6 +341,8 @@ def respond(db, link, text, state, photo=None):
     if key in ("hola", "menu", "ayuda", "cancelar", "inicio"):
         state.clear()
         return menu(user, link)
+    if state.get("ask") == "2" and link["can_read"] and key.isdigit():
+        return search(db, link, text, state)
     if key in ("1", "nueva solicitud", "7"):
         demo = key == "7"
         if not (link["pilot"] if demo else link["can_create"]):
@@ -356,7 +358,7 @@ def respond(db, link, text, state, photo=None):
         state.clear()
         state["ask"] = key
         return {
-            "2": "Escribe el folio completo.",
+            "2": "Escribe el número o el folio, por ejemplo 4018 o ITS-SOL-004018.",
             "5": "Escribe el nombre del cliente.",
             "6": "Escribe el nombre del vendedor.",
         }[key]
