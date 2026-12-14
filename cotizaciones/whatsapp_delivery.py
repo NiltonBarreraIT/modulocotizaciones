@@ -93,6 +93,25 @@ def send(sender, body):
         return bool(json.load(response).get("messages"))
 
 
+def log_graph_error(exc):
+    # El texto libre de Graph puede incluir datos del destinatario.
+    try:
+        payload = json.loads(exc.read(16384))
+        error = payload.get("error") if isinstance(payload, dict) else None
+    except (OSError, ValueError, RecursionError):
+        error = None
+    if not isinstance(error, dict):
+        error = {}
+    current_app.logger.warning(
+        "WhatsApp Cloud HTTP %s code=%s subcode=%s",
+        exc.code,
+        *(
+            error[k] if type(error.get(k)) is int else "-"
+            for k in ("code", "error_subcode")
+        ),
+    )
+
+
 def deliver(mid):
     stamp = int(time.time())
     with connection() as db:
@@ -131,7 +150,7 @@ def deliver(mid):
     try:
         ok = send(sender, body)
     except HTTPError as exc:
-        current_app.logger.warning("WhatsApp Cloud HTTP %s", exc.code)
+        log_graph_error(exc)
         retry = exc.code in (408, 429) or exc.code >= 500
     except (OSError, ValueError):
         current_app.logger.warning("WhatsApp Cloud sin confirmación de entrega")

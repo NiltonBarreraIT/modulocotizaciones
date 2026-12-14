@@ -154,6 +154,24 @@ class ChatTests(unittest.TestCase):
                 db.execute("SELECT count(*) FROM whatsapp_requests").fetchone()[0], 1
             )
 
+    def test_graph_error_logs_only_codes(self):
+        from io import BytesIO
+        from urllib.error import HTTPError
+
+        self.verify(self.uid)
+        for data, expected in [
+            (
+                b'{"error":{"code":131,"error_subcode":42,"message":"private"}}',
+                "code=131 subcode=42",
+            ),
+            (b"private", "code=- subcode=-"),
+        ]:
+            self.send.side_effect = HTTPError("url", 400, "", {}, BytesIO(data))
+            with self.assertLogs(self.app.logger, level="WARNING") as logs:
+                self.post("hola")
+            self.assertIn("WhatsApp Cloud HTTP 400 " + expected, logs.output[-1])
+            self.assertNotIn("private", str(logs.output))
+
     def test_retry(self):
         self.verify(self.uid)
         self.send.side_effect = TimeoutError()
