@@ -152,10 +152,16 @@
   {% if q.d.estado=='Ganada' and q.d.get('orden_compra') %}<p class="muted"><b>Orden de compra:</b> {{q.d.orden_compra}}</p>{% endif %}
   {% endif %}
   {% if can_request_approval %}
-  <div class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
-    <span class="workflow-version">Acciones sobre la versión {{q.version}}</span>
+  <div id="review-offer" class="toolbar workflow-actions" data-action-group="workflow" data-workflow-version="{{q.version}}">
+    <div class="workflow-version">
+      {% if items %}
+      <strong>Enviar a revisión</strong>
+      <p>Versión {{q.version}} con {{items|length}} {{'línea' if items|length == 1 else 'líneas'}} por {{commercial.currency}} {{format_amount(commercial.total,commercial.currency)}} netos.</p>
+      <a href="#offer-items">Comprobar productos y precios</a>
+      {% else %}Agrega productos o servicios antes de pedir la aprobación.{% endif %}
+    </div>
     <div class="item-actions">
-      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="submit"><button>Solicitar aprobación</button></form>
+      <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}"><input type="hidden" name="action" value="submit"><button {% if not items %}disabled{% endif %}>Solicitar aprobación</button></form>
     </div>
   </div>
   {% endif %}

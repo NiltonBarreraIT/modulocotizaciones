@@ -21,6 +21,9 @@
   {% if request.endpoint == 'quotes.detail' %}
   <link rel="stylesheet" href="{{url_for('static',filename='quote-guide.css')}}">
   {% endif %}
+  {% if request.endpoint == 'commercial.commercial_form' %}
+  <link rel="stylesheet" href="{{url_for('static',filename='commercial-guide.css')}}">
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -109,5 +112,8 @@
     {% block content %}{% endblock %}
   </main>
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts')}}" defer></script>
+  {% if request.endpoint == 'commercial.commercial_form' %}
+  <script src="{{url_for('static',filename='commercial-guide.js')}}" defer></script>
+  {% endif %}
 </body>
 </html>

@@ -391,9 +391,18 @@ def commercial_form(quote_id):
             )
             snapshot_quote(database, quote_id, user["id"])
         flash("Detalle comercial actualizado; la aprobación quedó en borrador")
+        if (
+            request.form.get("guided")
+            and submitted_items
+            and can_request_approval(get_quote(quote_id), user)
+        ):
+            return redirect(
+                url_for("quotes.detail", quote_id=quote_id, _anchor="review-offer")
+            )
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     return render_template(
         "commercial_form.html",
+        allow_preview=can_download_offer_pdf(quote, user),
         q=load_quote(quote),
         commercial=commercial,
         items=items,
@@ -428,6 +437,10 @@ def workflow(quote_id):
         quote_data = json.loads(fresh["data"])
         new_request_status = fresh["request_status"]
         if action == "submit":
+            if "version" in request.form and request.form["version"] != str(
+                fresh["version"]
+            ):
+                abort(409, "La oferta cambió. Vuelve a revisar la versión actual.")
             if old_status != "borrador":
                 abort(400, "Solo los borradores pueden enviarse a revisión")
             if not can_request_approval(fresh, user):
@@ -691,14 +704,45 @@ def quote_pdf(quote_id):
     if not can_download_offer_pdf(quote, user):
         abort(403, "El PDF estará disponible cuando se entregue la oferta vigente")
     loaded_quote = load_quote(quote)
+    with connection() as database:
+        commercial = get_commercial(database, quote_id)
+        items = get_items(database, quote_id)
+    return _offer_pdf(loaded_quote, commercial, items)
+
+
+@bp.post("/quote/<int:quote_id>/commercial/review")
+@login_required
+def review_commercial(quote_id):
+    quote, user = _authorized_quote(quote_id)
+    if not editable(quote, user):
+        abort(403)
+    if request.form.get("version") != str(quote["version"]):
+        return "La oferta cambió. Revisa la versión actual antes de continuar.", 409
+    try:
+        commercial, items = parse_commercial_form(request.form)
+    except ValueError as error:
+        return str(error), 400, {"Content-Type": "text/plain; charset=utf-8"}
+    if not items:
+        return "Agrega al menos un producto o servicio.", 400
+    with connection() as database:
+        _validate_collaboration_users(database, quote, commercial)
+    if request.form.get("preview") == "pdf":
+        if not can_download_offer_pdf(quote, user):
+            abort(403)
+        draft = load_quote(quote)
+        draft["version"] += 1
+        draft["d"] = _commercial_summary_data(draft["d"], commercial)
+        return _offer_pdf(draft, commercial, items, preview=True)
+    return render_template("commercial_review.html", commercial=commercial, items=items)
+
+
+def _offer_pdf(loaded_quote, commercial, items, *, preview=False):
+    quote_id = loaded_quote["id"]
     template = Path(current_app.config["COMMERCIAL_OFFER_TEMPLATE"])
     if not template.is_file():
         abort(500, "No se encontró el formato oficial de oferta comercial")
     if sha256(template.read_bytes()).hexdigest() != COMMERCIAL_TEMPLATE_SHA256:
         abort(500, "El formato oficial fue modificado y requiere validación")
-    with connection() as database:
-        commercial = get_commercial(database, quote_id)
-        items = get_items(database, quote_id)
     if not items:
         abort(400, "Agregue al menos una línea en el detalle comercial")
     offer_docx = build_offer_docx(loaded_quote, commercial, items, template)
@@ -711,10 +755,11 @@ def quote_pdf(quote_id):
             error,
         )
         abort(503, "No fue posible generar el PDF. Intente nuevamente.")
+    suffix = "Borrador" if preview else "Oferta-Comercial"
     return send_file(
         content,
-        as_attachment=True,
-        download_name=f"{quote['number']}-Oferta-Comercial.pdf",
+        as_attachment=not preview,
+        download_name=f"{loaded_quote['number']}-{suffix}.pdf",
         mimetype="application/pdf",
     )
 

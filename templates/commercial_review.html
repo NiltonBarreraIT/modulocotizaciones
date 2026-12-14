@@ -1,0 +1,19 @@
+{% set c = commercial %}
+<ul class="offer-review-lines">
+  {% for item in items %}
+  <li>
+    <div><strong>{{item.description}}</strong>
+      <p>{{item.quantity}} × {{c.currency}} {{format_amount(item.unit_price,c.currency)}} con {{item.discount_percent}} % de descuento</p>
+      {% if item.details %}<p class="request-description">{{item.details}}</p>{% endif %}
+    </div>
+    <strong>{{c.currency}} {{format_amount(item.line_total,c.currency)}}</strong>
+  </li>
+  {% endfor %}
+</ul>
+<p class="offer-tip">Subtotal {{c.currency}} {{format_amount(c.subtotal,c.currency)}}. Descuento global de {{c.global_discount}} % ({{format_amount(c.discount_total,c.currency)}}).</p>
+<h3>Total neto {{c.currency}} {{format_amount(c.total,c.currency)}}</h3>
+<dl class="offer-conditions">
+  {% for label,value in [('Vigencia',c.validity_days|string ~ ' días'),('Pago',c.payment_terms),('Plazo de entrega',c.delivery_time),('Lugar de entrega',c.delivery_location),('Alcance',c.supply_scope),('Notas',c.notes)] %}
+    <div><dt>{{label}}</dt><dd>{{value or 'Sin especificar'}}</dd></div>
+  {% endfor %}
+</dl>

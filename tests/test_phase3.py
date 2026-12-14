@@ -358,6 +358,52 @@ class PhaseThreeTests(unittest.TestCase):
             },
         )
 
+    def test_guided_review_is_read_only_and_approval_checks_version(self):
+        owner, csrf = self.login()
+        quote_id = self.create_quote(owner, csrf)
+        self.assign_estimator(quote_id)
+        client, token = self.login("estimator")
+        url = f"/quote/{quote_id}/commercial"
+        data = {
+            "csrf": token,
+            "version": "1",
+            "currency": "CLP",
+            "item_description": "Sensor",
+            "item_kind": "producto",
+            "item_quantity": "2",
+            "item_unit_price": "10.000",
+            "item_discount": "10",
+            "global_discount": "5",
+        }
+        self.assertEqual(
+            owner.post(url + "/review", data=data | {"csrf": csrf}).status_code, 403
+        )
+        review = client.post(url + "/review", data=data)
+        self.assertIn("Total neto CLP 17.100", review.text)
+        with patch(
+            "cotizaciones.commercial.convert_docx_to_pdf",
+            return_value=BytesIO(b"%PDF-1.4"),
+        ):
+            preview = client.post(url + "/review", data=data | {"preview": "pdf"})
+        self.assertEqual(preview.mimetype, "application/pdf")
+        self.assertIn("inline", preview.headers["Content-Disposition"])
+        with self.app.app_context(), connection() as db:
+            self.assertEqual(
+                db.execute(
+                    "SELECT version FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()[0],
+                1,
+            )
+        saved = client.post(url, data=data | {"guided": "1"})
+        self.assertTrue(saved.location.endswith("#review-offer"))
+        self.assertEqual(client.post(url + "/review", data=data).status_code, 409)
+        workflow_url = f"/quote/{quote_id}/workflow"
+        submit = {"csrf": token, "action": "submit", "version": "1"}
+        self.assertEqual(client.post(workflow_url, data=submit).status_code, 409)
+        self.assertEqual(
+            client.post(workflow_url, data=submit | {"version": "2"}).status_code, 302
+        )
+
     def test_commercial_calculation_versions_and_pdf(self):
         owner, owner_token = self.login()
         quote_id = self.create_quote(owner, owner_token)

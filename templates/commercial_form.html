@@ -2,13 +2,27 @@
 {% block content %}
 <section class="panel commercial-record-editor" data-commercial-record>
   <header class="commercial-editor-heading" data-quote-header>
-    <div><a class="quote-record-back" href="{{url_for('quotes.detail',quote_id=q.id)}}">Volver al expediente</a><h1>Detalle comercial · {{q.number}}</h1><p>{{q.d.cliente or 'Cliente sin identificar'}}</p></div>
-    <div><span class="pill workflow">Versión actual {{q.version}}</span><p class="muted">Guardar crea una versión nueva y devuelve la aprobación a borrador.</p></div>
+    <div><a class="quote-record-back" href="{{url_for('quotes.detail',quote_id=q.id)}}">Volver a la solicitud</a><h1>Detalle comercial · {{q.number}}</h1><p>{{q.d.cliente or 'Cliente sin identificar'}}</p></div>
+    <div><span class="pill workflow">Versión actual {{q.version}}</span><p class="muted">Al guardar crearás una nueva versión en borrador. La aprobación se solicita por separado.</p></div>
   </header>
   <form method="post" data-commercial-form>
     <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}">
-    <section class="commercial-form-section" aria-labelledby="commercial-terms-heading">
-    <div class="commercial-section-heading"><h2 id="commercial-terms-heading">Condiciones de la oferta</h2><p>Moneda, vigencia, entrega y alcance cotizado.</p></div>
+    <ol hidden class="offer-steps" aria-label="Preparación de la oferta">
+      {% for step in ['Solicitud','Productos','Precios','Condiciones','Revisión'] %}
+      <li><span>{{loop.index}}</span>{{step}}</li>
+      {% endfor %}
+    </ol>
+    <section hidden class="commercial-form-section" data-step="1">
+      <h2>¿Qué necesita el cliente?</h2>
+      <div class="offer-request">
+        <div><strong>{{q.d.cliente}}</strong><p class="request-description">{{q.d.descripcion or 'Sin descripción registrada.'}}</p></div>
+        <div><strong>Contacto</strong><p>{{q.d.client_contact_name or 'Sin registrar'}}<br>{{q.d.client_email or ''}}<br>{{q.d.client_phone or ''}}</p>
+        <strong>Fecha límite</strong><p>{{q.due_date|local_date if q.due_date else 'Sin fecha acordada'}}</p></div>
+      </div>
+      <p>Comprueba el pedido antes de agregar los productos o servicios.</p>
+    </section>
+    <section class="commercial-form-section" data-step="3" aria-labelledby="commercial-terms-heading">
+    <div class="commercial-section-heading"><h2 id="commercial-terms-heading">Condiciones de la oferta</h2><p>Elige la moneda antes de escribir los precios. Cambiarla no convierte los importes.</p></div>
     <div class="commercial-offer-numbers">
       <div><label for="commercial-currency">Moneda</label><select id="commercial-currency" name="currency" data-currency>{% for currency in currencies %}<option {{'selected' if commercial.currency==currency else ''}}>{{currency}}</option>{% endfor %}</select></div>
       <div>
@@ -21,36 +35,55 @@
           <input id="profit-usd" type="text" inputmode="decimal" name="profit_usd" value="{{commercial.profit_usd if commercial.currency == 'USD' else ''}}" placeholder="Ingreso manual"{% if commercial.currency != 'USD' %} disabled{% endif %}>
         </div>
       </div>
-      <div><label>Descuento global %</label><input type="number" min="0" max="100" step="0.01" name="global_discount" value="{{commercial.global_discount}}" data-global-discount></div>
-      <div><label>Vigencia en días</label><input type="number" min="1" max="3650" name="validity_days" value="{{commercial.validity_days}}"></div>
+      <div><label for="global_discount">Descuento global %</label><input type="number" min="0" max="100" step="0.01" id="global_discount" name="global_discount" value="{{commercial.global_discount}}" data-global-discount></div>
     </div>
-    <div class="commercial-offer-numbers">
-      <div><label>Condiciones de pago</label><textarea name="payment_terms" rows="2">{{commercial.payment_terms}}</textarea></div>
-      <div><label>Notas para la cotización</label><textarea name="notes" rows="2">{{commercial.notes}}</textarea></div>
-      <div><label>Plazo de entrega</label><textarea name="delivery_time" rows="2" placeholder="Ej.: 4 semanas desde la recepción de la orden de compra">{{commercial.delivery_time}}</textarea></div>
+    <p class="offer-tip">El precio unitario es el valor de venta antes del descuento. La utilidad se registra como referencia y no aumenta el precio.</p>
+    </section>
+    <section class="commercial-form-section" data-step="4">
+      <h2>Pago y entrega</h2>
+      <div class="commercial-offer-numbers">
+      <div><label for="validity_days">Vigencia en días</label><input type="number" min="1" max="3650" id="validity_days" name="validity_days" value="{{commercial.validity_days}}"></div>
+
+      <div><label for="payment_terms">Condiciones de pago</label><textarea id="payment_terms" name="payment_terms" maxlength="1000" rows="2">{{commercial.payment_terms}}</textarea></div>
+      <div><label for="notes">Notas para la cotización</label><textarea id="notes" name="notes" maxlength="4000" rows="2">{{commercial.notes}}</textarea></div>
+      <div><label for="delivery_time">Plazo de entrega</label><textarea id="delivery_time" name="delivery_time" maxlength="1000" rows="2" placeholder="Ej.: 4 semanas desde la recepción de la orden de compra">{{commercial.delivery_time}}</textarea></div>
       <div><label for="delivery-location">Lugar de entrega</label><input id="delivery-location" name="delivery_location" maxlength="250" value="{{commercial.delivery_location}}" placeholder="Ej.: Bodega del cliente, Santiago"></div>
     </div>
-    <div><label>Alcance de suministros</label><textarea name="supply_scope" rows="3" maxlength="4000" placeholder="Ej.: Suministro de 5 transmisores de pH">{{commercial.supply_scope}}</textarea></div>
+    <div><label for="supply_scope">Alcance de suministros</label><textarea id="supply_scope" name="supply_scope" rows="3" maxlength="4000" placeholder="Ej.: Suministro de 5 transmisores de pH">{{commercial.supply_scope}}</textarea></div>
     </section>
-    <section class="commercial-form-section" aria-labelledby="commercial-collaboration-heading">
-      <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Participantes del negocio.</p></div>
+    <section class="commercial-form-section" data-step="4" aria-labelledby="commercial-collaboration-heading">
+      <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Completa estos datos solo si participaron otras personas.</p></div>
       <div class="grid">
-      <div><label>Negocio compartido con</label><select name="shared_user_id"><option value="">Sin negocio compartido</option>{% for shared_user in shared_sellers %}<option value="{{shared_user.id}}" {{'selected' if commercial.shared_user_id==shared_user.id else ''}}>{{shared_user.display_name}}{{' (' + shared_user.email + ')' if shared_user.email and shared_user.display_name != shared_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Seleccione al vendedor que comparte el negocio.</p></div>
-      <div><label>Porcentaje compartido %</label><input type="number" min="0.01" max="100" step="0.01" name="shared_percent" value="{{commercial.shared_percent}}" placeholder="Ej.: 50,00"><p class="field-help muted">Obligatorio al seleccionar un negocio compartido.</p></div>
-      <div><label>Apoyo Técnico PM</label><select name="technical_support_user_id"><option value="">Sin asignar</option>{% for technical_user in technical_users %}<option value="{{technical_user.id}}" {{'selected' if commercial.technical_support_user_id==technical_user.id else ''}}>{{technical_user.display_name}}{{' (' + technical_user.email + ')' if technical_user.email and technical_user.display_name != technical_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Usuario que brindó apoyo técnico al negocio.</p></div>
+      <div><label for="shared_user_id">Negocio compartido con</label><select id="shared_user_id" name="shared_user_id"><option value="">Sin negocio compartido</option>{% for shared_user in shared_sellers %}<option value="{{shared_user.id}}" {{'selected' if commercial.shared_user_id==shared_user.id else ''}}>{{shared_user.display_name}}{{' (' + shared_user.email + ')' if shared_user.email and shared_user.display_name != shared_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Seleccione al vendedor que comparte el negocio.</p></div>
+      <div><label for="shared_percent">Porcentaje compartido %</label><input type="number" min="0.01" max="100" step="0.01" id="shared_percent" name="shared_percent" value="{{commercial.shared_percent}}" placeholder="Ej.: 50,00"><p class="field-help muted">Obligatorio al seleccionar un negocio compartido.</p></div>
+      <div><label for="technical_support_user_id">Apoyo Técnico PM</label><select id="technical_support_user_id" name="technical_support_user_id"><option value="">Sin asignar</option>{% for technical_user in technical_users %}<option value="{{technical_user.id}}" {{'selected' if commercial.technical_support_user_id==technical_user.id else ''}}>{{technical_user.display_name}}{{' (' + technical_user.email + ')' if technical_user.email and technical_user.display_name != technical_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Usuario que brindó apoyo técnico al negocio.</p></div>
     </div>
     </section>
-    <section class="commercial-form-section" aria-labelledby="commercial-lines-heading">
-    <div class="commercial-section-heading"><h2 id="commercial-lines-heading">Productos y servicios</h2><p>Desplaza horizontalmente para comparar columnas en pantallas pequeñas.</p></div>
+    <section class="commercial-form-section" data-step="2 3" aria-labelledby="commercial-lines-heading">
+    <div class="commercial-section-heading"><h2 id="commercial-lines-heading">Productos y servicios</h2><p data-line-help>Desplaza horizontalmente para comparar columnas en pantallas pequeñas.</p></div>
     <div class="commercial-lines-wrap"><table class="commercial-lines-table mobile-scroll-table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Detalle técnico / nota</th><th>Cantidad</th><th>Precio unitario</th><th>Desc. %</th><th>Total</th><th></th></tr></thead><tbody data-items>
       {% for item in items %}<tr data-item><td><select name="item_kind"><option value="producto" {{'selected' if item.kind=='producto' else ''}}>Producto</option><option value="servicio" {{'selected' if item.kind=='servicio' else ''}}>Servicio</option></select></td><td><input name="item_description" value="{{item.description}}" maxlength="500"></td><td class="item-details"><textarea name="item_details" rows="4" maxlength="4000" placeholder="Una especificación por línea">{{item.details}}</textarea></td><td><input type="number" min="0.0001" step="any" name="item_quantity" value="{{item.quantity}}" data-quantity></td><td><input type="text" inputmode="decimal" name="item_unit_price" value="{{format_amount(item.unit_price,commercial.currency)}}" data-price></td><td><input type="number" min="0" max="100" step="0.01" name="item_discount" value="{{item.discount_percent}}" data-discount></td><td class="money" data-line-total>{{format_amount(item.line_total,commercial.currency)}}</td><td><button type="button" class="secondary" data-remove-item>Quitar</button></td></tr>{% endfor %}
       {% if not items %}<tr data-item><td><select name="item_kind"><option value="producto">Producto</option><option value="servicio">Servicio</option></select></td><td><input name="item_description" maxlength="500"></td><td class="item-details"><textarea name="item_details" rows="4" maxlength="4000" placeholder="Una especificación por línea"></textarea></td><td><input type="number" min="0.0001" step="any" name="item_quantity" value="1" data-quantity></td><td><input type="text" inputmode="decimal" name="item_unit_price" value="0" data-price></td><td><input type="number" min="0" max="100" step="0.01" name="item_discount" value="0" data-discount></td><td class="money" data-line-total>0</td><td><button type="button" class="secondary" data-remove-item>Quitar</button></td></tr>{% endif %}
     </tbody></table></div>
     <template data-item-template><tr data-item><td><select name="item_kind"><option value="producto">Producto</option><option value="servicio">Servicio</option></select></td><td><input name="item_description" maxlength="500"></td><td class="item-details"><textarea name="item_details" rows="4" maxlength="4000" placeholder="Una especificación por línea"></textarea></td><td><input type="number" min="0.0001" step="any" name="item_quantity" value="1" data-quantity></td><td><input type="text" inputmode="decimal" name="item_unit_price" value="0" data-price></td><td><input type="number" min="0" max="100" step="0.01" name="item_discount" value="0" data-discount></td><td class="money" data-line-total>0</td><td><button type="button" class="secondary" data-remove-item>Quitar</button></td></tr></template>
     <p><button type="button" class="secondary" data-add-item>+ Agregar línea</button></p>
-      <div class="commercial-total" data-live-totals>Subtotal {{commercial.currency}} {{format_amount(commercial.subtotal, commercial.currency)}} · Descuento {{format_amount(commercial.discount_total, commercial.currency)}} · Total neto {{format_amount(commercial.total, commercial.currency)}}</div>
     </section>
-    <div class="form-actions"><button>Guardar detalle comercial</button><a class="btn secondary" href="{{url_for('quotes.detail',quote_id=q.id)}}">Cancelar</a></div>
+    <section hidden class="commercial-form-section" data-step="5" data-review-url="{{url_for('commercial.review_commercial',quote_id=q.id)}}">
+      <h2>Revisa la propuesta para {{q.d.cliente}}</h2>
+      <div data-review-body></div>
+      {% if allow_preview %}
+      <button type="submit" disabled class="secondary" name="preview" value="pdf" formaction="{{url_for('commercial.review_commercial',quote_id=q.id)}}" formtarget="_blank">Ver borrador PDF en otra pestaña</button>
+      {% else %}<p>El PDF estará disponible cuando se entregue la oferta corregida.</p>{% endif %}
+      <p>{{'Al guardar podrás consultar la nueva versión en la ficha.' if q.is_legacy else 'Al guardar podrás revisar la nueva versión antes de solicitar la aprobación.'}}</p>
+    </section>
+    <div class="offer-footer">
+      <p hidden role="alert" data-offer-error></p>
+      <div class="commercial-total" data-live-totals>Subtotal {{commercial.currency}} {{format_amount(commercial.subtotal, commercial.currency)}} · Descuento {{format_amount(commercial.discount_total, commercial.currency)}} · Total neto {{format_amount(commercial.total, commercial.currency)}}</div>
+    <div class="form-actions">
+      <button hidden type="button" class="secondary" data-prev>Volver</button>
+      <button hidden type="button" data-next>Agregar productos</button>
+      <button type="submit" data-save>Guardar detalle comercial</button><a class="btn secondary" href="{{url_for('quotes.detail',quote_id=q.id)}}">Cancelar</a></div>
+    </div>
   </form>
 </section>
 {% endblock %}
