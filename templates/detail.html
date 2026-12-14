@@ -10,7 +10,7 @@
 <section class="panel quote-record" data-quote-header>
   <div class="quote-record-heading">
     <div class="quote-record-identity">
-      <a class="quote-record-back" href="{{url_for('quotes.index')}}">Solicitudes</a>
+      <a class="quote-record-back" href="{{list_back}}">Volver a solicitudes</a>
       <h1>{{q.number}}</h1>
       <p class="quote-record-client">{{q.d.cliente or 'Cliente sin identificar'}}</p>
       <p class="muted">Creada: {{q.created_at|local_datetime}} | Versión: {{q.version}}{% if me.role=='cotizador' and q.estimator_id==me.id %} | Edición asignada al cotizador{% elif me.role=='admin' %} | Acceso administrativo{% endif %}</p>
@@ -21,7 +21,7 @@
       {% if q.is_overdue %}<span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% endif %}
       {% if q.is_legacy %}<span class="pill workflow">Respaldo del Legado</span>{% elif not is_intake %}<span class="pill workflow">Aprobación: {{q.workflow_status.replace('_',' ')}}</span>{% endif %}
       <p class="muted">
-        Cotizador: <b>{{q.estimator_name or 'Sin asignar'}}</b>
+        Cotizador: <b>{{q.estimator_name or q.estimator_username or 'Sin asignar'}}</b>
         {% if q.estimator_id and assignment.at %}<span class="quote-record-status-detail"><span class="quote-record-status-separator" aria-hidden="true">· </span>{{assignment_label}}: {{assignment.at|local_datetime}}</span>{% endif %}
       </p>
       <p class="muted">
@@ -31,6 +31,77 @@
       </p>
     </div>
   </div>
+  {% set closed = q.d.estado in ['Ganada','Perdida','Anulada'] %}
+  {% set history_only = closed or is_rejected or q.is_legacy or q.request_status == 'entregada' or q.workflow_status == 'enviada' %}
+  {% include 'quote_guide.html' %}
+  {% if not is_draft_request %}
+  <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
+    <div class="record-section-heading"><h2 id="quote-timeline-heading">Avance de cotización</h2><p>Selecciona una etapa para ver fechas y responsables.</p></div>
+    {% set milestone_labels = {
+      'received': 'Solicitud ingresada',
+      'taken': 'Solicitud tomada',
+      'general': 'Datos generales',
+      'detail': 'Detalle de oferta',
+      'review': 'Envío a revisión',
+      'delivered': 'Entrega al vendedor'
+    } %}
+    <ol class="quote-milestones" role="list">
+      {% for milestone in milestones %}
+      <li data-step="{{milestone.key}}" class="quote-milestone{% if milestone.at %} quote-milestone-complete{% endif %}">
+        <button class="quote-milestone-trigger" type="button" aria-labelledby="milestone-label-{{milestone.key}}"
+          aria-describedby="milestone-{{milestone.key}}" aria-expanded="false">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            {% if milestone.key == 'received' %}
+            <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>
+            {% elif milestone.key == 'taken' %}
+            <circle cx="10" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h4m3 4 2 2 4-4"/>
+            {% elif milestone.key == 'general' %}
+            <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2m-2 5h2m3-5h5m-5 5h5"/>
+            {% elif milestone.key == 'detail' %}
+            <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>
+            {% elif milestone.key == 'review' %}
+            <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 5 5M8 10.5l1.5 1.5 3-3"/>
+            {% else %}
+            <path d="m3 10 18-7-7 18-3-8-8-3Zm8 3 5-5"/>
+            {% endif %}
+          </svg>
+        </button>
+        <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
+        <small class="step-note">{% if milestone.at %}<time datetime="{{milestone.at}}">{{milestone.at|local_date}}</time>{% else %}{{'Sin registro' if history_only else milestone.status}}{% endif %}</small>
+        <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
+          {% if milestone.key == 'taken' %}
+          <strong>Asignación actual</strong>
+          {% if q.estimator_id %}
+          <span>Fecha: {% if assignment.at %}<time datetime="{{assignment.at|replace('+00:00','Z')}}">{{assignment.at|local_datetime}}</time>{% else %}Sin registro{% endif %}</span>
+          <span>Cotizador asignado: <b>{{q.estimator_name or q.estimator_username}}</b></span>
+          {% if assignment.action == 'reasignar_solicitud' and assignment.actor %}
+          <span>Asignado por {{assignment.actor}}</span>
+          {% endif %}
+          {% else %}
+          <span>Sin asignar</span>
+          {% endif %}
+          {% else %}
+          <strong>{{milestone.label}}</strong>
+          {% if milestone.at %}
+          <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
+          <span>{{milestone.actor}}</span>
+          {% else %}
+          <span>{{'Sin registro' if history_only else milestone.status}}</span>
+          {% endif %}
+          {% for duration in durations if duration.milestone == milestone.key %}
+          <div class="quote-milestone-duration">
+            <span>{{duration.label}}</span>
+            <b>{{duration.elapsed}}</b>{% if duration.actor %} · {{duration.actor}}{% elif duration.case_only %} · Tiempo del expediente{% endif %}
+          </div>
+          {% endfor %}
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
   {% if can_edit or can_withdraw or can_request_correction or (not is_intake and items) %}<div class="quote-record-actions">
     <div class="item-actions" data-action-group="content" aria-label="Edición de contenido">
       {% if can_edit %}<a class="btn secondary" href="{{url_for('quotes.edit',quote_id=q.id)}}">{{'Editar solicitud' if is_intake else 'Datos generales'}}</a>{% if not is_intake %}<a class="btn" href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Detalle comercial</a>{% endif %}{% endif %}
@@ -89,73 +160,6 @@
   </div>
   {% endif %}
   </div>{% endif %}
-  {% if not is_draft_request %}
-  <section class="quote-timeline" data-quote-timeline aria-labelledby="quote-timeline-heading">
-    <div class="record-section-heading"><h2 id="quote-timeline-heading">Avance de cotización</h2></div>
-    {% set milestone_labels = {
-      'received': 'Solicitud ingresada',
-      'taken': 'Solicitud tomada',
-      'general': 'Datos generales',
-      'detail': 'Detalle de oferta',
-      'review': 'Envío a revisión',
-      'delivered': 'Entrega al vendedor'
-    } %}
-    <ol class="quote-milestones" role="list">
-      {% for milestone in milestones %}
-      <li class="quote-milestone{% if milestone.at %} quote-milestone-complete{% endif %}">
-        <button class="quote-milestone-trigger" type="button" aria-labelledby="milestone-label-{{milestone.key}}"
-          aria-describedby="milestone-{{milestone.key}}" aria-expanded="false">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            {% if milestone.key == 'received' %}
-            <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>
-            {% elif milestone.key == 'taken' %}
-            <circle cx="10" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h4m3 4 2 2 4-4"/>
-            {% elif milestone.key == 'general' %}
-            <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2m-2 5h2m3-5h5m-5 5h5"/>
-            {% elif milestone.key == 'detail' %}
-            <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>
-            {% elif milestone.key == 'review' %}
-            <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 5 5M8 10.5l1.5 1.5 3-3"/>
-            {% else %}
-            <path d="m3 10 18-7-7 18-3-8-8-3Zm8 3 5-5"/>
-            {% endif %}
-          </svg>
-        </button>
-        <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
-        <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
-          {% if milestone.key == 'taken' %}
-          <strong>Asignación actual</strong>
-          {% if q.estimator_id %}
-          <span>Fecha: {% if assignment.at %}<time datetime="{{assignment.at|replace('+00:00','Z')}}">{{assignment.at|local_datetime}}</time>{% else %}Sin registro{% endif %}</span>
-          <span>Cotizador asignado: <b>{{q.estimator_name or q.estimator_username}}</b></span>
-          {% if assignment.action == 'reasignar_solicitud' and assignment.actor %}
-          <span>Asignado por {{assignment.actor}}</span>
-          {% endif %}
-          {% else %}
-          <span>Sin asignar</span>
-          {% endif %}
-          {% else %}
-          <strong>{{milestone.label}}</strong>
-          {% if milestone.at %}
-          <time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_datetime}}</time>
-          <span>{{milestone.actor}}</span>
-          {% else %}
-          <span>{{milestone.status}}</span>
-          {% endif %}
-          {% for duration in durations if duration.milestone == milestone.key %}
-          <div class="quote-milestone-duration">
-            <span>{{duration.label}}</span>
-            <b>{{duration.elapsed}}</b>{% if duration.actor %} · {{duration.actor}}{% elif duration.case_only %} · Tiempo del expediente{% endif %}
-          </div>
-          {% endfor %}
-          {% endif %}
-        </div>
-      </li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
   <section class="record-data-section" aria-labelledby="record-data-heading">
   <div class="record-section-heading"><h2 id="record-data-heading">{{'Revisar solicitud' if is_draft_request else 'Ficha técnica'}}</h2>{% if not is_draft_request %}<p>Resumen de la solicitud, responsables y condiciones comerciales.</p>{% endif %}</div>
   {% if is_intake %}
@@ -185,7 +189,7 @@
 {% set can_deliver_offer = not is_rejected and not q.has_requested_correction and me.role=='cotizador' and q.estimator_id==me.id and q.request_status in ['en_cotizacion','en_correccion'] %}
 {% set can_answer_information = q.request_status=='requiere_informacion' and me.role=='admin' %}
 {% if can_deliver_offer or can_answer_information or deliveries %}
-<section class="panel offer-flow-panel">
+<section class="panel offer-flow-panel" id="offer-deliveries">
   {% if can_deliver_offer or can_answer_information %}
   <div class="record-section-heading"><h2>Flujo de oferta comercial</h2></div>
   {% endif %}
@@ -199,6 +203,7 @@
       <p><button>Entregar oferta al vendedor</button></p>
     </form>
   {% elif can_answer_information %}
+  <p><a href="#comentarios-internos">Consultar los comentarios del cotizador</a></p>
   <p class="muted">El cotizador necesita información adicional. Responde aquí para devolver la solicitud a cotización.</p>
   <form method="post" action="{{url_for('commercial.request_workflow',quote_id=q.id)}}">
     <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="resume">
@@ -216,7 +221,7 @@
 
 {% if not is_intake %}
 <section class="panel">
-  <div class="toolbar"><h2>Productos y servicios</h2><b>{{commercial.currency}}</b></div>
+  <div class="toolbar"><h2 id="offer-items">Productos y servicios</h2><b>{{commercial.currency}}</b></div>
   <p class="mobile-scroll-hint">Desplaza horizontalmente para comparar columnas.</p>
   <div class="scroll"><table class="commercial-lines-table mobile-scroll-table"><thead><tr><th>#</th><th>Tipo</th><th>Descripción y detalle</th><th class="money">Cantidad</th><th class="money">Precio unitario</th><th class="money">Desc.</th><th class="money">Total</th></tr></thead><tbody>
   {% for item in items %}<tr><td>{{item.position}}</td><td>{{item.kind}}</td><td><strong>{{item.description}}</strong>{% if item.details %}<div class="item-detail-text">{% for line in item.details.splitlines() if line.strip() %}• {{line.strip()}}<br>{% endfor %}</div>{% endif %}</td><td class="money">{{item.quantity}}</td><td class="money">{{format_amount(item.unit_price,commercial.currency)}}</td><td class="money">{{item.discount_percent}}%</td><td class="money">{{format_amount(item.line_total,commercial.currency)}}</td></tr>{% else %}<tr><td colspan="7"><div class="empty-state"><strong>Sin productos o servicios</strong><p>{{'Abre Detalle comercial para agregar las líneas de la oferta.' if can_edit else 'La versión actual todavía no contiene líneas comerciales.'}}</p>{% if can_edit %}<a href="{{url_for('commercial.commercial_form',quote_id=q.id)}}">Abrir Detalle comercial</a>{% endif %}</div></td></tr>{% endfor %}
@@ -272,7 +277,7 @@
   </div>
 </section>
 
-<section class="panel">
+<section class="panel" id="quote-history">
   <h2>Actividad reciente</h2>
   {% macro activity(event) %}<article class="activity"><div class="activity-time">{{event.at|local_datetime}}</div><div class="activity-content"><b>{{event.username or 'Sistema'}}</b> {{event.summary|lower}}{% if event.changes %}<details><summary>Ver detalles{% if event.change_count > 1 %} ({{event.change_count}} cambios){% endif %}</summary><ul class="changes">{% for change in event.changes %}<li><b>{{change.label}}:</b> <span class="value-old">{{change.before or '—'}}</span> → <span class="value-new">{{change.after or '—'}}</span></li>{% endfor %}</ul></details>{% endif %}</div></article>{% endmacro %}
   <div class="activity-list" data-activity-timeline>{% for event in audit_events[:5] %}{{activity(event)}}{% else %}<p class="muted">Sin actividad registrada.</p>{% endfor %}</div>

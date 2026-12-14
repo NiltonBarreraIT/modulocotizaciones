@@ -1,0 +1,63 @@
+{% set admin = me.role == 'admin' %}
+{% set assigned = me.role == 'cotizador' and me.id == q.estimator_id %}
+{% set seller = q.d.vendedor or q.owner_name %}
+{% set estimator = q.estimator_name or q.estimator_username or 'Equipo de cotizaciones' %}
+{% set approvals = url_for('dashboard.approvals', _anchor='offer-' ~ q.id) %}
+{% set commercial_url = url_for('commercial.commercial_form', quote_id=q.id) %}
+{% macro guide(title, message, owner='', label='', link='', stage='') %}
+<section class="quote-guide" aria-labelledby="guide-title" data-stage="{{stage}}">
+  <div>
+    <h2 id="guide-title">{{title}}</h2>
+    <p>{{message}}</p>
+    {% if owner %}<p class="guide-owner">Responsable <strong>{{owner}}</strong></p>{% endif %}
+  </div>
+  <div class="guide-links">
+    {% if link %}<a class="btn" href="{{link}}">{{label}}</a>{% endif %}
+    <a href="#quote-history">Ver historial</a>
+  </div>
+</section>
+{% endmacro %}
+
+{% if is_rejected %}
+  {{guide('Oferta rechazada', 'La revisión terminó. Consulta el motivo en los comentarios.', label='Ver comentarios', link='#comentarios-internos')}}
+{% elif is_draft_request %}
+  {{guide('Borrador sin enviar', 'Revisa el cliente, el contacto y el pedido. Cuando estén correctos, confirma el envío.', q.owner_name, 'Revisar datos', '#record-data-heading')}}
+{% elif closed %}
+  {{guide('Cotización ' ~ q.d.estado|lower, 'El resultado comercial ya está registrado. Puedes consultar los cambios en el historial.')}}
+{% elif q.is_legacy %}
+  {% if can_manage_commercial_status %}
+    {{guide('Seguimiento comercial', 'Si el cliente ya respondió, registra el resultado de esta oferta.', seller, 'Registrar resultado', '#commercial-status')}}
+  {% else %}
+    {{guide('Cotización histórica', 'Consulta los datos disponibles de esta cotización importada.', label='Ver datos', link='#record-data-heading')}}
+  {% endif %}
+{% elif q.workflow_status == 'en_revision' %}
+  {{guide('Oferta en revisión', 'Comprueba los precios y las condiciones antes de decidir.' if admin else 'El equipo comercial revisará la propuesta. Por ahora puedes esperar.', 'Gerencia comercial', 'Evaluar oferta', approvals if admin else '', 'review')}}
+{% elif q.workflow_status == 'aprobada' and q.approved_version == q.version %}
+  {{guide('Oferta aprobada', 'Revisa la versión aprobada antes de enviarla al vendedor.' if admin or assigned else 'Falta que el equipo envíe la oferta al vendedor.', estimator if q.estimator_id else 'Gerencia comercial', 'Revisar envío', approvals if admin or assigned else '', 'delivered')}}
+{% elif q.request_status == 'entregada' or q.workflow_status == 'enviada' %}
+  {% if items and can_download_offer_pdf %}
+    {{guide('Oferta entregada al vendedor', 'Revisa la propuesta antes de compartirla con el cliente.' if me.role == 'usuario' else 'El vendedor puede revisar la propuesta y continuar el seguimiento.', seller, 'Descargar propuesta', url_for('commercial.quote_pdf',quote_id=q.id), 'delivered')}}
+  {% elif deliveries %}
+    {{guide('Oferta entregada al vendedor', 'La propuesta está disponible en los archivos de entrega.', seller, 'Ver archivos entregados', '#offer-deliveries', 'delivered')}}
+  {% else %}
+    {{guide('Oferta entregada al vendedor', 'Consulta la información de la entrega en el historial.', seller, stage='delivered')}}
+  {% endif %}
+{% elif q.request_status == 'requiere_informacion' %}
+  {{guide('Falta información', 'Lee la consulta en los comentarios y responde para que el cotizador pueda continuar.' if admin else 'Administración debe responder al cotizador. Por ahora puedes esperar.', 'Administración', 'Preparar respuesta' if admin else 'Ver comentarios', '#information-response' if admin else '#comentarios-internos')}}
+{% elif is_pending_request %}
+  {% if admin %}
+    {{guide('Pendiente de asignación', 'Elige quién preparará esta cotización y confirma la asignación.', 'Administración', 'Elegir cotizador', '#estimator_id', 'taken')}}
+  {% elif me.role == 'cotizador' and not q.estimator_id %}
+    {{guide('Solicitud disponible', 'Revisa el pedido antes de tomar la solicitud.', label='Ver pedido', link='#record-data-heading', stage='taken')}}
+  {% else %}
+    {{guide('Solicitud recibida', 'El equipo asignará un cotizador. Por ahora no necesitas hacer nada.', 'Equipo de cotizaciones', stage='taken')}}
+  {% endif %}
+{% elif q.request_status == 'en_correccion' %}
+  {{guide('Corrección solicitada', 'Revisa los cambios solicitados en los comentarios antes de ajustar la oferta.' if can_edit else 'El equipo debe ajustar la oferta antes de volver a entregarla.', estimator, 'Ver cambios solicitados', '#comentarios-internos', 'detail')}}
+{% elif can_request_approval and items %}
+  {{guide('Oferta en preparación', 'Comprueba los productos, las cantidades y los precios antes de pedir la aprobación.', estimator, 'Revisar productos', '#offer-items', 'detail')}}
+{% elif can_edit %}
+  {{guide('Oferta en preparación', 'Agrega los productos o servicios y sus precios para preparar la propuesta.', estimator, 'Preparar oferta', commercial_url, 'detail')}}
+{% else %}
+  {{guide('Solicitud en preparación', 'El equipo está preparando la cotización. Por ahora no necesitas hacer nada.', estimator, stage='detail')}}
+{% endif %}

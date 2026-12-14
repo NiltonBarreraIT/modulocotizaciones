@@ -8,9 +8,9 @@
   </div>
   <form method="get" class="quote-filter-form">
     <div class="filter-search-row">
-      <div><label for="q">Buscar solicitudes</label><input id="q" name="q" placeholder="Número, cliente o descripción" value="{{filters.q}}"></div>
-      <button class="secondary filter-toggle" type="button" data-filter-toggle aria-controls="secondary-filters" aria-expanded="false">Filtros{% if active_filter_chips %} ({{active_filter_chips|length}}){% endif %}</button>
-      <button>Buscar</button>
+      <div><label for="q">Buscar solicitudes</label><input id="q" name="q" type="search" list="client-matches" autocomplete="off" data-clients="{{url_for('quotes.list_client_names')}}" placeholder="Cliente, RUT, número o descripción" value="{{filters.q}}"><datalist id="client-matches"></datalist></div>
+      <button class="secondary filter-toggle" type="button" data-filter-toggle aria-controls="secondary-filters" aria-expanded="false">Más filtros</button>
+      <button name="vista" value="{{filters.vista}}">Buscar</button>
     </div>
     <div id="secondary-filters" class="filter-panel" data-filter-panel>
       <div><label for="origen">Origen</label><select id="origen" name="origen"><option value="">Todos</option><option value="legado" {{'selected' if filters.origen=='legado' else ''}}>Legado</option></select></div>
@@ -21,15 +21,34 @@
       <div><label for="estado-filter">Estado comercial</label><select id="estado-filter" name="estado"><option value="">Todos</option>{% for status in statuses %}<option value="{{status}}" {{'selected' if filters.estado==status else ''}}>{{status}}</option>{% endfor %}</select></div>
       <div><label for="timing">Situación</label><select id="timing" name="timing"><option value="">Todas</option><option value="atrasadas" {{'selected' if filters.timing=='atrasadas' else ''}}>Atrasadas</option></select></div>
       <fieldset class="date-filter-group"><legend>Fecha de solicitud</legend><div class="date-filter-inputs"><div><label for="desde">Desde</label><input id="desde" type="date" name="desde" value="{{filters.desde}}"></div><div><label for="hasta">Hasta</label><input id="hasta" type="date" name="hasta" value="{{filters.hasta}}"></div></div></fieldset>
-      <div class="filter-actions"><button>Aplicar filtros</button><a class="btn secondary" href="{{url_for('quotes.index')}}">Limpiar filtros</a></div>
+      <div class="filter-actions"><button name="vista" value="{{filters.vista}}">Aplicar filtros</button><a class="btn secondary" href="{{url_for('quotes.index')}}">Limpiar filtros</a></div>
+    </div>
+    <div class="list-views" role="group" aria-label="Vistas de solicitudes">
+      {% for value, label in list_views.items() %}
+      <button name="vista" value="{{value}}" aria-pressed="{{'true' if filters.vista == value else 'false'}}">{{label}}</button>
+      {% endfor %}
     </div>
   </form>
   {% if active_filter_chips %}<div class="filter-chips" aria-label="Filtros activos">{% for chip in active_filter_chips %}<a class="filter-chip" href="{{chip.remove_url}}" title="Quitar {{chip.label}}"><span>{{chip.label}}: {{chip.value}}</span><span aria-hidden="true">×</span></a>{% endfor %}<a href="{{url_for('quotes.index')}}">Limpiar filtros</a></div>{% endif %}
 </section>
-<section class="panel scroll">
-  <table>
+<section class="panel scroll request-results">
+  {% if quotes %}
+  <div class="toolbar">
+    <p>Selecciona el número para abrir la solicitud.</p>
+    <button hidden type="button" class="secondary" data-columns aria-controls="request-table" aria-expanded="false">Mostrar todas las columnas</button>
+  </div>
+  {% endif %}
+  <table id="request-table">
     <thead><tr><th>N°</th><th>Fecha de solicitud</th><th>Tipo de cotización</th><th>Cliente</th><th>Requerimiento</th><th>Vendedor</th><th>Cotizador</th><th>Estado solicitud</th><th>Estado comercial</th><th>Plazo / cumplimiento</th><th>Acciones</th></tr></thead>
-    <tbody>{% for q in quotes %}<tr class="quote-row {{'is-critical' if q.is_overdue else ''}}"><td><a href="{{url_for('quotes.detail',quote_id=q.id)}}"><b>{{q.number}}</b></a></td><td>{{(q.d.solicitud or q.d.fecha)|local_date if q.d.solicitud or q.d.fecha else '—'}}</td><td class="quote-list-type">{{q.d.tipo_cotizacion or '—'}}</td><td>{{q.d.cliente}}</td><td>{{q.d.descripcion[:90]}}</td><td>{{q.d.vendedor}}</td><td class="quote-list-estimator">{{q.estimator_name or 'Sin asignar'}}</td><td><span class="pill workflow">{{q.request_status_label}}</span></td><td class="quote-list-commercial-status"><span class="pill {{'open' if q.d.estado=='Ganada' else 'lock' if q.d.estado=='Perdida' else 'workflow'}}">{{q.d.estado or 'Sin estado'}}</span></td><td class="quote-list-age">
+    <tbody>{% for q in quotes %}<tr class="quote-row {{'is-critical' if q.is_overdue else ''}}"><td><a href="{{url_for('quotes.detail',quote_id=q.id, **list_context)}}"><b>{{q.number}}</b></a>{% if q.needs_attention %}<small class="needs-action">
+        {% if q.request_status == 'borrador_solicitud' %}Revisar borrador
+        {% elif me.role == 'usuario' %}Revisar seguimiento
+        {% elif q.workflow_status == 'en_revision' %}Revisar oferta
+        {% elif q.workflow_status == 'aprobada' %}Revisar envío
+        {% elif me.role == 'cotizador' %}Continuar cotización
+        {% elif q.request_status == 'requiere_informacion' %}Responder consulta
+        {% else %}Asignar cotizador{% endif %}
+      </small>{% endif %}</td><td>{{(q.d.solicitud or q.d.fecha)|local_date if q.d.solicitud or q.d.fecha else '—'}}</td><td class="quote-list-type">{{q.d.tipo_cotizacion or '—'}}</td><td>{{q.d.cliente}}</td><td>{{q.d.descripcion[:90]}}</td><td>{{q.d.vendedor}}</td><td class="quote-list-estimator">{{q.estimator_name or 'Sin asignar'}}</td><td><span class="pill workflow">{{q.request_status_label}}</span></td><td class="quote-list-commercial-status"><span class="pill {{'open' if q.d.estado=='Ganada' else 'lock' if q.d.estado=='Perdida' else 'workflow'}}">{{q.d.estado or 'Sin estado'}}</span></td><td class="quote-list-age">
       {% set delivery = q.delivery_compliance %}
       {% if delivery %}
       <span>
@@ -52,7 +71,7 @@
         {% endif %}
       </span>
       {% else %}
-      <span><b>{{q.age_label}}</b>{% if q.is_overdue %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% elif q.target_date %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Límite {{q.target_date|local_date}}</span>{% elif q.target_at %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Tomar antes de {{q.target_at|local_datetime}}</span>{% endif %}</span>
+      <span><b>{{q.age_label}}</b>{% if q.is_overdue %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="pill overdue" title="{{q.overdue_reason}}">Atrasada</span>{% elif q.target_date %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">{{'Vence hoy' if q.days_left == 0 else 'Vence mañana' if q.days_left == 1 else 'Límite ' ~ (q.target_date|local_date)}}</span>{% elif q.target_at %}<br class="quote-list-age-break"><span class="quote-list-age-separator" aria-hidden="true"> · </span><span class="muted">Tomar antes de {{q.target_at|local_datetime}}</span>{% endif %}</span>
       {% endif %}
     </td><td>
       {% set can_continue = me.role == 'cotizador' and q.request_status in ['en_cotizacion', 'en_correccion'] and can_edit(q, me) %}
@@ -71,12 +90,12 @@
       {% else %}
       <button type="button" class="secondary quote-list-menu-trigger" popovertarget="quote-actions-{{ q.id }}" aria-label="Acciones para {{ q.number }}">Acciones <span aria-hidden="true">▾</span></button>
       <div id="quote-actions-{{ q.id }}" class="user-actions-popover" popover>
-        <a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id) }}" aria-label="Ver cotización {{ q.number }}">Ver cotización</a>
+        <a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, **list_context) }}" aria-label="Ver cotización {{ q.number }}">Ver cotización</a>
         {% if can_continue %}<a class="btn secondary" href="{{ url_for('commercial.commercial_form', quote_id=q.id) }}">{{ 'Continuar corrección' if q.request_status == 'en_correccion' else 'Continuar cotización' }}</a>{% endif %}
         {% if can_review or can_send %}<a class="btn secondary" href="{{ url_for('dashboard.approvals', _anchor='offer-' ~ q.id) }}">{{ 'Revisar oferta' if can_review else 'Enviar al vendedor' }}</a>{% endif %}
-        {% if can_assign %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='gestion-expediente') }}">{{ 'Reasignar cotizador' if q.estimator_id else 'Asignar cotizador' }}</a>{% endif %}
-        {% if can_reply %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='information-response') }}">Responder al cotizador</a>{% endif %}
-        {% if can_update_status %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='commercial-status') }}">Actualizar estado comercial</a>{% endif %}
+        {% if can_assign %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='gestion-expediente', **list_context) }}">{{ 'Reasignar cotizador' if q.estimator_id else 'Asignar cotizador' }}</a>{% endif %}
+        {% if can_reply %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='information-response', **list_context) }}">Responder al cotizador</a>{% endif %}
+        {% if can_update_status %}<a class="btn secondary" href="{{ url_for('quotes.detail', quote_id=q.id, _anchor='commercial-status', **list_context) }}">Actualizar estado comercial</a>{% endif %}
         {% if can_download %}<a class="btn secondary" href="{{ url_for('commercial.quote_pdf', quote_id=q.id) }}">Descargar PDF</a>{% endif %}
         {% if can_correct %}{{ correction_trigger(q) }}{% endif %}
       </div>

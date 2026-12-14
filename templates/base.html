@@ -14,6 +14,13 @@
   {% if request.endpoint == 'dashboard.dashboard' %}
   <link rel="stylesheet" href="{{url_for('static',filename='home-tasks.css')}}">
   {% endif %}
+  {% if request.endpoint == 'quotes.index' %}
+  <link rel="stylesheet" href="{{url_for('static',filename='request-list.css')}}">
+  <script src="{{url_for('static',filename='request-list.js')}}" defer></script>
+  {% endif %}
+  {% if request.endpoint == 'quotes.detail' %}
+  <link rel="stylesheet" href="{{url_for('static',filename='quote-guide.css')}}">
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>

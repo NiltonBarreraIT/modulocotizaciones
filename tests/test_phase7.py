@@ -373,6 +373,117 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertNotIn("Revisar oferta", tasks(estimator))
         self.assertNotIn("Revisar oferta", tasks(seller))
 
+    def test_list_search_by_rut_and_visible_client_names(self):
+        seller, csrf = self.login("vendedor")
+        admin, _ = self.login("admin")
+        with self.app.app_context():
+            today = local_today().isoformat()
+        visible = self.create_request(seller, csrf, "Minera Norte", today)
+        private = self.create_request(seller, csrf, "Minera Sur", today)
+        with self.app.app_context(), connection() as db:
+            client_id = db.execute(
+                """INSERT INTO clients(name,tax_id,created_at,updated_at)
+                VALUES(?,?,?,?)""",
+                ("Minera Norte", "76.123.456-K", iso(), iso()),
+            ).lastrowid
+            db.execute("UPDATE quotes SET client_id=? WHERE id=?", (client_id, visible))
+            db.execute(
+                "UPDATE quotes SET request_status='borrador_solicitud' WHERE id=?",
+                (private,),
+            )
+            self.addCleanup(self.remove_search_client, client_id)
+        for rut in ("76.123.456-K", "76123456k", "76123456-K"):
+            page = admin.get("/", query_string={"q": rut}).get_data(as_text=True)
+            self.assertIn("Minera Norte", page)
+        names = "/solicitudes/clientes?q=minera"
+        self.assertEqual(admin.get(names).get_json(), ["Minera Norte"])
+        self.assertEqual(seller.get(names).get_json(), ["Minera Norte", "Minera Sur"])
+        self.assertEqual(seller.get("/solicitudes/clientes?q=m").get_json(), [])
+
+    def remove_search_client(self, client_id):
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET client_id=NULL WHERE client_id=?", (client_id,)
+            )
+            db.execute("DELETE FROM clients WHERE id=?", (client_id,))
+
+    def test_list_attention_and_return_link(self):
+        seller, csrf = self.login("vendedor")
+        estimator, _ = self.login("jean")
+        admin, _ = self.login("admin")
+        with self.app.app_context():
+            today = local_today().isoformat()
+        active = self.create_request(seller, csrf, "Trabajo asignado", today)
+        self.create_request(seller, csrf, "Trabajo disponible", today)
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                """UPDATE quotes SET request_status='en_cotizacion',
+                estimator_id=? WHERE id=?""",
+                (self.estimator_id, active),
+            )
+
+        def results(client):
+            page = client.get("/?vista=atencion&q=Trabajo").get_data(as_text=True)
+            return page.split('id="request-table"', 1)[1]
+
+        self.assertIn("Trabajo disponible", results(admin))
+        self.assertNotIn("Trabajo asignado", results(admin))
+        self.assertIn("Trabajo asignado", results(estimator))
+        self.assertNotIn("Trabajo disponible", results(estimator))
+        self.assertIn("Sin coincidencias", results(seller))
+        detail = estimator.get(
+            f"/quote/{active}?vista=atencion&q=Trabajo&page=2"
+        ).get_data(as_text=True)
+        self.assertIn('href="/?q=Trabajo&vista=atencion&page=2"', unescape(detail))
+        self.assertEqual(admin.get("/?vista=desconocida").status_code, 400)
+
+    def test_quote_guide_follows_assignment_and_permissions(self):
+        seller, csrf = self.login("vendedor")
+        estimator, _ = self.login("jean")
+        admin, _ = self.login("admin")
+        with self.app.app_context():
+            today = local_today().isoformat()
+        quote_id = self.create_request(seller, csrf, "Proyecto Sur", today)
+        url = f"/quote/{quote_id}"
+
+        def guide(client):
+            page = client.get(url).get_data(as_text=True)
+            self.assertIn('id="quote-history"', page)
+            return page.split('class="quote-guide"', 1)[1].split("</section>", 1)[0]
+
+        self.assertIn("Solicitud recibida", guide(seller))
+        self.assertIn('href="#estimator_id"', guide(admin))
+        self.assertNotIn('href="#estimator_id"', guide(estimator))
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                """UPDATE quotes SET request_status='en_cotizacion',
+                estimator_id=? WHERE id=?""",
+                (self.estimator_id, quote_id),
+            )
+        self.assertIn("<strong>jean</strong>", guide(seller))
+        self.assertIn("Preparar oferta", guide(estimator))
+        self.assertNotIn("Preparar oferta", guide(seller))
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET request_status='requiere_informacion' WHERE id=?",
+                (quote_id,),
+            )
+        self.assertIn('href="#information-response"', guide(admin))
+        self.assertNotIn('href="#information-response"', guide(seller))
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                """UPDATE quotes SET request_status='en_correccion' WHERE id=?""",
+                (quote_id,),
+            )
+        self.assertIn("Corrección solicitada", guide(estimator))
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET workflow_status='en_revision' WHERE id=?",
+                (quote_id,),
+            )
+        self.assertIn(f"/approvals#offer-{quote_id}", guide(admin))
+        self.assertNotIn("/approvals", guide(estimator))
+
     def test_dashboard_is_the_home_after_login(self):
         client = self.app.test_client()
         client.get("/login")

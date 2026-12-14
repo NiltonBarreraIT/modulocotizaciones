@@ -542,8 +542,8 @@ def get_quote(quote_id):
             f"""SELECT quotes.*,{CORRECTION_EXISTS_SQL} AS has_requested_correction,
             estimator.username AS estimator_username,
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
-                estimator.last_name), ''), estimator.email, estimator.username)
-                AS estimator_name,
+                estimator.last_name), ''), NULLIF(trim(estimator.email), ''),
+                estimator.username) AS estimator_name,
             COALESCE(NULLIF(trim(owner.first_name || ' ' || owner.last_name), ''),
                 owner.username) AS owner_name,
             COALESCE(NULLIF(owner.email, ''), owner.username) AS owner_email,
@@ -1048,11 +1048,95 @@ def _validated_due_date(value, request_date=""):
     return value
 
 
+LIST_VIEWS = {
+    "": "Todas",
+    "atencion": "Requieren mi atención",
+    "proceso": "En proceso",
+    "entregadas": "Entregadas",
+}
+LIST_KEYS = (
+    "q",
+    "cliente",
+    "vendedor",
+    "cotizador",
+    "estado",
+    "request_status",
+    "timing",
+    "desde",
+    "hasta",
+    "origen",
+    "vista",
+    "page",
+)
+
+
+def _list_scope(user):
+    conditions = ["(request_status!='borrador_solicitud' OR owner_id=?)"]
+    parameters = [user["id"]]
+    if user["role"] == "usuario":
+        seller_condition, seller_parameters = seller_scope_sql(user)
+        conditions.append(seller_condition)
+        parameters.extend(seller_parameters)
+    return conditions, parameters
+
+
+def _attention_sql(user):
+    # Only actions the current profile can perform, within the visible list.
+    send = "(workflow_status='aprobada' AND approved_version=version)"
+    if user["role"] == "admin":
+        action = (
+            f"workflow_status='en_revision' OR {send} OR "
+            "(workflow_status='borrador' AND request_status IN "
+            "('pendiente_asignacion','requiere_informacion'))"
+        )
+        params = []
+    elif user["role"] == "cotizador":
+        action = (
+            f"estimator_id=? AND ({send} OR (workflow_status='borrador' "
+            "AND request_status IN ('en_cotizacion','en_correccion') "
+            "AND (number NOT LIKE ? OR json_extract(data,'$.estado')='Activa')))"
+        )
+        params = [user["id"], LEGACY_NUMBER_PREFIX + "%"]
+    else:
+        action = (
+            "COALESCE(json_extract(data,'$.estado'),'') IN ('','Activa') AND "
+            "((number LIKE ? AND json_extract(data,'$.estado')='Activa') OR "
+            "(number NOT LIKE ? AND (request_status='entregada' OR "
+            "workflow_status IN ('aprobada','enviada'))))"
+        )
+        params = [LEGACY_NUMBER_PREFIX + "%"] * 2
+    return (
+        "(workflow_status!='rechazada' AND "
+        "COALESCE(json_extract(data,'$.estado'),'')!='Anulada' AND "
+        f"(request_status='borrador_solicitud' OR ({action})))",
+        params,
+    )
+
+
+@bp.get("/solicitudes/clientes")
+@login_required
+def list_client_names():
+    term = request.args.get("q", "").strip()
+    if len(term) < 2:
+        return []
+    conditions, params = _list_scope(current_user())
+    conditions.append("lower(json_extract(data,'$.cliente')) LIKE lower(?)")
+    params.append(f"%{term}%")
+    with connection() as database:
+        matches = database.execute(
+            "SELECT DISTINCT json_extract(data,'$.cliente') AS name FROM quotes "
+            "WHERE " + " AND ".join(conditions) + " ORDER BY name LIMIT 10",
+            params,
+        ).fetchall()
+    return [row["name"] for row in matches]
+
+
 @bp.route("/")
 @login_required
 def index():
     user = current_user()
     filters = {
+        "vista": request.args.get("vista", ""),
         "origen": request.args.get("origen", "").strip(),
         "q": request.args.get("q", "").strip(),
         "cliente": request.args.get("cliente", "").strip(),
@@ -1080,23 +1164,41 @@ def index():
     except ValueError:
         abort(400, "Página inválida")
 
-    conditions = ["(request_status!='borrador_solicitud' OR owner_id=?)"]
-    parameters = [user["id"]]
-    if user["role"] == "usuario":
-        seller_condition, seller_parameters = seller_scope_sql(user)
-        conditions.append(seller_condition)
-        parameters.extend(seller_parameters)
+    conditions, parameters = _list_scope(user)
+    attention, attention_params = _attention_sql(user)
+    view = filters["vista"]
+    if view not in LIST_VIEWS:
+        abort(400, "Vista de solicitudes inválida")
+    if view == "atencion":
+        conditions.append(attention)
+        parameters.extend(attention_params)
+    elif view == "proceso":
+        conditions.append(
+            "request_status IN ('pendiente_asignacion','en_cotizacion',"
+            "'requiere_informacion','en_correccion') AND workflow_status!='rechazada'"
+            " AND COALESCE(json_extract(data,'$.estado'),'')!='Anulada'"
+        )
+    elif view == "entregadas":
+        conditions.append("request_status='entregada'")
     if filters["origen"] == "legado":
         conditions.append("number LIKE ?")
         parameters.append(LEGACY_NUMBER_PREFIX + "%")
     if filters["q"]:
         pattern = f"%{filters['q'].lower()}%"
-        conditions.append(
-            "(lower(number) LIKE ? OR "
-            "lower(COALESCE(json_extract(data,'$.cliente'),'')) LIKE ? OR "
-            "lower(COALESCE(json_extract(data,'$.descripcion'),'')) LIKE ?)"
-        )
-        parameters.extend([pattern, pattern, pattern])
+        matches = [
+            "lower(number) LIKE ?",
+            "lower(COALESCE(json_extract(data,'$.cliente'),'')) LIKE lower(?)",
+            "lower(COALESCE(json_extract(data,'$.descripcion'),'')) LIKE lower(?)",
+        ]
+        parameters.extend([pattern, f"%{filters['q']}%", f"%{filters['q']}%"])
+        rut = re.sub(r"[.\s-]", "", filters["q"].lower())
+        if re.fullmatch(r"[0-9]{5,8}[0-9k]?", rut):
+            matches.append(
+                "client_id IN (SELECT id FROM clients WHERE "
+                "lower(replace(replace(replace(tax_id,'.',''),'-',''),' ','')) LIKE ?)"
+            )
+            parameters.append(f"%{rut}%")
+        conditions.append("(" + " OR ".join(matches) + ")")
     for key in ("cliente", "vendedor"):
         if filters[key]:
             conditions.append(
@@ -1134,7 +1236,8 @@ def index():
         total_pages = max(1, (total + page_size - 1) // page_size)
         page = min(page, total_pages)
         raw_quotes = database.execute(
-            f"""SELECT quotes.*,{CORRECTION_EXISTS_SQL} AS has_requested_correction,
+            f"""SELECT quotes.*, {attention} AS needs_attention,
+            {CORRECTION_EXISTS_SQL} AS has_requested_correction,
             EXISTS (SELECT 1 FROM quote_items WHERE quote_items.quote_id=quotes.id)
                 AS has_offer_items,
             (SELECT delivered_at FROM quote_deliveries
@@ -1163,11 +1266,12 @@ def index():
                 AS estimator_name FROM quotes"""
             + where
             + " ORDER BY id DESC LIMIT ? OFFSET ?",
-            [*parameters, page_size, (page - 1) * page_size],
+            [*attention_params, *parameters, page_size, (page - 1) * page_size],
         ).fetchall()
 
     active_filters = {key: value for key, value in filters.items() if value}
     filter_labels = {
+        "vista": "Vista",
         "origen": "Origen",
         "q": "Búsqueda",
         "cliente": "Cliente",
@@ -1180,6 +1284,7 @@ def index():
         "hasta": "Hasta",
     }
     filter_display_values = {
+        "vista": LIST_VIEWS[view],
         "origen": "Legado",
         "request_status": REQUEST_STATUS_LABELS.get(filters["request_status"], ""),
         "timing": "Atrasadas" if filters["timing"] == "atrasadas" else "",
@@ -1203,11 +1308,16 @@ def index():
         else None
     )
     listed_quotes = [load_quote(row) for row in raw_quotes]
+    today = local_today()
     for quote in listed_quotes:
+        if quote["target_date"]:
+            quote["days_left"] = (quote["target_date"] - today).days
         quote["delivery_compliance"] = delivery_compliance(quote)
     return render_template(
         "index.html",
         quotes=listed_quotes,
+        list_context=active_filters | ({"page": page} if page > 1 else {}),
+        list_views=LIST_VIEWS,
         filters=filters,
         can_edit=editable,
         can_request_correction=can_request_correction,
@@ -1436,6 +1546,10 @@ def detail(quote_id):
     }
     return render_template(
         "detail.html",
+        list_back=url_for(
+            "quotes.index",
+            **{k: request.args[k] for k in LIST_KEYS if request.args.get(k)},
+        ),
         q=load_quote(quote),
         audit_events=build_audit_events(audit_rows),
         milestones=milestones,

@@ -1,0 +1,39 @@
+.quote-guide {
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:18px 22px;margin:0 var(--space-6);background:#edf6fa;
+  border-left:5px solid #006895;color:#07334d;overflow-wrap:anywhere;
+}
+.quote-guide h2 {margin:0;font-size:1.3rem;line-height:1.3}
+.quote-guide p {margin:6px 0 0;max-width:67ch;line-height:1.5}
+.quote-guide .guide-owner {font-size:.95rem;color:#38586a}
+.guide-links {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.guide-links a {display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-weight:650}
+.guide-links a:not(.btn) {text-decoration:underline;text-underline-offset:3px;color:#06597c}
+.guide-links .btn {background:#006895;color:white}
+.guide-links a:focus-visible {outline:3px solid #07334d;outline-offset:3px}
+.quote-record .quote-timeline {padding-bottom:22px}
+.quote-milestone .step-note {font-size:.86rem;color:#4a6372;text-align:center}
+.quote-milestone-complete .step-note {color:#12623f;font-weight:600}
+.quote-milestone-complete .step-note::before {content:"✓ ";font-weight:bold}
+.quote-guide[data-stage=taken] + .quote-timeline [data-step=taken],
+.quote-guide[data-stage=detail] + .quote-timeline [data-step=detail],
+.quote-guide[data-stage=review] + .quote-timeline [data-step=review],
+.quote-guide[data-stage=delivered] + .quote-timeline [data-step=delivered] {
+  .quote-milestone-trigger {outline:3px solid #006895;outline-offset:3px}
+  .quote-milestone-label {color:#005779;font-weight:750}
+}
+#quote-history,#offer-items,#offer-deliveries,.quote-record [id],#information-response,#comentarios-internos {scroll-margin-top:90px}
+#quote-history:target,#offer-deliveries:target,.quote-record :target,#offer-items:target,#information-response:target,#comentarios-internos:target {outline:3px solid #006895;outline-offset:3px}
+#quote-history .activity-time {font-variant-numeric:tabular-nums}
+#quote-history .activity-content {overflow-wrap:anywhere}
+@media(max-width:900px) {
+  .quote-guide {align-items:stretch;flex-direction:column;margin-inline:16px;gap:8px;padding:16px}
+  .quote-guide .guide-links {gap:6px 16px}
+  .quote-record .quote-milestones {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}
+  .quote-record .quote-milestones::before {display:none}
+  .quote-record .quote-milestone-label,.quote-record .step-note {font-size:.8rem}
+  .quote-record .quote-milestone {position:static}
+  .quote-record .quote-milestone .quote-milestone-tooltip:not([hidden]) {
+    position:absolute;top:100%;left:0;right:0;transform:none;width:100%;
+  }
+}
