@@ -24,6 +24,7 @@ QUESTIONS = {
     "due": "¿Para cuándo necesitas la propuesta?",
 }
 LABELS = dict(
+    photo="Foto de referencia",
     client="Cliente",
     opportunity="Oportunidad",
     contact="Contacto",
@@ -115,7 +116,7 @@ def steps(answers, chat):
     fields = ["client", "kind", "due", "opportunity", "contact"]
     if answers.get("contact", {}).get("key") == "nuevo":
         fields.extend(CONTACT_FIELDS)
-    return fields + ["description"]
+    return fields + ["description", "photo"]
 
 
 def manual_value(db, profile, answers, field, value):
@@ -179,13 +180,14 @@ def invalidate(answers, field):
         for k in CONTACT_FIELDS:
             answers.pop(k, None)
     if field == "client":
+        answers.pop("photo", None)
         answers.pop("opportunity", None)
         answers.pop("contact", None)
 
 
 def refresh(db, uid, profile, answers, chat=False):
     for field in steps(answers, chat):
-        if field not in answers:
+        if field == "photo" or field not in answers:
             continue
         try:
             current = answer(
@@ -267,6 +269,10 @@ def register(db, user, token, answers):
         VALUES(?,?,?,?,?,?)""",
         (qid, uid, "crear_solicitud_whatsapp", stamp, None, serialized),
     )
+    if answers.get("photo", {}).get("content"):
+        from .whatsapp_photo import attach
+
+        attach(db, qid, uid, answers["photo"])
     snapshot_quote(db, qid, uid)
     return number
 
@@ -319,6 +325,10 @@ def process(db, user, profile, form, *, chat=False):
                     )
                 ):
                     # Se vuelve a presentar el catálogo sin registrar una respuesta.
+                    pass
+                elif chat and field == "photo" and action == "photo":
+                    answers[field] = form["photo"]
+                elif action == "confirm" and field == "photo":
                     pass
                 elif action == "answer" and field:
                     try:

@@ -18,6 +18,7 @@ class ChatTests(unittest.TestCase):
             dict(
                 TESTING=True,
                 SECRET_KEY="test",
+                UPLOAD_FOLDER=str(Path(tmp.name) / "uploads"),
                 DATABASE_PATH=str(Path(tmp.name) / "chat.db"),
                 ADMIN_PASSWORD="AdminPassword123!",
                 WHATSAPP_VERIFY_TOKEN="verify",
@@ -84,6 +85,8 @@ class ChatTests(unittest.TestCase):
                 }
             ],
         }
+        if isinstance(text, dict):
+            value["messages"][0].update(type="image", image=text)
         data = json.dumps(
             {
                 "object": "whatsapp_business_account",
@@ -141,7 +144,9 @@ class ChatTests(unittest.TestCase):
             WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
         for text in ["1", "1", "Sí", str(kind), "sin fecha", "1", "10 equipos"]:
             result = self.post(text)
-        self.assertIn("CONFIRMAR", result)
+        self.assertIn("SALTAR", result)
+        self.assertIn("SALTAR", self.post("confirmar"))
+        self.assertIn("CONFIRMAR", self.post("saltar"))
         self.assertIn("ITS-SOL-", self.post("confirmar", "final"))
         self.assertIsNone(self.post("confirmar", "final"))
         with connection() as db:
@@ -202,6 +207,7 @@ class ChatTests(unittest.TestCase):
             "0",
             "1",
             "15 notebooks",
+            "saltar",
             "confirmar",
         ]:
             result = self.post(answer)
@@ -246,7 +252,7 @@ class ChatTests(unittest.TestCase):
                 VALUES(1,31,'Ana Test','TI','ana@example.org','','')""")
             kind = db.execute("""SELECT id FROM catalog_entries
                 WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
-        for value in [str(kind), "sin fecha", "1", "10 equipos", "confirmar"]:
+        for value in [str(kind), "sin fecha", "1", "10 equipos", "saltar", "confirmar"]:
             result = self.post(value)
         self.assertIn("registrada", result)
         with connection() as db:
@@ -287,7 +293,8 @@ class ChatTests(unittest.TestCase):
         self.assertIn("correo válido", self.post("mal"))
         self.post("maria@example.org")
         self.assertIn("Requerimiento", self.post("omitir"))
-        result = self.post("5 equipos")
+        self.assertIn("SALTAR", self.post("5 equipos"))
+        result = self.post("saltar")
         self.assertIn("María López", result)
         self.assertIn("Fecha de solicitud", result)
         self.assertIn("Vendedor", result)
@@ -317,3 +324,79 @@ class ChatTests(unittest.TestCase):
         self.assertIn("cancelada", self.post("Cancelar"))
         with connection() as db:
             self.assertFalse(db.execute("SELECT 1 FROM whatsapp_requests").fetchone())
+
+    def photo_step(self):
+        self.seed_portfolios()
+        self.verify(self.uid)
+        with connection() as db:
+            db.execute("""INSERT INTO client_contacts(id,client_id,full_name,
+                position,email,created_at,updated_at)
+                VALUES(1,31,'Ana Test','TI','ana@example.org','','')""")
+            kind = db.execute("""SELECT id FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
+        for msg in (
+            "1",
+            "clinica norte",
+            "si",
+            str(kind),
+            "sin fecha",
+            "1",
+            "10 equipos",
+        ):
+            result = self.post(msg)
+        self.assertIn("foto de referencia", result)
+
+    def send_photo(self):
+        import io
+
+        from PIL import Image
+
+        data = io.BytesIO()
+        Image.new("RGB", (4, 4)).save(data, "JPEG")
+        info = {
+            "url": "https://lookaside.fbsbx.com/whatsapp_business/attachments/",
+            "mime_type": "image/jpeg",
+        }
+        with patch(
+            "cotizaciones.whatsapp_photo.fetch",
+            side_effect=[json.dumps(info).encode(), data.getvalue()],
+        ) as fetch:
+            answer = self.post({"id": "123456"}, "photo")
+            self.assertIn("Foto adjunta", answer)
+            self.assertIn("CONFIRMAR", answer)
+            self.assertIsNone(self.post({"id": "123456"}, "photo"))
+            self.assertEqual(fetch.call_count, 2)
+        return data.getvalue()
+
+    def test_whatsapp_photo_attachment(self):
+        self.photo_step()
+        with patch("cotizaciones.whatsapp_photo.fetch", side_effect=TimeoutError):
+            self.assertIn("SALTAR", self.post({"id": "456"}))
+        data = self.send_photo()
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM quote_attachments").fetchone())
+        result = self.post("confirmar", "save")
+        self.assertIsNone(self.post("confirmar", "save"))
+        with connection() as db:
+            rows = db.execute("""SELECT a.*,q.number FROM quote_attachments a
+                JOIN quotes q ON q.id=a.quote_id""").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertIn(rows[0]["number"], result)
+            self.assertEqual(rows[0]["user_id"], self.uid)
+            file = Path(self.app.config["UPLOAD_FOLDER"]) / rows[0]["stored_name"]
+            self.assertEqual(file.read_bytes(), data)
+
+    def test_cancel_photo(self):
+        self.photo_step()
+        self.send_photo()
+        self.assertIn("cancelada", self.post("cancelar"))
+        self.assertFalse(Path(self.app.config["UPLOAD_FOLDER"]).exists())
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM whatsapp_drafts").fetchone())
+
+    def test_skip_photo(self):
+        self.photo_step()
+        self.assertIn("Sin foto", self.post("SALTAR"))
+        self.assertIn("registrada", self.post("confirmar"))
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM quote_attachments").fetchone())

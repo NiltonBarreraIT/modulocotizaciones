@@ -5,8 +5,10 @@ import hmac
 
 from flask import Blueprint, Response, current_app, request
 
+from .attachments import remove_attachment
 from .db import connection
 from .whatsapp_delivery import accept, deliver
+from .whatsapp_photo import prepare
 
 bp = Blueprint("whatsapp_webhook", __name__)
 
@@ -62,9 +64,15 @@ def receive():
         return "", 400
     with_errors = False
     for mid, message in batch.items():
-        with connection() as db:
-            db.execute("BEGIN IMMEDIATE")
-            accept(db, mid, message)
+        photo = prepare(mid, message)
+        db = None
+        try:
+            with connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                accept(db, mid, message, photo)
+        except Exception:
+            remove_attachment(getattr(db, "pending_photo", None))
+            raise
         if config["WHATSAPP_ACCESS_TOKEN"] and not deliver(mid):
             with_errors = True
     return "", 503 if with_errors else 200

@@ -24,7 +24,7 @@ def cipher():
     )
 
 
-def accept(db, mid, message):
+def accept(db, mid, message, photo=None):
     stamp = int(time.time())
     db.execute(
         "DELETE FROM whatsapp_receipts WHERE received_at<?",
@@ -37,14 +37,18 @@ def accept(db, mid, message):
         (mid, iso()),
     ).rowcount
     db.execute("DELETE FROM whatsapp_chat WHERE expires<=?", (stamp,))
+    db.execute("DELETE FROM whatsapp_drafts WHERE expires<=?", (stamp,))
     if not first or not current_app.config["WHATSAPP_ACCESS_TOKEN"]:
         return
     sender = message.get("from")
     if not isinstance(sender, str) or not re.fullmatch(r"569[0-9]{8}", sender):
         return
-    if message.get("type") != "text" or not isinstance(message.get("text"), dict):
+    if message.get("type") == "image":
+        text = "foto"
+    elif message.get("type") == "text" and isinstance(message.get("text"), dict):
+        text = message["text"].get("body")
+    else:
         return
-    text = message["text"].get("body")
     if not isinstance(text, str) or not text.strip():
         return
     link = wa.sender_link(db, sender)
@@ -52,7 +56,9 @@ def accept(db, mid, message):
         wa.event(db, None, "unknown_sender")
         return
     reply = (
-        incoming(db, link, text.strip())
+        incoming(
+            db, link, text.strip(), image=message.get("type") == "image", photo=photo
+        )
         if len(text) <= 4096
         else "Mensaje demasiado extenso."
     )

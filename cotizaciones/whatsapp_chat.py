@@ -151,6 +151,12 @@ def show_step(state, result, user):
             lines.append("El nuevo contacto se guardará en la ficha del cliente.")
         lines.append("Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR.")
     else:
+        if field == "photo":
+            lines.append("¿Quieres adjuntar una foto de referencia? 📷")
+            lines.append(
+                "Envía la imagen ahora o escribe SALTAR para continuar sin foto."
+            )
+            return "\n".join(lines)
         if field in drafts.CONTACT_FIELDS:
             lines.extend(
                 [drafts.CONTACT_FIELDS[field][1], "Escribe Contactos para volver."]
@@ -203,7 +209,7 @@ def show_step(state, result, user):
     return "\n".join(lines)
 
 
-def draft_turn(db, user, state, text):
+def draft_turn(db, user, state, text, photo=None):
     key = queries.clean(text)
     form = {"action": "start"}
     if "token" in state:
@@ -211,6 +217,15 @@ def draft_turn(db, user, state, text):
         field = state["field"]
         if key == "cancelar":
             form["action"] = "cancel"
+        elif field == "photo":
+            if photo:
+                form.update(action="photo", photo=photo)
+            elif key in ("saltar", "omitir", "sin foto"):
+                form.update(action="photo", photo={"key": "", "label": "Sin foto"})
+            else:
+                return (
+                    "Envía una foto de referencia o escribe SALTAR antes de confirmar."
+                )
         elif not state.get("guided"):
             form.update(action="browse")
         elif field in drafts.CONTACT_FIELDS and key == "contactos":
@@ -302,7 +317,7 @@ def draft_turn(db, user, state, text):
     return show_step(state, result, user)
 
 
-def respond(db, link, text, state):
+def respond(db, link, text, state, photo=None):
     uid = link["user_id"]
     user = db.execute(
         """SELECT id,COALESCE(NULLIF(trim(first_name || ' ' || last_name),''),
@@ -322,7 +337,7 @@ def respond(db, link, text, state):
             return "El borrador venció. Escribe Menú."
         if key in ("menu", "hola", "ayuda"):
             return "Solicitud en curso. Responde al último paso o escribe Cancelar."
-        return draft_turn(db, user, state, text)
+        return draft_turn(db, user, state, text, photo)
     if key in ("hola", "menu", "ayuda", "cancelar", "inicio"):
         state.clear()
         return menu(user, link)
@@ -332,7 +347,7 @@ def respond(db, link, text, state):
             return "Opción no habilitada."
         state.clear()
         state["demo"] = demo
-        return draft_turn(db, user, state, text)
+        return draft_turn(db, user, state, text, photo)
     if not link["can_read"]:
         return menu(user, link)
     if key in ("2", "5", "6"):
@@ -353,7 +368,7 @@ def respond(db, link, text, state):
     return search(db, link, text, state)
 
 
-def incoming(db, link, text):
+def incoming(db, link, text, *, image=False, photo=None):
     uid = link["user_id"]
     if not link["verified_at"]:
         code = wa.issue_in_transaction(db, link["mobile"])
@@ -368,7 +383,12 @@ def incoming(db, link, text):
         (uid, int(time.time())),
     ).fetchone()
     state = json.loads(row[0]) if row else {}
-    result = respond(db, link, text, state)
+    if image:
+        if state.get("field") != "photo":
+            return "No adjunté la imagen. Envíala cuando te pida la foto de referencia."
+        if not photo or photo[:2] != (state["token"], state["revision"]):
+            return "No pude cargar la foto. Reenvía un JPG o PNG o escribe SALTAR."
+    result = respond(db, link, text, state, photo[2] if photo else None)
     db.execute(
         """INSERT INTO whatsapp_chat(user_id,context,expires) VALUES(?,?,?)
         ON CONFLICT(user_id) DO UPDATE SET context=excluded.context,
