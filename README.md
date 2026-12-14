@@ -264,3 +264,13 @@ El PDF incluye cliente, versión, vigencia, moneda, descripción, productos y se
 El sistema ya cubre creación, líneas comerciales, aprobación, versiones, adjuntos y PDF, pero todavía no envía correos ni se conecta con OneDrive, SharePoint, Power Automate, CRM o ERP. Para importar históricos con fórmulas, abrir/guardar primero el Excel original en Excel para garantizar que sus valores almacenados estén calculados.
 
 Mejoras necesarias antes de producción corporativa: autenticación con Microsoft Entra ID y MFA, recuperación autoservicio y una política corporativa completa de contraseñas, limitación de acceso distribuida para despliegues con múltiples servidores, auditoría central inmutable, control de revisiones concurrentes, inspección antivirus de archivos y eliminación de cuentas controlada. Los controles actuales constituyen un prototipo funcional, no un sistema de seguridad empresarial completo.
+
+## Fase 10 · Validación con colaboradores
+
+Abrí la [ficha de observación](docs/validacion.html) desde el disco en Chrome. Usá el mismo equipo, navegador y ruta para toda la ronda. La descarga JSON sirve para análisis externo. La ficha no importa archivos ni sincroniza equipos.
+
+1. Invitá a vendedores y cotizadores, dando prioridad a quienes tienen menos experiencia digital. Pedí su consentimiento. Usá códigos ficticios y evitá registrar información personal.
+2. Ejecutá `python scripts/run_validation_server.py` en un entorno local de prueba. Con el administrador prepará perfiles de prueba, clientes asignados y solicitudes en distintos estados. Usá cada perfil por separado. Los datos del servidor temporal se eliminan al detenerlo. La ficha conserva sus registros aparte.
+3. Leé las consignas de la ficha. Mantené equivalentes la dificultad, los perfiles y los dispositivos entre rondas. Usá «Inicial» para una referencia medida y «Actual» para la versión que se evalúa. Si no hay datos anteriores, medí la versión de hoy como referencia para el siguiente cambio. No atribuyas mejoras a las fases anteriores sin evidencia.
+4. Para soporte, dividí las consultas relacionadas con el flujo por las solicitudes del mismo período y multiplicá por 100. Dejá el campo vacío si falta información o no hubo solicitudes. Con referencia cero no se calcula reducción porcentual.
+5. Revisá los abandonos y las tareas con ayuda por perfil en el archivo descargado. Anotá qué paso generó la dificultad, acordá un cambio y repetí la prueba con casos equivalentes. Interpretá siempre los tiempos junto con los abandonos. Eliminá los registros locales cuando ya no sean necesarios.

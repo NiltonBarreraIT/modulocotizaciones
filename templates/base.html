@@ -21,7 +21,7 @@
   <script src="{{url_for('static',filename='request-list.js')}}" defer></script>
   {% endif %}
   {% if request.endpoint == 'quotes.detail' %}
-  <link rel="stylesheet" href="{{url_for('static',filename='quote-guide.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='quote-guide.css',v='20261214-spacing')}}">
   {% endif %}
   {% if request.endpoint == 'commercial.commercial_form' %}
   <link rel="stylesheet" href="{{url_for('static',filename='commercial-guide.css')}}">
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="{{url_for('static',filename='help.css')}}">
   <script src="{{url_for('static',filename='help.js')}}" defer></script>
   {% endif %}
-  <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css',v='20261214-mobile')}}">
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>

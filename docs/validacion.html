@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ITS · Pruebas de usabilidad</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f7;color:#15324a;font:1rem/1.5 system-ui}
+main{max-width:960px;margin:auto;padding:clamp(12px,4vw,40px)}
+h1,h2,p{margin:0 0 12px}h1{line-height:1.15}
+section,form{background:white;border:1px solid #cbd9df;border-radius:14px;padding:clamp(14px,3vw,28px);margin:18px 0}
+label{display:grid;gap:4px;font-weight:600}
+button,input,select{font:inherit;color:inherit;border:1px solid #839aa9;border-radius:7px;background:white;padding:9px;min-height:46px;min-width:0;width:100%}
+button{cursor:pointer;font-weight:650;width:auto;padding-inline:16px}
+.primary,button:hover{background:#00655e;color:white}
+:focus-visible{outline:3px solid #b05400;outline-offset:3px}
+.grid,fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;align-items:end}
+fieldset{margin:18px 0;padding:12px;border:1px solid #ccdade;border-radius:10px;min-width:0}
+legend,strong{font-weight:750;color:#00655e}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 4px;border-bottom:1px solid #d8e4eb}
+thead{background:#edf7f6}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+@media(max-width:520px){table{font-size:.85rem}th,td{padding:8px 2px}}
+</style>
+<main>
+<strong>ITS · Cotizaciones</strong>
+<h1>Pruebas de usabilidad</h1>
+<p>Ficha para quien observa la prueba. Usá una sola pestaña y datos ficticios. Los registros se guardan en este navegador. Descargá una copia antes de cerrar.</p>
+<details><summary>Cómo dirigir la sesión</summary>
+<p>Pedí permiso y explicá que se evalúa el portal. Prepará un cliente y una cotización de prueba visibles para el perfil. Leé cada consigna sin mostrar las metas. Iniciá el reloj al terminar de leer y detenelo cuando la persona termine o decida abandonar.</p>
+<ol>
+<li>“Pedí una cotización para dos monitores de 24 pulgadas para el cliente de prueba”. Terminá al ver la confirmación. Omití esta tarea si el perfil no puede crear solicitudes.</li>
+<li>“Desde el inicio, buscá y abrí la cotización que figura en esta tarjeta”. Entregá el número de una cotización existente. Terminá al abrir el detalle correcto.</li>
+<li>Mostrá un caso distinto con un paso pendiente conocido. “¿Qué harías ahora para avanzar?”. Terminá cuando identifique la acción correcta.</li>
+</ol>
+<p>Si das una pista, registrá la ayuda. Contá cada dato que debió corregir. Al final preguntá “Del 1 al 5, ¿qué tan satisfecho quedaste con la experiencia?” y “¿Qué te costó más?”.</p>
+</details>
+<form id="session">
+<h2>Nueva sesión</h2>
+<div class="grid">
+<label>Medición<select name="period"><option>Actual</option><option>Inicial</option></select></label>
+<label>Perfil<select name="role"><option>Vendedor</option><option>Cotizador</option><option>Administrador</option><option>Otro</option></select></label>
+<label>Dispositivo<select name="device"><option>Computador</option><option>Celular</option><option>Tablet</option></select></label>
+<label>Experiencia digital<select name="experience"><option>Baja</option><option>Media</option><option>Alta</option></select></label>
+</div>
+<div id="tasks"></div>
+<div class="grid">
+<label>Satisfacción<select required name="rating"><option value="">Elegí una opción</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option value="skip">Sin respuesta</option></select></label>
+<label>Principal dificultad (sin nombres ni datos de clientes)<input name="note" maxlength="180"></label>
+<button class="primary">Guardar sesión</button>
+</div>
+</form>
+<p id="status" role="status"></p>
+<section>
+<h2>Resultados</h2>
+<p id="counts"></p>
+<table><thead><tr><th>Indicador</th><th>Inicial</th><th>Actual</th><th>Meta</th></tr></thead><tbody id="results"></tbody></table>
+<p>Los tiempos son medianas de tareas terminadas. El porcentaje sin ayuda incluye los abandonos en el total. Un guion indica que faltan datos.</p>
+<details><summary>Comparar consultas de soporte</summary>
+<p>Ingresá el total de consultas por cada 100 solicitudes en períodos comparables. Se guarda al salir del campo.</p>
+<div class="grid"><label>Inicial<input type="number" min="0" step="any" id="before"></label><label>Actual<input type="number" min="0" step="any" id="after"></label></div></details>
+<div class="actions"><button id="download">Descargar resultados</button><button id="undo">Eliminar última sesión</button><button id="clearAll">Borrar mediciones</button></div>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const form = el('session');
+const key = 'its-usabilidad-v1';
+let data = {sessions:[],before:'',after:''};
+function warn() {
+  el('status').textContent = 'No se pudo usar el almacenamiento local. Descargá los resultados antes de cerrar.';
+}
+try { data = JSON.parse(localStorage.getItem(key)) || data; } catch { warn(); }
+function save(message) {
+  el('status').textContent = message;
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch { warn(); }
+  render();
+}
+const names = ['Crear solicitud','Encontrar cotización','Identificar próximo paso'];
+let active = null;
+names.forEach((name,i) => {
+  const field = document.createElement('fieldset');
+  field.innerHTML = `<legend>${i+1}. ${name}</legend>
+    <button type="button">Iniciar reloj</button>
+    <label>Segundos<input type="number" min="0.01" step="any" name="time${i}"></label>
+    <label>Resultado<select name="result${i}" required>
+      <option value="">Elegí una opción</option><option>Sin ayuda</option><option>Con ayuda</option>
+      <option>Abandono</option><option>Omitida</option></select></label>
+    <label>Errores de ingreso<input type="number" min="0" name="errors${i}"></label>`;
+  el('tasks').append(field);
+  const button = field.querySelector('button');
+  const time = field.querySelector('input');
+  button.onclick = () => {
+    if (active) {
+      if (active.button !== button) return alert('Detené primero el reloj en uso.');
+      clearInterval(active.timer);
+      active.update();
+      active = null;
+      time.readOnly = false;
+      button.textContent = 'Iniciar reloj';
+      return;
+    }
+    if (time.value && !confirm('¿Reemplazar el tiempo registrado?')) return;
+    const start = performance.now();
+    const update = () => time.value = ((performance.now()-start)/1000).toFixed(2);
+    active = {button,update,timer:setInterval(update,100)};
+    time.readOnly = true;
+    button.textContent = 'Detener reloj';
+  };
+});
+form.onsubmit = event => {
+  event.preventDefault();
+  if (active) return alert('Detené el reloj antes de guardar.');
+  const values = Object.fromEntries(new FormData(form));
+  const tasks = [];
+  for (const [i,name] of names.entries()) {
+    const result = values['result'+i];
+    if (result === 'Omitida') continue;
+    const seconds = values['time'+i], errors = values['errors'+i];
+    if (!seconds || !errors) {
+      alert('Completá el tiempo y los errores de la tarea '+(i+1)+'. Si no hubo errores, ingresá 0.');
+      form.elements[(!seconds?'time':'errors')+i].focus();
+      return;
+    }
+    tasks.push({name,result,seconds:+seconds,errors:+errors});
+  }
+  if (!tasks.length) return alert('Registrá al menos una tarea.');
+  const {period,role,device,experience,rating,note} = values;
+  data.sessions.push({period,role,device,experience,rating,note,tasks});
+  form.reset();
+  save('Sesión guardada. Ya podés iniciar otra prueba.');
+};
+function median(numbers) {
+  numbers.sort((a,b)=>a-b);
+  const mid = numbers.length/2;
+  return numbers.length ? (numbers[Math.floor(mid)]+numbers[Math.ceil(mid)-1])/2 : null;
+}
+function metrics(period,support) {
+  const rows = data.sessions.filter(row=>row.period===period);
+  const tasks = rows.flatMap(row=>row.tasks);
+  const ratings = rows.map(row=>+row.rating).filter(Boolean);
+  const average = list => list.length ? list.reduce((a,b)=>a+b,0)/list.length : null;
+  return [
+    ...names.map(name=>median(tasks.filter(t=>t.name===name && t.result!=='Abandono').map(t=>t.seconds))),
+    average(tasks.map(t=>t.result==='Sin ayuda'?100:0)),
+    average(tasks.map(t=>t.errors)),
+    support===''?null:+support,
+    average(ratings)
+  ];
+}
+function render() {
+  const initial = metrics('Inicial',data.before), current = metrics('Actual',data.after);
+  const count = data.sessions.filter(s=>s.period==='Inicial').length;
+  el('counts').textContent = 'Sesiones iniciales y actuales · '+count+' y '+(data.sessions.length-count);
+  el('results').replaceChildren();
+  const labels = [...names,'Sin ayuda (%)','Errores por tarea','Consultas por 100','Satisfacción'];
+  const goals = ['< 120 s','< 15 s','< 5 s','≥ 90 %','−50 %','−40 %','≥ 4,5/5'];
+  labels.forEach((label,i)=>{
+    const row = el('results').insertRow();
+    const format = v => v===null?'—':v.toLocaleString('es-CL',{maximumFractionDigits:2});
+    let actual = format(current[i]);
+    if ((i===4 || i===5) && initial[i]>0 && current[i]!==null) {
+      const change = (current[i]/initial[i]-1)*100;
+      actual += ' ('+(change>0?'+':'')+format(change)+' %)';
+    }
+    for (const value of [label,format(initial[i]),actual,goals[i]]) row.insertCell().textContent = value;
+  });
+}
+for (const id of ['before','after']) {
+  el(id).value = data[id];
+  el(id).onchange = () => {
+    if (!el(id).reportValidity()) { el(id).value = data[id]; return; }
+    data[id] = el(id).value;
+    save('Consultas actualizadas.');
+  };
+}
+el('download').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.download = 'its-usabilidad.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+el('undo').onclick = () => {
+  if (data.sessions.length && confirm('¿Eliminar la última sesión guardada?')) {
+    data.sessions.pop();
+    save('Sesión eliminada.');
+  }
+};
+el('clearAll').onclick = () => {
+  if (confirm('¿Borrar todas las sesiones y cifras de soporte de este navegador?')) {
+    data = {sessions:[],before:'',after:''};
+    el('before').value = el('after').value = '';
+    save('Mediciones eliminadas.');
+  }
+};
+render();
+</script>
+</html>

@@ -58,6 +58,10 @@ main .login-control {border-color:#748b98}
   .offer-breakdown .offer-breakdown-table .mobile-empty-row td {display:block;text-align:left}
 }
 @media (max-width:760px) {
+  .guided-request .form-actions {position:static;gap:8px}
+  .guided-request .form-actions :is(a,[data-back]) {flex:1 1 0;min-width:0}
+  .guided-request .form-actions :is([data-next],[data-save]) {flex-basis:100%}
+  .approval-table.mobile-card-table td.commercial-term {min-width:0;max-width:none;width:100%}
   main {overflow-x:visible}
   .app-header .app-navigation {max-height:calc(100dvh - 72px);overflow-y:auto}
   .app-header .app-navigation :focus-visible {outline-color:#005779}
