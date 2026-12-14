@@ -30,6 +30,9 @@ def create_app(test_config=None):
     )
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+        WHATSAPP_VERIFY_TOKEN=os.getenv("WHATSAPP_VERIFY_TOKEN"),
+        WHATSAPP_APP_SECRET=os.getenv("WHATSAPP_APP_SECRET"),
+        WHATSAPP_PHONE_NUMBER_ID=os.getenv("WHATSAPP_PHONE_NUMBER_ID"),
         WHATSAPP_AI_KEY=os.getenv("WHATSAPP_AI_KEY"),
         WHATSAPP_AI_MODEL=os.getenv("WHATSAPP_AI_MODEL"),
         DATABASE_URL=os.environ.get("DATABASE_URL"),
@@ -97,7 +100,9 @@ def create_app(test_config=None):
     app.add_template_filter(format_local_datetime, "local_datetime")
     app.add_template_filter(format_local_date, "local_date")
     app.add_template_filter(format_file_size_mb, "file_size_mb")
-    from . import whatsapp
+    from . import whatsapp, whatsapp_webhook
+
+    app.register_blueprint(whatsapp_webhook.bp)
 
     app.register_blueprint(whatsapp.bp)
     app.register_blueprint(auth.bp)

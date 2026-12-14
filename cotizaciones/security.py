@@ -6,6 +6,9 @@ from flask import abort, request, session
 def register_security(app):
     @app.before_request
     def csrf_guard():
+        if request.endpoint == "whatsapp_webhook.receive":
+            # Meta autentica el cuerpo original mediante HMAC, sin sesión del portal.
+            return None
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
         if (
