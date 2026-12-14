@@ -26,6 +26,7 @@
       <a class="btn secondary" href="{{url_for('quotes.index')}}">Ver solicitudes</a>
     </div>
   </div>
+  {% include 'welcome_tour.html' %}
   {% include 'home_tasks.html' %}
   {% if me.role == 'admin' %}
   <div class="today-status" aria-label="Operación interna">

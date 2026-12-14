@@ -484,6 +484,35 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn(f"/approvals#offer-{quote_id}", guide(admin))
         self.assertNotIn("/approvals", guide(estimator))
 
+    def test_help_topics_and_tour_follow_the_current_profile(self):
+        guest = self.app.test_client()
+        self.assertEqual(guest.get("/help").status_code, 302)
+        seller, csrf = self.login("vendedor")
+        estimator, _ = self.login("jean")
+        admin, _ = self.login("admin")
+        seller_help = seller.get("/help").text
+        self.assertIn('data-topic="files"', seller_help)
+        self.assertIn('data-topic="follow"', seller_help)
+        self.assertNotIn('data-topic="approve"', seller_help)
+        self.assertNotIn('data-topic="offer"', seller_help)
+        self.assertIn('data-topic="take"', estimator.get("/help").text)
+        fragment = admin.get("/help?panel=1").text
+        self.assertIn('data-topic="admin"', fragment)
+        self.assertIn('data-topic="approve"', fragment)
+        self.assertNotIn("<html", fragment)
+        self.assertIn('data-welcome="yes"', seller.get("/dashboard").text)
+        self.assertEqual(seller.post("/help/tour").status_code, 400)
+        result = seller.post("/help/tour", data={"csrf": csrf})
+        self.assertTrue(result.get_json()["saved"])
+        self.assertIn('data-welcome="no"', seller.get("/dashboard").text)
+        self.assertIn('data-welcome="yes"', estimator.get("/dashboard").text)
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE users SET access_role='cotizador' WHERE id=?",
+                (self.seller_id,),
+            )
+        self.assertIn('data-welcome="yes"', seller.get("/dashboard").text)
+
     def test_dashboard_is_the_home_after_login(self):
         client = self.app.test_client()
         client.get("/login")

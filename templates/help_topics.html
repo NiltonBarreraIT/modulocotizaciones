@@ -1,0 +1,101 @@
+{% macro topic(id, title, steps) %}
+<details data-topic="{{id}}">
+  <summary>{{title}}</summary>
+  <ol>{% for step in steps %}<li>{{step}}</li>{% endfor %}</ol>
+</details>
+{% endmacro %}
+<div class="help-topics" data-help-topics>
+  <p data-context-tip hidden></p>
+  <label for="help-search">¿Qué quieres hacer?</label>
+  <input type="search" id="help-search" placeholder="Busca por palabra, por ejemplo, adjuntos" autocomplete="off">
+  <p role="status" data-help-empty hidden>No encontramos esa palabra. Prueba con «cliente», «archivo» o «plazo».</p>
+  <div data-articles>
+    {{topic('home','¿Cómo empiezo?',[
+      'En Inicio, abre un grupo de tareas para ver las solicitudes que necesitan atención.',
+      'Selecciona el cliente o la acción que aparece junto a su nombre.',
+      'Para consultar otras solicitudes, usa «Ver solicitudes».'
+    ])}}
+    {{topic('new','¿Cómo creo y envío una solicitud?',[
+      'En Solicitudes, elige «Nueva solicitud». Selecciona el tipo y el cliente. Si el cliente no aparece, pide al administrador que te lo asigne.',
+      'Elige un contacto guardado o escribe su nombre, apellido, cargo y correo.',
+      'Describe qué se necesita, cuántas unidades y con qué características. Por ejemplo, dos sensores de temperatura con pantalla.',
+      'Elige «Guardar borrador y revisar». Verifica el pedido y selecciona «Confirmar y enviar a cotización».'
+    ])}}
+    {{topic('files','¿Cómo agrego archivos adjuntos?',[
+      'En el paso Pedido, selecciona un archivo del dispositivo. Usa «Agregar otro archivo» si necesitas incluir más.',
+      'Puedes adjuntar hasta cinco archivos PDF, XLSX, DOCX, JPG o PNG de hasta 10 MB cada uno.',
+      'Guarda el borrador para subirlos. Si recuperas una copia automática, vuelve a seleccionar los archivos.'
+    ])}}
+    {{topic('search','¿Cómo encuentro una solicitud?',[
+      'En Solicitudes escribe el cliente, RUT, número o parte de la descripción y pulsa «Buscar».',
+      'Usa «Más filtros» para indicar fechas o responsables. Si faltan resultados, pulsa «Limpiar filtros».',
+      'Selecciona el número para abrir la ficha. «Volver a solicitudes» conserva la búsqueda.'
+    ])}}
+    {{topic('progress','¿Quién tiene que actuar ahora?',[
+      'Abre la ficha y lee el resumen junto al nombre del cliente. Indica la próxima acción o si debes esperar.',
+      'Selecciona una etapa del avance para consultar su fecha y responsable. «Sin registro» significa que falta información de ese hito.',
+      'En «Ver historial» puedes consultar cambios y versiones anteriores.'
+    ])}}
+    {{topic('recover','¿Cómo recupero cambios sin guardar?',[
+      'Espera el aviso «Copia privada guardada» antes de salir. La copia no envía la solicitud ni pide aprobación.',
+      'Abre de nuevo el mismo formulario con tu cuenta y elige «Recuperar datos». Comprueba el contacto y los archivos.',
+      'Si otra persona cambió la versión, consulta los datos de la copia y anota lo que necesites antes de descartarla.',
+      'Si pierdes la conexión, mantén la página abierta. Al reconectarte, comprueba la hora del guardado o pulsa «Reintentar».'
+    ])}}
+    {% if me.role == 'admin' %}
+    {{topic('reply','¿Cómo respondo una consulta del cotizador?',[
+      'Abre la solicitud que indica «Falta información» y consulta los comentarios del cotizador.',
+      'Selecciona «Preparar respuesta» y escribe los datos que faltan.',
+      'Pulsa «Enviar información al cotizador» para que pueda continuar.'
+    ])}}
+    {{topic('approve','¿Cómo reviso y apruebo una oferta?',[
+      'Abre Aprobaciones y localiza el número de la solicitud. Revisa el alcance, el plazo, las condiciones y el valor neto.',
+      'Si hace falta un cambio, usa «Devolver» y explica qué corregir. «Rechazar» cierra la oferta.',
+      'Si está correcta, elige «Aprobar». La entrega al vendedor se confirma por separado con «Marcar enviada».'
+    ])}}
+    {% else %}
+    {{topic('reply','¿Qué hago si falta información?',[
+      'Abre la solicitud y revisa «Comentarios internos» para conocer la consulta.',
+      'Si tienes el dato, puedes compartirlo en un comentario. Administración debe enviar la respuesta formal para reanudar la cotización.'
+    ])}}
+    {% endif %}
+    {% if me.role == 'cotizador' %}
+    {{topic('take','¿Cómo tomo una solicitud?',[
+      'En Inicio elige «Solicitudes disponibles» y abre el número de la solicitud.',
+      'Revisa el pedido y la fecha límite antes de seleccionar «Tomar solicitud». Después aparecerá entre las cotizaciones a tu cargo.'
+    ])}}
+    {% endif %}
+    {% if me.role != 'usuario' %}
+    {{topic('offer','¿Cómo preparo una cotización?',[
+      'Abre «Detalle comercial» en una ficha editable. Comprueba el pedido y agrega una línea por producto o servicio.',
+      'Indica cantidad, moneda y precio unitario. Cambiar la moneda no convierte los valores. El descuento global se aplica después de los descuentos de cada línea.',
+      'Completa vigencia, pago y entrega. Si compartes el negocio, indica también el porcentaje.',
+      'Revisa el total y guarda la nueva versión. Cuando esté lista, pulsa «Solicitar aprobación» en la ficha.'
+    ])}}
+    {% endif %}
+    {{topic('pdf','¿Cómo obtengo el PDF de la oferta?',[
+      'Busca la solicitud y abre su ficha. En una oferta entregada con productos o servicios, usa «Descargar oferta PDF».',
+      'Si hay una corrección pendiente, espera la nueva entrega. Si el cotizador entregó un archivo por separado, revisa «Entregas realizadas».'
+    ])}}
+    {% if me.role != 'cotizador' %}
+    {{topic('follow','¿Cómo registro la respuesta del cliente?',[
+      'Abre la oferta aprobada o enviada y busca «Estado comercial».',
+      'Selecciona el resultado y completa los datos solicitados. Para una venta ganada, indica la referencia de la orden de compra.',
+      'Revisa los datos y confirma el cambio.'
+    ])}}
+    {% endif %}
+    {{topic('alerts','¿Cómo ajusto mis notificaciones?',[
+      'Abre la campana y selecciona «Ver todas las notificaciones».',
+      'En «Configurar mis recordatorios» elige con cuánta anticipación quieres recibir avisos y guarda las preferencias.',
+      'Marcar un aviso como leído conserva las tareas pendientes y los plazos.'
+    ])}}
+    {% if me.role_code == 'superadmin' %}
+    {{topic('admin','¿Cómo habilito a un vendedor?',[
+      'En Administración, comprueba que el usuario esté activo y tenga el perfil de vendedor.',
+      'En Clientes, crea o edita la empresa, marca al vendedor responsable y guarda los cambios.',
+      'El vendedor podrá elegir ese cliente al registrar una nueva solicitud.'
+    ])}}
+    {% endif %}
+  </div>
+  <a class="btn secondary" data-replay href="{{url_for('dashboard.dashboard',tour=1)}}">Repetir recorrido de inicio</a>
+</div>

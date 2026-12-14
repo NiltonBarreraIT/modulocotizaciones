@@ -211,6 +211,24 @@ def _home_groups(rows, user):
     )
 
 
+@bp.get("/help")
+@login_required
+def help_center():
+    template = "help_topics.html" if request.args.get("panel") == "1" else "help.html"
+    return render_template(template)
+
+
+@bp.post("/help/tour")
+@login_required
+def finish_tour():
+    user = current_user()
+    with connection() as database:
+        database.execute(
+            "UPDATE users SET tour_role=? WHERE id=?", (user["role_code"], user["id"])
+        )
+    return {"saved": True}
+
+
 @bp.route("/dashboard")
 @login_required
 def dashboard():

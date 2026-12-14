@@ -28,6 +28,10 @@
   <link rel="stylesheet" href="{{url_for('static',filename='recovery.css')}}">
   {% endif %}
   <link rel="stylesheet" href="{{url_for('static',filename='notifications.css')}}">
+  {% if me and not me.must_change_password %}
+  <link rel="stylesheet" href="{{url_for('static',filename='help.css')}}">
+  <script src="{{url_for('static',filename='help.js')}}" defer></script>
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -37,6 +41,9 @@
       <span>Portal Gestión de Cotización</span>
     </a>
     {% if me %}
+      {% if not me.must_change_password %}
+      <a class="help-launch" href="{{url_for('dashboard.help_center')}}" data-context="{{request.endpoint}}" aria-label="Abrir ayuda"><span aria-hidden="true">?</span><b>Ayuda</b></a>
+      {% endif %}
       <button class="nav-toggle secondary" type="button" data-nav-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Menú">
         <span class="nav-toggle-icon" aria-hidden="true"></span>
       </button>
@@ -116,6 +123,12 @@
     {% for category,msg in get_flashed_messages(with_categories=true) %}<div class="flash flash-{{category}}" role="{{'alert' if category in ['error','danger'] else 'status'}}">{{msg}}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% if me and not me.must_change_password %}
+  <dialog id="help-panel" aria-labelledby="help-title">
+    <div class="help-top"><h2 id="help-title">Centro de ayuda</h2><button type="button" class="secondary" data-close-help>Cerrar</button></div>
+    <div data-help-content></div>
+  </dialog>
+  {% endif %}
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts')}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
   <script src="{{url_for('static',filename='commercial-guide.js',v='recovery1')}}" defer></script>

@@ -1,0 +1,29 @@
+<section hidden class="welcome-tour" aria-labelledby="tour-heading" data-welcome="{{'yes' if me.tour_role != me.role_code else 'no'}}" data-finish="{{url_for('dashboard.finish_tour')}}" data-token="{{csrf}}">
+  <div>
+    <h2 id="tour-heading" tabindex="-1">¿Es tu primera vez aquí?</h2>
+    <p data-intro>Conoce las herramientas de tu perfil en cuatro pasos. Puedes repetir el recorrido desde Ayuda.</p>
+    <ol hidden>
+      {% if me.role == 'usuario' %}
+      <li data-target=".home-actions .btn" data-title="Crea una solicitud">En «Nueva solicitud» elige el cliente, completa el contacto y describe el pedido. Podrás revisar el borrador antes de enviarlo.</li>
+      {% elif me.role == 'cotizador' %}
+      <li data-target=".home-actions .btn" data-title="Encuentra un pedido">En «Solicitudes disponibles» abre el número del pedido. Si puedes prepararlo, elige «Tomar solicitud» para asignártelo.</li>
+      {% else %}
+      <li data-target=".home-actions .btn" data-title="Revisa una oferta">En «Revisar ofertas» comprueba los montos y condiciones. Si algo debe cambiar, devuelve la oferta e indica qué corregir.</li>
+      {% endif %}
+      <li data-target=".home-tasks" data-title="Encuentra tu próxima tarea">Abre un grupo para ver sus solicitudes. Elige la acción junto al cliente para continuar. Los avisos de atraso indican qué revisar primero.</li>
+      {% if me.role_code == 'superadmin' %}
+      <li data-target=".home-actions a:nth-child(2)" data-title="Prepara el acceso del equipo">En «Administrar plataforma» puedes crear usuarios, registrar clientes y asignarlos a cada vendedor.</li>
+      {% else %}
+      <li data-target=".home-actions a:last-child" data-title="Consulta el avance">En «Ver solicitudes» busca por nombre, RUT o número. Abre la solicitud para ver quién está a cargo y qué sigue.</li>
+      {% endif %}
+      <li data-target=".deadline-alerts summary" data-title="Revisa tus avisos">Abre la campana y elige «Ver todas las notificaciones». Allí puedes ajustar los recordatorios y consultar avisos pendientes.</li>
+    </ol>
+    <p data-tour-text hidden></p>
+    <p role="status" data-tour-error></p>
+  </div>
+  <div class="tour-buttons">
+    <button type="button" class="secondary" data-tour-exit>Omitir</button>
+    <button type="button" class="secondary" hidden data-tour-back>Volver</button>
+    <button type="button" data-tour-next>Iniciar recorrido</button>
+  </div>
+</section>
