@@ -328,6 +328,51 @@ class PhaseSevenTests(unittest.TestCase):
 
         self.assertNotEqual(fresh, old_pending)
 
+    def test_home_tasks_respect_roles_and_private_drafts(self):
+        seller, csrf = self.login("vendedor")
+        estimator, _ = self.login("jean")
+        admin, _ = self.login("admin")
+        with self.app.app_context():
+            today = local_today().isoformat()
+        draft = self.create_request(seller, csrf, "Borrador privado", today)
+        active = self.create_request(seller, csrf, "Pedido en curso", today)
+        self.create_request(seller, csrf, "Pedido disponible", today)
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET request_status='borrador_solicitud' WHERE id=?",
+                (draft,),
+            )
+            db.execute(
+                """UPDATE quotes SET request_status='en_cotizacion',
+                estimator_id=? WHERE id=?""",
+                (self.estimator_id, active),
+            )
+
+        def tasks(client):
+            page = client.get("/dashboard").get_data(as_text=True)
+            return page.split('class="home-tasks"', 1)[1].split("</section>", 1)[0]
+
+        mine = tasks(seller)
+        self.assertIn("Borrador privado", mine)
+        self.assertIn('data-task="tracking"', mine)
+        self.assertNotIn("Asignar cotizador", mine)
+        work = tasks(estimator)
+        self.assertIn("Continuar cotización", work)
+        self.assertIn('data-task="available"', work)
+        self.assertNotIn("Borrador privado", work)
+        management = tasks(admin)
+        self.assertIn("Asignar cotizador", management)
+        self.assertNotIn("Borrador privado", management)
+
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET workflow_status='en_revision' WHERE id=?",
+                (active,),
+            )
+        self.assertIn(f"/approvals#offer-{active}", tasks(admin))
+        self.assertNotIn("Revisar oferta", tasks(estimator))
+        self.assertNotIn("Revisar oferta", tasks(seller))
+
     def test_dashboard_is_the_home_after_login(self):
         client = self.app.test_client()
         client.get("/login")

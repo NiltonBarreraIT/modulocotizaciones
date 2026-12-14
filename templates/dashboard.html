@@ -3,56 +3,47 @@
 <section class="dashboard-today" data-dashboard-today>
   <div class="dashboard-today-heading">
     <div>
+      <h1>Hola, {{me.display_name.split()[0]}}</h1>
       {% if me.role == 'usuario' %}
-      <h1>Mis solicitudes</h1>
+      <p>Revisa tus solicitudes o crea una para pedir una cotización.</p>
+      {% elif me.role == 'cotizador' %}
+      <p>Continúa tus cotizaciones o elige una solicitud disponible.</p>
+      {% elif me.role_code == 'superadmin' %}
+      <p>Revisa los plazos, asigna solicitudes y gestiona las aprobaciones.</p>
       {% else %}
-      <p class="section-context">Operación interna</p>
-      <h1>Trabajo de hoy</h1>
-      <p>Empieza por las solicitudes que necesitan una decisión o están cerca de su plazo.</p>
+      <p>Revisa las ofertas y responde las consultas de los cotizadores.</p>
       {% endif %}
     </div>
     <div class="home-actions">
+      {% if me.role == 'admin' %}
+      <a class="btn" href="{{url_for('dashboard.approvals')}}">Revisar ofertas</a>
+      {% if me.role_code == 'superadmin' %}<a class="btn secondary" href="{{url_for('admin.panel')}}">Administrar plataforma</a>{% endif %}
+      {% elif me.role == 'cotizador' %}
+      <a class="btn" href="{{url_for('quotes.index',request_status='pendiente_asignacion')}}">Solicitudes disponibles</a>
+      {% else %}
       <a class="btn" href="{{url_for('quotes.create')}}">Nueva solicitud</a>
+      {% endif %}
       <a class="btn secondary" href="{{url_for('quotes.index')}}">Ver solicitudes</a>
     </div>
   </div>
-  {% if me.role != 'usuario' %}
-  <div class="today-status" aria-label="Resumen operativo">
+  {% include 'home_tasks.html' %}
+  {% if me.role == 'admin' %}
+  <div class="today-status" aria-label="Operación interna">
     <a href="{{url_for('quotes.index',timing='atrasadas')}}" class="today-status-item {{'is-critical' if overdue_count else ''}}">
       <span>Fuera de plazo</span><strong>{{overdue_count}}</strong>
     </a>
     <a href="{{url_for('quotes.index',request_status='pendiente_asignacion')}}" class="today-status-item {{'is-attention' if pending_count else ''}}">
       <span>Por asignar</span><strong>{{pending_count}}</strong>
     </a>
-    {% if me.role=='admin' %}
     <a href="{{url_for('dashboard.approvals')}}" class="today-status-item {{'is-attention' if pending_approval_count else ''}}">
       <span>Por aprobar</span><strong>{{pending_approval_count}}</strong>
     </a>
-    {% endif %}
     <a href="{{url_for('quotes.index')}}" class="today-status-item">
       <span>En trabajo</span><strong>{{in_progress_count}}</strong>
     </a>
   </div>
   {% endif %}
 </section>
-
-{% if me.role != 'usuario' and priority %}
-<section class="panel home-priority-panel">
-  <div class="home-section-heading">
-    <div><h2>Prioridades</h2><p>Ordenadas por urgencia y vencimiento.</p></div>
-    <a href="{{url_for('quotes.index')}}">Ver todas</a>
-  </div>
-  <div class="home-priority-list">
-    {% for q in priority %}
-    <a class="home-priority-item" href="{{url_for('quotes.detail',quote_id=q.id)}}">
-      <span class="status-rail {{'is-critical' if q.is_overdue else 'is-attention'}}" aria-hidden="true"></span>
-      <span class="home-priority-main"><strong>{{q.d.cliente or 'Cliente sin nombre'}}</strong><small>{{q.number}} · {{request_status_labels.get(q.request_status,q.request_status)}}</small></span>
-      <span class="home-priority-reason">{% if q.is_overdue %}{{q.overdue_reason}}{% elif q.request_status=='pendiente_asignacion' %}Esperando asignación{% elif q.days_to_due==0 %}Vence hoy{% elif q.days_to_due==1 %}Vence mañana{% else %}Vence en {{q.days_to_due}} días{% endif %}</span>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 
 {% if not recent and me.role_code=='superadmin' %}
 <section class="panel setup-empty-state" data-empty-setup>

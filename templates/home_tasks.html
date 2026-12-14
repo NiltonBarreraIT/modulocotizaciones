@@ -1,0 +1,55 @@
+{% set actions = {
+  'draft': ('Borradores sin enviar', 'Revisar borrador'),
+  'tracking': ('Solicitudes en curso', 'Ver avance'),
+  'waiting': ('En espera de respuesta de administración', 'Ver solicitud'),
+  'follow': ('Seguimiento de ventas', 'Actualizar estado'),
+  'delivered': ('Cotizaciones entregadas para seguimiento', 'Ver cotización'),
+  'review': ('Ofertas por aprobar', 'Revisar oferta'),
+  'send': ('Ofertas aprobadas por enviar', 'Revisar envío'),
+  'reply': ('Consultas del cotizador', 'Responder'),
+  'assign': ('Solicitudes sin cotizador', 'Asignar cotizador'),
+  'deadline': ('Entregas próximas o atrasadas', 'Ver avance'),
+  'available': ('Solicitudes disponibles', 'Revisar solicitud'),
+  'correct': ('Correcciones pendientes', 'Continuar corrección'),
+  'prepare': ('Cotizaciones a mi cargo', 'Continuar cotización')
+} %}
+{% set anchors = {'assign':'gestion-expediente', 'available':'gestion-expediente', 'reply':'information-response', 'follow':'commercial-status'} %}
+<section class="home-tasks" aria-labelledby="tasks-title">
+  <h2 id="tasks-title">{{'Mis solicitudes' if me.role == 'usuario' else 'Trabajo de hoy'}}</h2>
+  {% if home_groups %}
+  <p>{{'Tus solicitudes' if me.role == 'usuario' else 'Prioridades'}} por tipo de tarea. Selecciona un grupo para ver los detalles.</p>
+  {% for key, rows in home_groups %}
+  <details data-task="{{key}}" {% if loop.first %}open{% endif %}>
+    <summary>
+      <span class="task-count">{{rows|length}}</span>
+      <span>{{actions[key][0]}}</span>
+      {% if rows[0].is_overdue %}<span class="task-late">Hay atrasos</span>
+      {% elif rows[0].is_due_soon %}<span class="task-soon">Vence pronto</span>{% endif %}
+    </summary>
+    <div class="task-rows">
+    {% for q in rows %}
+      {% if key in ('review','send') %}
+        {% set link = url_for('dashboard.approvals', _anchor='offer-' ~ q.id) %}
+      {% elif key in ('prepare','correct') %}
+        {% set link = url_for('commercial.commercial_form',quote_id=q.id) %}
+      {% else %}
+        {% set link = url_for('quotes.detail',quote_id=q.id,_anchor=anchors.get(key)) %}
+      {% endif %}
+      <a href="{{link}}">
+        <span><strong>{{q.d.cliente or 'Cliente sin nombre'}}</strong><small>{{q.number}}</small></span>
+        <span class="task-date">
+          {% if key == 'tracking' %}{{request_status_labels.get(q.request_status,q.request_status)}}<br>{% endif %}
+          {% if q.is_overdue %}<b class="task-late">{{q.overdue_reason}}</b>
+          {% elif q.is_due_soon %}<b class="task-soon">{{'Vence hoy' if q.days_to_due == 0 else 'Vence mañana' if q.days_to_due == 1 else 'Vence en ' ~ q.days_to_due ~ ' días'}}</b>
+          {% elif q.target_date %}Entrega prevista el {{q.target_date|local_date}}{% endif %}
+        </span>
+        <span class="task-action">{{actions[key][1]}}</span>
+      </a>
+    {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+  {% else %}
+  <p>No tienes tareas pendientes. Puedes consultar el estado de las solicitudes en «Ver solicitudes».</p>
+  {% endif %}
+</section>

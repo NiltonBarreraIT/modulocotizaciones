@@ -9,7 +9,12 @@ from .auth import current_user, login_required
 from .constants import STATUSES
 from .db import connection, now
 from .deadlines import ACTIVE_DUE_STATUSES, local_today, quote_timing
-from .quotes import belongs_to_seller, is_legacy_quote
+from .quotes import (
+    belongs_to_seller,
+    can_manage_commercial_status,
+    editable,
+    is_legacy_quote,
+)
 
 bp = Blueprint("dashboard", __name__)
 
@@ -128,6 +133,84 @@ def approvals():
     )
 
 
+def _home_task(row, user):
+    """Choose one next step for an already visible request."""
+    role = user["role"]
+    status = row["request_status"]
+    workflow = row["workflow_status"]
+    if workflow == "rechazada" or row["d"].get("estado") == "Anulada":
+        return None
+    if status == "borrador_solicitud":
+        return "draft"
+    if role == "usuario":
+        if status == "requiere_informacion":
+            return "waiting"
+        if row["d"].get("estado") in (None, "", "Activa"):
+            if status == "entregada" and not is_legacy_quote(row):
+                return "delivered"
+            if can_manage_commercial_status(row, user):
+                return "follow"
+        if status in ("pendiente_asignacion", "en_cotizacion", "en_correccion"):
+            return "tracking"
+        return None
+
+    assigned = row["estimator_id"] == user["id"]
+    if workflow == "en_revision" and role == "admin":
+        return "review"
+    if (
+        workflow == "aprobada"
+        and row["approved_version"] == row["version"]
+        and (role == "admin" or assigned)
+    ):
+        return "send"
+    if workflow != "borrador":
+        return None
+    if role == "admin":
+        if status == "requiere_informacion":
+            return "reply"
+        if status == "pendiente_asignacion":
+            return "assign"
+        if row["is_overdue"] or row["is_due_soon"]:
+            return "deadline"
+    if role == "cotizador":
+        if status == "pendiente_asignacion" and not row["estimator_id"]:
+            return "available"
+        if assigned and status == "requiere_informacion":
+            return "waiting"
+        if status in ("en_cotizacion", "en_correccion") and editable(row, user):
+            return "correct" if status == "en_correccion" else "prepare"
+    return None
+
+
+def _home_groups(rows, user):
+    groups = defaultdict(list)
+    for row in rows:
+        task = _home_task(row, user)
+        if task:
+            groups[task].append(row)
+
+    def urgency(row):
+        return (
+            not row["is_overdue"],
+            not row["is_due_soon"],
+            row["target_date"] is None,
+            row["target_date"],
+            -row["id"],
+        )
+
+    for items in groups.values():
+        items.sort(key=urgency)
+    return sorted(
+        groups.items(),
+        key=lambda group: (
+            group[0] in ("waiting", "tracking"),
+            *urgency(group[1][0])[:2],
+            group[0] in ("available", "deadline"),
+            *urgency(group[1][0])[2:],
+        ),
+    )
+
+
 @bp.route("/dashboard")
 @login_required
 def dashboard():
@@ -136,7 +219,8 @@ def dashboard():
         quotes = database.execute(
             """SELECT quotes.id,quotes.number,quotes.owner_id,quotes.data,
             quotes.request_status,quotes.request_submitted_at,quotes.created_at,
-            quotes.due_date,quote_commercial.currency,
+            quotes.estimator_id,quotes.workflow_status,quotes.approved_version,
+            quotes.version,quotes.due_date,quote_commercial.currency,
             quote_commercial.total,
             COALESCE(NULLIF(trim(owner.first_name || ' ' ||
                 owner.last_name), ''), owner.username) AS seller_name,
@@ -222,24 +306,6 @@ def dashboard():
         for row in enriched
     )
     overdue = [row for row in enriched if row["is_overdue"]]
-    priority = sorted(
-        (
-            row
-            for row in enriched
-            if row["is_overdue"]
-            or row["request_status"] == "pendiente_asignacion"
-            or row["is_due_soon"]
-        ),
-        key=lambda row: (
-            0
-            if row["is_overdue"]
-            else 1
-            if row["request_status"] == "pendiente_asignacion"
-            else 2,
-            row["target_date"] or today,
-            row["id"],
-        ),
-    )
     commercial_labels = [*STATUSES, "Sin estado"]
     commercial_total_quotes = len(commercial_rows)
     commercial_breakdown = [
@@ -312,7 +378,7 @@ def dashboard():
         pending_count=pending_count,
         in_progress_count=in_progress_count,
         overdue_count=len(overdue),
-        priority=priority[:8],
+        home_groups=_home_groups(enriched, user),
         recent=recent,
         seller_legacy=seller_legacy[:8],
         seller_legacy_count=len(seller_legacy),

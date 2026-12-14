@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="{{url_for('static',filename='request-guide.css')}}">
   <script src="{{url_for('static',filename='request-guide.js')}}" defer></script>
   {% endif %}
+  {% if request.endpoint == 'dashboard.dashboard' %}
+  <link rel="stylesheet" href="{{url_for('static',filename='home-tasks.css')}}">
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
