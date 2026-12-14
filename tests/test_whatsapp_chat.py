@@ -139,7 +139,7 @@ class ChatTests(unittest.TestCase):
               VALUES(1,1,'Ana Test','TI','ana@example.org','','')""")
             kind = db.execute("""SELECT id FROM catalog_entries
             WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
-        for text in ["1", "1", "0", "1", "10 equipos", str(kind), "sin fecha"]:
+        for text in ["1", "1", "Sí", "0", "1", "10 equipos", str(kind), "sin fecha"]:
             result = self.post(text)
         self.assertIn("CONFIRMAR", result)
         self.assertIn("ITS-SOL-", self.post("confirmar", "final"))
@@ -194,8 +194,75 @@ class ChatTests(unittest.TestCase):
         self.assertIn("Cliente global", self.post("ITS-LEG-001111"))
         self.assertIn("Simulación", self.post("7"))
         self.assertNotIn("no está disponible", self.post("Siguiente"))
-        for answer in ["1", "0", "1", "15 notebooks", "1", "sin fecha", "confirmar"]:
+        for answer in [
+            "1",
+            "sí",
+            "0",
+            "1",
+            "15 notebooks",
+            "1",
+            "sin fecha",
+            "confirmar",
+        ]:
             result = self.post(answer)
         self.assertIn("DEMO-", result)
         with connection() as db:
             self.assertFalse(db.execute("SELECT 1 FROM whatsapp_requests").fetchone())
+
+    def seed_portfolios(self):
+        with connection() as db:
+            db.execute("""INSERT INTO users(id,username,password_hash,role,access_role)
+                VALUES(82,'otro','hash','usuario','vendedor')""")
+            for cid, name in [
+                (31, "Clínica Norte"),
+                (34, "Clínica Sur"),
+                (36, "Sin cartera"),
+            ]:
+                db.execute(
+                    """INSERT INTO clients(id,name,tax_id,active,created_at,updated_at)
+                    VALUES(?,?,?,1,'','')""",
+                    (cid, name, f"12.345.6{cid}-K"),
+                )
+            db.executemany(
+                "INSERT INTO client_sellers(client_id,user_id) VALUES(?,?)",
+                [(31, 81), (31, 82), (34, 82)],
+            )
+
+    def test_pilot_portfolios(self):
+        self.seed_portfolios()
+        self.verify(self.uid)
+        first = self.post("1")
+        self.assertEqual(first.count("Clínica Norte"), 1)
+        self.assertIn("Clínica Sur", first)
+        self.assertNotIn("Sin cartera", first)
+        self.assertIn("2. Clínica Sur", self.post("clinica"))
+        self.assertIn("¿Confirmas", self.post("2"))
+        self.assertIn("Clínica Norte", self.post("No"))
+        self.assertIn("¿Confirmas", self.post("12345631k"))
+        self.assertIn("oportunidad", self.post("Si"))
+        with connection() as db:
+            db.execute("""INSERT INTO client_contacts(id,client_id,full_name,
+                position,email,created_at,updated_at)
+                VALUES(1,31,'Ana Test','TI','ana@example.org','','')""")
+            kind = db.execute("""SELECT id FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
+        for value in ["0", "1", "10 equipos", str(kind), "sin fecha", "confirmar"]:
+            result = self.post(value)
+        self.assertIn("registrada", result)
+        with connection() as db:
+            row = db.execute(
+                "SELECT owner_id FROM quotes WHERE client_id=31"
+            ).fetchone()
+            self.assertEqual(row[0], self.uid)
+
+    def test_seller_search_scope(self):
+        self.seed_portfolios()
+        self.app.config["WHATSAPP_PILOT_ONLY"] = False
+        self.sender = "56912345678"
+        self.verify(81)
+        self.assertNotIn("Clínica Sur", self.post("1"))
+        self.assertIn("Sin coincidencias", self.post("Sur"))
+        self.assertIn("¿Confirmas", self.post("clinica norte"))
+        with connection() as db:
+            db.execute("DELETE FROM client_sellers WHERE user_id=81")
+        self.assertIn("No hay clientes", self.post("sí"))

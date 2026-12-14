@@ -72,6 +72,42 @@ def search(db, link, text, state):
     return result
 
 
+def client_choices(state, choices):
+    state["options"] = {}
+    if not choices:
+        return "No hay clientes activos en tu cartera. Escribe Cancelar."
+    term = state.get("filter", "")
+    compact = term.replace(" ", "")
+    items = [
+        (cid, label)
+        for cid, label in choices.items()
+        if compact in queries.clean(label).replace(" ", "")
+    ]
+    if not items:
+        return (
+            "Sin coincidencias. Escribe otro nombre o RUT, o Lista para ver la cartera."
+        )
+    offset = state.get("offset", 0)
+    if offset >= len(items):
+        offset = 0
+    state["offset"] = offset
+    lines = []
+    for index, (cid, label) in enumerate(items[offset : offset + 7], 1):
+        state["options"][str(index)] = [cid, label]
+        lines.append(f"{index}. {label[:240]}")
+    if term and len(items) == 1:
+        state["candidate"] = list(items[0])
+        return f"¿Confirmas este cliente?\n{items[0][1]}\nResponde Sí o No."
+    lines.append("Elige un número o escribe parte del nombre o RUT.")
+    if offset + 7 < len(items):
+        lines.append("Siguiente para ver más.")
+    if offset:
+        lines.append("Anterior para volver.")
+    if term:
+        lines.append("Lista para volver a la cartera.")
+    return "\n".join(lines)
+
+
 def show_step(state, result):
     if "result" in result:
         state.clear()
@@ -95,7 +131,9 @@ def show_step(state, result):
         lines.append("Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR.")
     else:
         lines.append(drafts.QUESTIONS[field])
-        if field == "description":
+        if field == "client":
+            lines.append(client_choices(state, choices))
+        elif field == "description":
             lines.append("Describe productos y cantidades (máximo 1500 caracteres).")
         elif field == "due":
             lines.append("Escribe AAAA-MM-DD o Sin fecha.")
@@ -126,6 +164,32 @@ def draft_turn(db, user, state, text):
         field = state["field"]
         if key == "cancelar":
             form["action"] = "cancel"
+        elif field == "client":
+            candidate = state.pop("candidate", None)
+            selected = state.get("options", {}).get(text)
+            if candidate and key in ("si", "confirmar"):
+                cid, label = candidate
+                current = drafts.options(
+                    db, user["id"], "ana" if state.get("demo") else "", "client", {}
+                )
+                state.pop("filter", None)
+                state.pop("offset", None)
+                if current.get(cid) == label:
+                    form.update(action="answer", value=cid)
+                else:
+                    form.update(action="browse")
+            elif isinstance(selected, list):
+                state["candidate"] = selected
+                return f"¿Confirmas este cliente?\n{selected[1]}\nResponde Sí o No."
+            else:
+                if key in ("siguiente", "anterior"):
+                    state["offset"] = max(
+                        0, state.get("offset", 0) + (7 if key == "siguiente" else -7)
+                    )
+                else:
+                    state["offset"] = 0
+                    state["filter"] = "" if key in ("no", "lista", "clientes") else key
+                form.update(action="browse")
         elif (
             key.startswith("editar ")
             and not field

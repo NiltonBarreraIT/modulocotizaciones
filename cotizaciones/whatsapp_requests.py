@@ -5,7 +5,7 @@ import secrets
 import time
 from datetime import date
 
-from flask import abort
+from flask import abort, current_app
 
 from .commercial_service import snapshot_quote
 from .constants import FIELDS
@@ -32,6 +32,27 @@ LABELS = dict(
 )
 
 
+def portfolio(db, uid, cid=None):
+    """Mismo alcance para mostrar, validar y registrar un cliente."""
+    email = current_app.config["WHATSAPP_PILOT_EMAIL"]
+    sql = """SELECT DISTINCT c.id,c.name,c.tax_id
+        FROM clients c JOIN client_sellers s ON s.client_id=c.id
+        JOIN users v ON v.id=s.user_id AND v.is_active=1
+        JOIN effective_user_roles vr ON vr.user_id=v.id AND vr.code='vendedor'
+        WHERE c.active=1 AND (s.user_id=? OR EXISTS (
+            SELECT 1 FROM whatsapp_links w JOIN users u ON u.id=w.user_id
+            JOIN effective_user_roles r ON r.user_id=u.id
+            WHERE w.user_id=? AND w.pilot=1 AND w.verified_at IS NOT NULL
+            AND w.can_read=1 AND w.can_create=1 AND u.is_active=1
+            AND r.code='superadmin' AND lower(trim(u.email))=? AND trim(u.email)<>''
+        ))"""
+    args = [uid, uid, email]
+    if cid is not None:
+        sql += " AND c.id=?"
+        args.append(cid)
+    return db.execute(sql + " ORDER BY c.name,c.id", args).fetchall()
+
+
 def options(db, uid, profile, field, answers):
     cid = answers.get("client", {}).get("key")
     if profile:
@@ -49,12 +70,7 @@ def options(db, uid, profile, field, answers):
         if field == "kind":
             return {"1": "Comercial", "2": "Técnica", "3": "Referencial"}
     if field == "client":
-        rows = db.execute(
-            """SELECT c.id,c.name,c.tax_id FROM clients c
-            JOIN client_sellers s ON c.id=s.client_id
-            WHERE s.user_id=? AND c.active=1 ORDER BY c.name""",
-            (uid,),
-        ).fetchall()
+        rows = portfolio(db, uid)
         return {
             str(r["id"]): r["name"] + (" · " + r["tax_id"] if r["tax_id"] else "")
             for r in rows
@@ -144,11 +160,8 @@ def register(db, user, token, answers):
         AND active=1""",
         (int(answers["contact"]["key"]), cid),
     ).fetchone()
-    client = db.execute(
-        """SELECT c.name FROM clients c JOIN client_sellers s
-        ON s.client_id=c.id WHERE c.id=? AND c.active=1 AND s.user_id=?""",
-        (cid, uid),
-    ).fetchone()
+    clients = portfolio(db, uid, cid)
+    client = clients[0] if clients else None
     if not client or not contact:
         abort(409)
     data = {key: "" for key, _, _ in FIELDS}
