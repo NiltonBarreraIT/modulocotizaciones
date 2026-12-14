@@ -20,6 +20,7 @@ SQLITE_MIGRATIONS = PROJECT_ROOT / "migrations"
 TABLES = (
     "system_roles",
     "users",
+    "form_recovery",
     "login_attempts",
     "clients",
     "client_contacts",

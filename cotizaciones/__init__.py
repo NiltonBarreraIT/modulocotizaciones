@@ -82,9 +82,7 @@ def create_app(test_config=None):
         INTEGRATION_API_TOKEN=os.environ.get("INTEGRATION_API_TOKEN", ""),
         QUOTES_PUBLIC_BASE_URL=os.environ.get("QUOTES_PUBLIC_BASE_URL", ""),
         QUOTE_STATUS_WEBHOOK_URL=os.environ.get("QUOTE_STATUS_WEBHOOK_URL", ""),
-        QUOTE_STATUS_WEBHOOK_SECRET=os.environ.get(
-            "QUOTE_STATUS_WEBHOOK_SECRET", ""
-        ),
+        QUOTE_STATUS_WEBHOOK_SECRET=os.environ.get("QUOTE_STATUS_WEBHOOK_SECRET", ""),
     )
     if test_config:
         app.config.update(test_config)

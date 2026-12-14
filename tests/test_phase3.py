@@ -358,6 +358,92 @@ class PhaseThreeTests(unittest.TestCase):
             },
         )
 
+    def test_private_recovery_conflicts_and_cleanup(self):
+        owner, csrf = self.login()
+        quote_id = self.create_quote(owner, csrf)
+        self.assign_estimator(quote_id)
+        editor, token = self.login("estimator")
+        admin, _ = self.login("admin", "AdminPassword123!")
+        url = f"/recovery/commercial/{quote_id}"
+        form = f"/quote/{quote_id}/commercial"
+        data = {
+            "csrf": token,
+            "base_version": "1",
+            "payload": json.dumps({"item_description": ["Sensor privado"]}),
+        }
+        self.assertEqual(owner.post(url, data=data | {"csrf": csrf}).status_code, 403)
+        self.assertEqual(editor.post(url, data=data | {"csrf": ""}).status_code, 400)
+        initial = editor.post(url, data=data).get_json()
+        self.assertIn("Sensor privado", editor.get(form).text)
+        self.assertNotIn("Sensor privado", admin.get(form).text)
+        self.assertEqual(editor.post(url, data=data).status_code, 409)
+        previous = data | {"recovery_revision": initial["revision"]}
+        updated = editor.post(url, data=previous).get_json()
+        self.assertEqual(editor.post(url, data=previous).status_code, 409)
+        self.assertEqual(
+            editor.post(url, data=previous | {"discard": "1"}).status_code, 409
+        )
+        with self.app.app_context(), connection() as db:
+            self.assertEqual(
+                db.execute(
+                    "SELECT version FROM quotes WHERE id=?", (quote_id,)
+                ).fetchone()[0],
+                1,
+            )
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM quote_items").fetchone()[0], 0
+            )
+        post = {
+            "csrf": token,
+            "version": "1",
+            "item_description": "Sensor",
+            "item_kind": "producto",
+            "item_quantity": "1",
+            "item_unit_price": "150",
+            "recovery_revision": initial["revision"],
+        }
+        self.assertEqual(editor.post(form, data=post).status_code, 409)
+        post["recovery_revision"] = updated["revision"]
+        self.assertEqual(editor.post(form, data=post).status_code, 302)
+        self.assertNotIn("Sensor privado", editor.get(form).text)
+        self.assertEqual(editor.post(url, data=data).status_code, 409)
+
+    def test_new_request_recovery_and_repeat_submission(self):
+        seller, csrf = self.login()
+        other, _ = self.login("user2")
+        url = "/recovery/request/0"
+        autosave = {
+            "csrf": csrf,
+            "base_version": "0",
+            "payload": json.dumps({"descripcion": ["Trabajo privado"]}),
+        }
+        saved = seller.post(url, data=autosave).get_json()
+        self.assertNotIn("Trabajo privado", other.get("/new").text)
+        self.assertIn("Trabajo privado", seller.get("/new").text)
+        discarded = seller.post(
+            url,
+            data=autosave | {"discard": "1", "recovery_revision": saved["revision"]},
+        )
+        self.assertTrue(discarded.get_json()["discarded"])
+        saved = seller.post(url, data=autosave).get_json()
+        data = {
+            "csrf": csrf,
+            "cliente": "Andes",
+            "descripcion": "Trabajo privado",
+            "client_contact_name": "Ana Soto",
+            "client_contact_position": "Compras",
+            "client_email": "ana@example.org",
+            "intent": "review",
+            "submission_key": "a" * 32,
+            "recovery_revision": saved["revision"],
+        }
+        response = seller.post("/new", data=data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, seller.post("/new", data=data).location)
+        self.assertNotIn("Trabajo privado", seller.get("/new").text)
+        with self.app.app_context(), connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM quotes").fetchone()[0], 1)
+
     def test_guided_review_is_read_only_and_approval_checks_version(self):
         owner, csrf = self.login()
         quote_id = self.create_quote(owner, csrf)

@@ -1,5 +1,5 @@
-import os
 import json
+import os
 import tempfile
 import unittest
 
@@ -149,17 +149,28 @@ class PhaseTenStatusContractTests(unittest.TestCase):
                 request_status,workflow_status,version
                 ) VALUES(?,?,?,?,?,?,?,?)""",
                 (
-                    "ITS-SOL-009999", owner_id,
-                    "2026-12-13T10:00:00+00:00", "2026-12-13T10:05:00+00:00",
-                    "{}", "pendiente_asignacion", "borrador", 7,
+                    "ITS-SOL-009999",
+                    owner_id,
+                    "2026-12-13T10:00:00+00:00",
+                    "2026-12-13T10:05:00+00:00",
+                    "{}",
+                    "pendiente_asignacion",
+                    "borrador",
+                    7,
                 ),
             ).lastrowid
             database.execute(
                 """INSERT INTO integration_quote_requests(
                 source,idempotency_key,request_hash,quote_id,correlation_id,received_at
                 ) VALUES(?,?,?,?,?,?)""",
-                ("opportunities-portal", "legacy-quote", "digest", quote_id,
-                 "legacy-correlation", "2026-12-13T10:00:00+00:00"),
+                (
+                    "opportunities-portal",
+                    "legacy-quote",
+                    "digest",
+                    quote_id,
+                    "legacy-correlation",
+                    "2026-12-13T10:00:00+00:00",
+                ),
             )
 
         response = self.app.test_client().get(

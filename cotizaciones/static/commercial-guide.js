@@ -163,7 +163,12 @@
     } else if (event.submitter === save) changed = false;
   });
   window.addEventListener("beforeunload", event => {
-    if (changed) { event.preventDefault(); event.returnValue = true; }
+    if (changed && !form.dataset.recovery) { event.preventDefault(); event.returnValue = true; }
+  });
+  form.addEventListener("recovered", () => {
+    setupRows();
+    get("[data-currency]").dispatchEvent(new Event("change"));
+    show(1);
   });
   form.noValidate = true;
   save.name = "guided";

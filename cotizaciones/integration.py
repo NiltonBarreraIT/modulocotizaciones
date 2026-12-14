@@ -243,9 +243,7 @@ def quote_request_status(quote_id):
             404, "quote_request_not_found", "La solicitud integrada no existe."
         )
     try:
-        status = normalize_quote_status(
-            row["request_status"], row["workflow_status"]
-        )
+        status = normalize_quote_status(row["request_status"], row["workflow_status"])
     except ValueError:
         return _problem(
             409,
@@ -264,7 +262,8 @@ def quote_request_status(quote_id):
             "version": latest_event["remote_version"] if latest_event else 0,
             "changedAt": latest_payload.get("changedAt") or row["last_user_edit_at"],
             "reason": latest_payload.get("reason"),
-            "url": latest_payload.get("url") or (f"{base_url}/quote/{row['id']}" if base_url else None),
+            "url": latest_payload.get("url")
+            or (f"{base_url}/quote/{row['id']}" if base_url else None),
         }
     )
 

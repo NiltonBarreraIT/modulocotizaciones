@@ -68,7 +68,7 @@
           </svg>
         </button>
         <span class="quote-milestone-label" id="milestone-label-{{milestone.key}}">{{milestone_labels[milestone.key]}}</span>
-        <small class="step-note">{% if milestone.at %}<time datetime="{{milestone.at}}">{{milestone.at|local_date}}</time>{% else %}{{'Sin registro' if history_only else milestone.status}}{% endif %}</small>
+        <small class="step-note">{% if milestone.at %}<time datetime="{{milestone.at|replace('+00:00','Z')}}">{{milestone.at|local_date}}</time>{% else %}{{'Sin registro' if history_only else milestone.status}}{% endif %}</small>
         <div class="quote-milestone-tooltip" id="milestone-{{milestone.key}}" role="tooltip" hidden>
           {% if milestone.key == 'taken' %}
           <strong>Asignación actual</strong>
@@ -257,7 +257,7 @@
       <div class="quote-attachment-main"><a href="{{url_for('commercial.download_attachment',quote_id=q.id,attachment_id=attachment.id)}}">{{attachment.original_name}}</a>
       <span class="quote-attachment-meta"><span>{{attachment.size|file_size_mb}}</span><span>{{attachment.source_label}}</span>{% if attachment.is_integrated %}<strong>Integrado</strong>{% endif %}</span></div>
       {% if is_draft_request and is_creator %}
-      <form method="post" action="{{url_for('commercial.remove_draft_attachment',quote_id=q.id,attachment_id=attachment.id)}}">
+      <form method="post" data-confirm-removal action="{{url_for('commercial.remove_draft_attachment',quote_id=q.id,attachment_id=attachment.id)}}">
         <input type="hidden" name="csrf" value="{{csrf}}">
         <button class="secondary" aria-label="Quitar {{attachment.original_name}}">Quitar adjunto</button>
       </form>

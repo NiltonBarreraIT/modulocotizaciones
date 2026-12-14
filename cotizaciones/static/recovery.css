@@ -1,0 +1,26 @@
+.recovery {margin:12px 0;padding:12px 16px;background:#edf6fa;color:#07334d;border-left:4px solid #006895;line-height:1.45}
+.commercial-record-editor .recovery {margin:12px 20px}
+.recovery [hidden],.recovery[hidden] {display:none}
+.recovery-line {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.recovery small {display:block;font-size:.9rem;margin-top:4px}
+.recovery h2,.recovery p {margin:0 0 6px}
+.recovery details {margin:8px 0}
+.recovery summary {cursor:pointer;text-decoration:underline}
+.recovery button {min-height:44px;margin:4px 6px 4px 0}
+.recovery dl {max-height:260px;overflow:auto;background:white;padding:14px;overflow-wrap:anywhere}
+.recovery dt {font-weight:700}
+.recovery dd {white-space:pre-wrap;margin:4px 0 10px}
+.recovery[data-level="saved"] {background:#edf8f2;border-color:#14754f}
+.recovery[data-level="warning"] {background:#fff4df;color:#713e00;border-color:#a86400}
+.recovery :focus-visible {outline:3px solid #006895;outline-offset:3px}
+.recovery:has(+ form[inert]) {position:relative;z-index:4}
+.recovery + form[inert] {opacity:.5}
+
+.recovery {scroll-margin-top:84px}
+.form-actions .copy-status {order:-2;margin-right:auto;align-self:center;color:#38586a}
+.form-actions .copy-status[data-level=saved] {color:#12623f}
+.form-actions .copy-status[data-level=warning] {color:#8d4200;font-weight:650}
+@media(max-width:780px) {
+  form[data-recovery] .form-actions {flex-wrap:wrap}
+  form[data-recovery] .form-actions .copy-status {flex:1 0 100%;text-align:center}
+}

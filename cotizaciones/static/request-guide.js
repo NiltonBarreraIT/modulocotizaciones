@@ -50,7 +50,7 @@
   next.addEventListener("click", advance);
   form.addEventListener("input", () => { changed = true; });
   cancel.addEventListener("click", event => {
-    if (changed && !confirm("¿Salir sin guardar? Se perderán los datos de esta solicitud.")) event.preventDefault();
+    if (!form.dataset.recovery && changed && !confirm("¿Salir sin guardar? Se perderán los datos de esta solicitud.")) event.preventDefault();
   });
   form.addEventListener("submit", event => {
     validateDescription();

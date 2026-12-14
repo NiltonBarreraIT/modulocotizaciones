@@ -50,7 +50,7 @@
             {% if q.workflow_status == 'en_revision' %}
             <div class="approval-action-layout">
               <div class="approval-decision-buttons approval-row-buttons">
-                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
+                <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}"><input type="hidden" name="action" value="approve"><button class="approve-button">Aprobar</button></form>
                 <button type="button" popovertarget="reject-quote-{{q.id}}" class="reject-button">Rechazar</button>
                 <button type="button" popovertarget="return-quote-{{q.id}}" class="secondary">Devolver</button>
               </div>
@@ -60,7 +60,7 @@
               ] %}
               <div id="{{action}}-quote-{{q.id}}" class="approval-reject-popover" popover role="dialog" aria-labelledby="{{action}}-label-{{q.id}}">
                 <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}">
-                  <input type="hidden" name="csrf" value="{{csrf}}">
+                  <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}">
                   <input type="hidden" name="action" value="{{action}}">
                   <label id="{{action}}-label-{{q.id}}" for="{{action}}-reason-{{q.id}}">{{prompt}}</label>
                   {% if action == 'reject' %}<p class="muted">La cotización quedará cerrada. Para pedir ajustes, usa Devolver.</p>{% endif %}
@@ -75,9 +75,9 @@
             </div>
             {% else %}
             <div class="approval-decision-buttons approval-row-buttons">
-              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
+              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}"><input type="hidden" name="action" value="send"><button>Marcar enviada</button></form>
               {% if me.role == 'admin' %}
-              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
+              <form method="post" action="{{url_for('commercial.workflow',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}"><input type="hidden" name="action" value="reopen"><button class="secondary">Reabrir borrador</button></form>
               {% endif %}
             </div>
             {% endif %}

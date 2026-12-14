@@ -7,7 +7,9 @@
   {% else %}
   <p class="muted">Cliente y descripción son obligatorios.</p>
   {% endif %}
+  {% if recovery %}{% include 'recovery.html' %}{% endif %}
   <form method="post" enctype="multipart/form-data">
+    {% if submission_key %}<input type="hidden" name="submission_key" value="{{submission_key}}">{% endif %}
     <input type="hidden" name="csrf" value="{{csrf}}">
     {% if q %}<input type="hidden" name="version" value="{{q.version}}">{% endif %}
     {% if is_request_form %}

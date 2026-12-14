@@ -126,7 +126,8 @@ class PhaseTenWebhookTests(unittest.TestCase):
     def test_internal_workflow_changes_do_not_duplicate_external_status(self):
         with self.app.app_context(), connection() as database:
             database.execute(
-                "UPDATE quotes SET request_status='en_cotizacion',workflow_status='borrador' WHERE id=?",
+                "UPDATE quotes SET request_status='en_cotizacion', "
+                "workflow_status='borrador' WHERE id=?",
                 (self.quote_id,),
             )
             first = enqueue_quote_status_event(database, self.quote_id)

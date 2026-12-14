@@ -1,0 +1,16 @@
+<aside hidden data-file-limit="{{config.ATTACHMENT_MAX_BYTES}}" class="recovery" data-recovery-state="{{recovery|tojson|forceescape}}" aria-label="Guardado automático">
+  <div data-recovery-choice hidden>
+    <h2>{{'La versión guardada cambió' if recovery.stale else '¿Quieres continuar donde quedaste?'}}</h2>
+    <p>Hay una copia privada del {{recovery.saved|local_datetime}}.
+      {% if recovery.stale %}Corresponde a una versión anterior. Revisa tus datos antes de descartarla.{% endif %}
+    </p>
+    <details><summary>Consultar datos de la copia</summary><dl data-recovery-values></dl></details>
+    {% if not recovery.stale %}<button type="button" data-restore>Recuperar datos</button>{% endif %}
+    <button type="button" class="secondary" data-discard>Descartar copia</button>
+  </div>
+  <div class="recovery-line">
+    <span role="status" data-save-note>Guardado automático activo. Solo tú puedes recuperar esta copia.</span>
+    <button type="button" data-retry hidden>Reintentar</button>
+  </div>
+  {% if submission_key %}<small>Los archivos se suben al guardar el borrador. Si retomas la solicitud, vuelve a adjuntarlos.</small>{% endif %}
+</aside>

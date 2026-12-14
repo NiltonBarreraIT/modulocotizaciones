@@ -35,10 +35,12 @@ from .quotes import (
     can_edit_request_draft,
     can_request_approval,
     can_request_correction,
+    clear_recovery,
     editable,
     get_quote,
     load_quote,
     quote_fingerprint,
+    recovery_state,
 )
 from .status_webhooks import enqueue_quote_status_event
 from .word_pdf import PdfConversionError, convert_docx_to_pdf
@@ -340,6 +342,7 @@ def commercial_form(quote_id):
                     ),
                     409,
                 )
+            clear_recovery(database, user, f"commercial:{quote_id}")
             _validate_collaboration_users(database, fresh, submitted_commercial)
             before = {
                 "commercial": get_commercial(database, quote_id),
@@ -402,6 +405,7 @@ def commercial_form(quote_id):
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     return render_template(
         "commercial_form.html",
+        recovery=recovery_state(user, "commercial", quote),
         allow_preview=can_download_offer_pdf(quote, user),
         q=load_quote(quote),
         commercial=commercial,
@@ -436,11 +440,11 @@ def workflow(quote_id):
         }
         quote_data = json.loads(fresh["data"])
         new_request_status = fresh["request_status"]
+        if "version" in request.form and request.form["version"] != str(
+            fresh["version"]
+        ):
+            abort(409, "La oferta cambió. Vuelve a revisar la versión actual.")
         if action == "submit":
-            if "version" in request.form and request.form["version"] != str(
-                fresh["version"]
-            ):
-                abort(409, "La oferta cambió. Vuelve a revisar la versión actual.")
             if old_status != "borrador":
                 abort(400, "Solo los borradores pueden enviarse a revisión")
             if not can_request_approval(fresh, user):

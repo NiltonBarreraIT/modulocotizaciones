@@ -29,9 +29,7 @@ def enqueue_quote_status_event(database, quote_id, reason=None):
     ).fetchone()
     if quote is None:
         return False
-    status = normalize_quote_status(
-        quote["request_status"], quote["workflow_status"]
-    )
+    status = normalize_quote_status(quote["request_status"], quote["workflow_status"])
     source_status = f"{quote['request_status']}/{quote['workflow_status']}"
     previous = database.execute(
         """SELECT payload FROM quote_status_webhook_outbox
@@ -41,10 +39,7 @@ def enqueue_quote_status_event(database, quote_id, reason=None):
     normalized_reason = " ".join(str(reason or "").split())[:1000] or None
     if previous:
         prior = json.loads(previous["payload"])
-        if (
-            prior.get("status") == status
-            and prior.get("reason") == normalized_reason
-        ):
+        if prior.get("status") == status and prior.get("reason") == normalized_reason:
             return False
     version = database.execute(
         """SELECT COALESCE(MAX(remote_version),0)+1

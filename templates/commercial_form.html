@@ -5,7 +5,9 @@
     <div><a class="quote-record-back" href="{{url_for('quotes.detail',quote_id=q.id)}}">Volver a la solicitud</a><h1>Detalle comercial · {{q.number}}</h1><p>{{q.d.cliente or 'Cliente sin identificar'}}</p></div>
     <div><span class="pill workflow">Versión actual {{q.version}}</span><p class="muted">Al guardar crearás una nueva versión en borrador. La aprobación se solicita por separado.</p></div>
   </header>
+  {% if recovery %}{% include 'recovery.html' %}{% endif %}
   <form method="post" data-commercial-form>
+    {% if submission_key %}<input type="hidden" name="submission_key" value="{{submission_key}}">{% endif %}
     <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="version" value="{{q.version}}">
     <ol hidden class="offer-steps" aria-label="Preparación de la oferta">
       {% for step in ['Solicitud','Productos','Precios','Condiciones','Revisión'] %}

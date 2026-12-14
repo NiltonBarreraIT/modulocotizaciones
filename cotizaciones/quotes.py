@@ -1332,12 +1332,120 @@ def index():
     )
 
 
+def recovery_state(user, kind, quote=None):
+    quote_id = quote["id"] if quote else 0
+    slot = f"{kind}:{quote_id}"
+    with connection() as database:
+        row = database.execute(
+            "SELECT * FROM form_recovery WHERE user_id=? AND slot=?",
+            (user["id"], slot),
+        ).fetchone()
+    return {
+        "url": url_for("quotes.autosave", kind=kind, quote_id=quote_id),
+        "version": quote["version"] if quote else 0,
+        "revision": row["revision"] if row else "",
+        "saved": row["saved_at"] if row else None,
+        "payload": json.loads(row["payload"]) if row else None,
+        "stale": bool(row and quote and row["base_version"] != quote["version"]),
+    }
+
+
+def clear_recovery(database, user, slot):
+    # A successful write must never remove a newer copy from another tab.
+    if revision := request.form.get("recovery_revision"):
+        deleted = database.execute(
+            "DELETE FROM form_recovery WHERE user_id=? AND slot=? AND revision=?",
+            (user["id"], slot, revision),
+        )
+        if not deleted.rowcount:
+            abort(409, "Otra pestaña modificó la copia. Abre el formulario de nuevo.")
+
+
+@bp.post("/recovery/<kind>/<int:quote_id>")
+@login_required
+def autosave(kind, quote_id):
+    user = current_user()
+    if kind not in ("request", "commercial") or (not quote_id and kind != "request"):
+        abort(404)
+    slot = f"{kind}:{quote_id}"
+    revision = request.form.get("recovery_revision", "")
+    version = request.form.get("base_version", type=int)
+    with connection() as database:
+        database.execute("BEGIN IMMEDIATE")
+        if quote_id:
+            quote = database.execute(
+                "SELECT * FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+            if not quote or not (
+                editable(quote, user)
+                or (kind == "request" and can_edit_request_draft(quote, user))
+            ):
+                abort(403)
+            if version != quote["version"]:
+                abort(409)
+        elif version != 0:
+            abort(400)
+        if request.form.get("discard") == "1":
+            if not revision:
+                abort(400)
+            clear_recovery(database, user, slot)
+            return {"discarded": True}
+
+        payload = request.form.get("payload", "")
+        if len(payload) > 1_000_000:
+            abort(413)
+        try:
+            fields = json.loads(payload)
+        except ValueError:
+            abort(400)
+        if (
+            not isinstance(fields, dict)
+            or not fields
+            or not all(
+                key
+                not in {
+                    "csrf",
+                    "version",
+                    "intent",
+                    "submission_key",
+                    "recovery_revision",
+                }
+                and isinstance(values, list)
+                and len(values) <= 100
+                and all(isinstance(value, str) for value in values)
+                for key, values in fields.items()
+            )
+        ):
+            abort(400)
+        saved = iso()
+        token = secrets.token_hex(16)
+        if revision:
+            result = database.execute(
+                """UPDATE form_recovery SET revision=?,payload=?,saved_at=?
+                WHERE user_id=? AND slot=? AND revision=? AND base_version=?""",
+                (token, payload, saved, user["id"], slot, revision, version),
+            )
+        else:
+            result = database.execute(
+                """INSERT INTO form_recovery
+                (user_id,slot,base_version,revision,payload,saved_at)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,slot) DO NOTHING""",
+                (user["id"], slot, version, token, payload, saved),
+            )
+        if not result.rowcount:
+            abort(409)
+    return {"revision": token, "saved": saved}
+
+
 @bp.route("/new", methods=["GET", "POST"])
 @login_required
 def create():
     user = current_user()
     available_statuses = allowed_statuses("", user, creating=True)
     if request.method == "POST":
+        submission_key = request.form.get("submission_key") or None
+        if submission_key and not re.fullmatch("[a-f0-9]{32}", submission_key):
+            abort(400)
         save_draft = request.form.get("intent") == "review"
         data = form_data(validate=False)
         data["solicitud"] = local_today().isoformat()
@@ -1374,6 +1482,19 @@ def create():
         attachments = store_attachments(initial_uploads, max_files=5)
         try:
             with connection() as database:
+                database.execute("BEGIN IMMEDIATE")
+                if submission_key:
+                    existing = database.execute(
+                        "SELECT id FROM quotes WHERE owner_id=? AND submission_key=?",
+                        (user["id"], submission_key),
+                    ).fetchone()
+                    if existing:
+                        for attachment in attachments:
+                            remove_attachment(attachment)
+                        return redirect(
+                            url_for("quotes.detail", quote_id=existing["id"])
+                        )
+                clear_recovery(database, user, "request:0")
                 contact_id = save_request_contact(
                     database, client_id, contact, timestamp
                 )
@@ -1403,8 +1524,9 @@ def create():
                 correlative = next_correlative(database)
                 number = quote_number("SOL", correlative)
                 database.execute(
-                    "UPDATE quotes SET number=?,correlative=? WHERE id=?",
-                    (number, correlative, quote_id),
+                    """UPDATE quotes SET number=?,correlative=?,submission_key=?
+                    WHERE id=?""",
+                    (number, correlative, submission_key, quote_id),
                 )
                 database.execute(
                     """INSERT INTO audit(
@@ -1435,6 +1557,8 @@ def create():
     catalogs = active_catalog_options()
     return render_template(
         "form.html",
+        recovery=recovery_state(user, "request"),
+        submission_key=secrets.token_hex(16),
         q=None,
         values={
             "solicitud": local_today().isoformat(),
@@ -1843,6 +1967,7 @@ def edit(quote_id):
     current_data = json.loads(quote["data"])
     if request.method == "POST":
         request_only_fields = {
+            "recovery_revision",
             "csrf",
             "version",
             "solicitud",
@@ -1937,6 +2062,7 @@ def edit(quote_id):
                     ),
                     409,
                 )
+            clear_recovery(database, user, f"request:{quote_id}")
             fresh_data = json.loads(fresh["data"])
             validate_status_transition(
                 fresh_data.get("estado", ""), data.get("estado", ""), user
@@ -2038,6 +2164,7 @@ def edit(quote_id):
             ).fetchall()
     return render_template(
         "form.html",
+        recovery=recovery_state(user, "request", quote),
         q=load_quote(quote),
         values=current_data
         | {

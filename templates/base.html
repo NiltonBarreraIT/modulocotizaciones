@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
   {% if is_request_form and not q %}
   <link rel="stylesheet" href="{{url_for('static',filename='request-guide.css')}}">
-  <script src="{{url_for('static',filename='request-guide.js')}}" defer></script>
+  <script src="{{url_for('static',filename='request-guide.js',v='recovery1')}}" defer></script>
   {% endif %}
   {% if request.endpoint == 'dashboard.dashboard' %}
   <link rel="stylesheet" href="{{url_for('static',filename='home-tasks.css')}}">
@@ -23,6 +23,9 @@
   {% endif %}
   {% if request.endpoint == 'commercial.commercial_form' %}
   <link rel="stylesheet" href="{{url_for('static',filename='commercial-guide.css')}}">
+  {% endif %}
+  {% if recovery %}
+  <link rel="stylesheet" href="{{url_for('static',filename='recovery.css')}}">
   {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
@@ -113,7 +116,13 @@
   </main>
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts')}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
-  <script src="{{url_for('static',filename='commercial-guide.js')}}" defer></script>
+  <script src="{{url_for('static',filename='commercial-guide.js',v='recovery1')}}" defer></script>
+  {% endif %}
+  {% if request.endpoint in ('quotes.detail','dashboard.approvals','quotes.index') %}
+  <script src="{{url_for('static',filename='submission-guard.js')}}" defer></script>
+  {% endif %}
+  {% if recovery %}
+  <script src="{{url_for('static',filename='recovery.js')}}" defer></script>
   {% endif %}
 </body>
 </html>
