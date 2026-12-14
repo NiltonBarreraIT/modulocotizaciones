@@ -1,6 +1,7 @@
 """Borradores conversacionales. Los valores de catálogo se validan en cada turno."""
 
 import json
+import re
 import secrets
 import time
 from datetime import date
@@ -12,12 +13,12 @@ from .constants import FIELDS
 from .db import iso
 from .deadlines import local_today
 from .numbering import next_correlative, quote_number
-from .quotes import quote_fingerprint, validate_quote_data
+from .quotes import quote_fingerprint, save_request_contact, validate_quote_data
 
 QUESTIONS = {
     "client": "¿Para qué cliente necesitas cotizar?",
     "opportunity": "¿Quieres asociar una oportunidad?",
-    "contact": "¿Quién recibirá la propuesta?",
+    "contact": "¿Con quién estás cotizando en la empresa del cliente?",
     "description": "¿Qué necesitas cotizar?",
     "kind": "¿Qué tipo de cotización necesitas?",
     "due": "¿Para cuándo necesitas la propuesta?",
@@ -100,8 +101,52 @@ def options(db, uid, profile, field, answers):
     return {}
 
 
-def answer(db, uid, profile, field, answers, value):
+CONTACT_FIELDS = {
+    "full_name": ("Nombre y apellido", "¿Cuál es el nombre y apellido del contacto?"),
+    "position": ("Cargo", "¿Qué cargo tiene?"),
+    "email": ("Correo", "¿Cuál es su correo electrónico?"),
+    "phone": ("Teléfono", "¿Cuál es su teléfono? Escribe Omitir si no lo tienes."),
+}
+
+
+def steps(answers, chat):
+    if not chat:
+        return list(QUESTIONS)
+    fields = ["client", "kind", "due", "opportunity", "contact"]
+    if answers.get("contact", {}).get("key") == "nuevo":
+        fields.extend(CONTACT_FIELDS)
+    return fields + ["description"]
+
+
+def manual_value(db, profile, answers, field, value):
+    if field == "full_name" and (len(value.split()) < 2 or len(value) > 150):
+        raise ValueError("Escribe nombre y apellido, hasta 150 caracteres.")
+    if field == "position" and not 1 <= len(value) <= 150:
+        raise ValueError("Escribe un cargo de hasta 150 caracteres.")
+    if field == "email":
+        value = value.lower()
+        if len(value) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("Escribe un correo válido, por ejemplo nombre@empresa.cl.")
+        if (
+            not profile
+            and db.execute(
+                """SELECT 1 FROM client_contacts
+            WHERE client_id=? AND lower(email)=?""",
+                (int(answers["client"]["key"]), value),
+            ).fetchone()
+        ):
+            raise ValueError("Correo ya registrado. Escribe Contactos para elegirlo.")
+    if field == "phone" and len(value) > 50:
+        raise ValueError("El teléfono admite hasta 50 caracteres.")
+    return {"key": value, "label": value or "Sin teléfono"}
+
+
+def answer(db, uid, profile, field, answers, value, chat=False):
     value = value.strip()
+    if chat and field in CONTACT_FIELDS:
+        return manual_value(db, profile, answers, field, value)
+    if chat and field == "contact" and value == "nuevo":
+        return {"key": "nuevo", "label": "Nuevo contacto"}
     if field == "description":
         if not 1 <= len(value) <= 5000:
             raise ValueError(
@@ -130,17 +175,22 @@ def answer(db, uid, profile, field, answers, value):
 
 def invalidate(answers, field):
     answers.pop(field, None)
+    if field in ("client", "contact"):
+        for k in CONTACT_FIELDS:
+            answers.pop(k, None)
     if field == "client":
         answers.pop("opportunity", None)
         answers.pop("contact", None)
 
 
-def refresh(db, uid, profile, answers):
-    for field in QUESTIONS:
+def refresh(db, uid, profile, answers, chat=False):
+    for field in steps(answers, chat):
         if field not in answers:
             continue
         try:
-            current = answer(db, uid, profile, field, answers, answers[field]["key"])
+            current = answer(
+                db, uid, profile, field, answers, answers[field]["key"], chat
+            )
         except ValueError:
             current = None
         if current != answers[field]:
@@ -155,11 +205,15 @@ def register(db, user, token, answers):
     uid = user["id"]
     cid = int(answers["client"]["key"])
     op = int(answers["opportunity"]["key"]) or None
-    contact = db.execute(
-        """SELECT * FROM client_contacts WHERE id=? AND client_id=?
-        AND active=1""",
-        (int(answers["contact"]["key"]), cid),
-    ).fetchone()
+    if answers["contact"]["key"] == "nuevo":
+        contact = {k: answers[k]["key"] for k in CONTACT_FIELDS}
+        contact["id"] = None
+    else:
+        contact = db.execute(
+            """SELECT * FROM client_contacts WHERE id=? AND client_id=?
+            AND active=1""",
+            (int(answers["contact"]["key"]), cid),
+        ).fetchone()
     clients = portfolio(db, uid, cid)
     client = clients[0] if clients else None
     if not client or not contact:
@@ -178,6 +232,7 @@ def register(db, user, token, answers):
     validate_quote_data(data)
     serialized = json.dumps(data, ensure_ascii=False)
     stamp = iso()
+    contact_id = save_request_contact(db, cid, contact, stamp)
     seq = next_correlative(db)
     number = quote_number("SOL", seq)
     qid = db.execute(
@@ -198,7 +253,7 @@ def register(db, user, token, answers):
             contact["full_name"],
             contact["email"],
             contact["phone"],
-            contact["id"],
+            contact_id,
             seq,
             token,
             stamp,
@@ -216,7 +271,7 @@ def register(db, user, token, answers):
     return number
 
 
-def process(db, user, profile, form):
+def process(db, user, profile, form, *, chat=False):
     uid = user["id"]
     now = int(time.time())
     db.execute("DELETE FROM whatsapp_drafts WHERE expires<=?", (now,))
@@ -250,21 +305,31 @@ def process(db, user, profile, form):
             db.execute("DELETE FROM whatsapp_drafts WHERE token=?", (token,))
             return dict(result="cancel")
         else:
-            error = refresh(db, uid, profile, answers)
-            field = next((k for k in QUESTIONS if k not in answers), None)
+            error = refresh(db, uid, profile, answers, chat)
+            field = next((k for k in steps(answers, chat) if k not in answers), None)
             if not error:
-                if action == "browse" and field in (
-                    "client",
-                    "contact",
-                    "kind",
-                    "opportunity",
+                if action == "browse" and (
+                    chat
+                    or field
+                    in (
+                        "client",
+                        "contact",
+                        "kind",
+                        "opportunity",
+                    )
                 ):
                     # Se vuelve a presentar el catálogo sin registrar una respuesta.
                     pass
                 elif action == "answer" and field:
                     try:
                         answers[field] = answer(
-                            db, uid, profile, field, answers, form.get("value", "")
+                            db,
+                            uid,
+                            profile,
+                            field,
+                            answers,
+                            form.get("value", ""),
+                            chat,
                         )
                     except ValueError as exc:
                         error = str(exc)
@@ -285,13 +350,23 @@ def process(db, user, profile, form):
                     return dict(result=result)
                 else:
                     abort(400)
+            if chat and "client" in answers and "opportunity" not in answers:
+                available = options(db, uid, profile, "opportunity", answers)
+                if len(available) == 1:
+                    answers["opportunity"] = {"key": "0", "label": available["0"]}
             rev += 1
             db.execute(
                 "UPDATE whatsapp_drafts SET revision=?,payload=? WHERE token=?",
                 (rev, json.dumps(answers), token),
             )
-    field = next((k for k in QUESTIONS if k not in answers), None)
+    field = next((k for k in steps(answers, chat) if k not in answers), None)
     return dict(
+        fields=steps(answers, chat),
+        has_opportunities=bool(
+            chat
+            and not field
+            and len(options(db, uid, profile, "opportunity", answers)) > 1
+        ),
         previous=previous,
         token=token,
         revision=rev,

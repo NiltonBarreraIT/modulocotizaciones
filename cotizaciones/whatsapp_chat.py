@@ -3,10 +3,12 @@
 import json
 import re
 import time
+from datetime import datetime, timedelta
 
 from . import whatsapp as wa
 from . import whatsapp_queries as queries
 from . import whatsapp_requests as drafts
+from .deadlines import local_today
 
 
 def menu(user, link):
@@ -108,7 +110,7 @@ def client_choices(state, choices):
     return "\n".join(lines)
 
 
-def show_step(state, result):
+def show_step(state, result, user):
     if "result" in result:
         state.clear()
         number = result["result"]
@@ -126,17 +128,58 @@ def show_step(state, result):
         lines.append(result["error"])
     choices = result["choices"]
     if not field:
-        for i, k in enumerate(drafts.QUESTIONS, 1):
-            lines.append(f"{i}. {drafts.LABELS[k]}: {result['answers'][k]['label']}")
+        lines.extend(
+            [
+                "Revisa tu solicitud",
+                f"Vendedor: {user['display_name']}",
+                f"Fecha de solicitud: {local_today():%d-%m-%Y}",
+            ]
+        )
+        state["fields"] = [
+            k
+            for k in result["fields"]
+            if k != "opportunity"
+            or result["answers"][k]["key"] != "0"
+            or result["has_opportunities"]
+        ]
+        for i, k in enumerate(state["fields"], 1):
+            label = (
+                drafts.LABELS[k] if k in drafts.LABELS else drafts.CONTACT_FIELDS[k][0]
+            )
+            lines.append(f"{i}. {label}: {result['answers'][k]['label']}")
+        if not state.get("demo") and result["answers"]["contact"]["key"] == "nuevo":
+            lines.append("El nuevo contacto se guardará en la ficha del cliente.")
         lines.append("Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR.")
     else:
+        if field in drafts.CONTACT_FIELDS:
+            lines.extend(
+                [drafts.CONTACT_FIELDS[field][1], "Escribe Contactos para volver."]
+            )
+            return "\n".join(lines)
+        if field == "contact":
+            choices = {"nuevo": "Ingresar un contacto nuevo", **choices}
+        section = {
+            "client": "1/3 · Datos de la solicitud",
+            "kind": "1/3 · Datos de la solicitud",
+            "due": "1/3 · Datos de la solicitud",
+            "contact": "2/3 · Persona de contacto",
+            "description": "3/3 · Requerimiento",
+        }
+        if field in section:
+            lines.append(section[field])
+        if field == "kind" and "client" in result["answers"]:
+            lines.append(result["answers"]["client"]["label"])
         lines.append(drafts.QUESTIONS[field])
         if field == "client":
             lines.append(client_choices(state, choices))
         elif field == "description":
-            lines.append("Describe productos y cantidades (máximo 1500 caracteres).")
+            lines.append(
+                "Indica productos, cantidades y características (máx. 1500 caracteres)."
+            )
         elif field == "due":
-            lines.append("Escribe AAAA-MM-DD o Sin fecha.")
+            lines.append(
+                "Fecha límite opcional. Escribe DD-MM-AAAA, hoy, mañana o Sin fecha."
+            )
         elif not choices:
             lines.append("Sin opciones. Escribe Cancelar y revisa el portal.")
         else:
@@ -148,7 +191,11 @@ def show_step(state, result):
             state["options"] = dict(items[offset : offset + 7])
             for k, v in state["options"].items():
                 lines.append(f"{k} · {v[:200]}")
-            lines.append("Responde con el número de la opción.")
+            lines.append(
+                "Responde con el número o escribe Nuevo."
+                if field == "contact"
+                else "Responde con el número de la opción."
+            )
             if offset + 7 < len(items):
                 lines.append("Siguiente para ver más.")
             if offset:
@@ -164,6 +211,15 @@ def draft_turn(db, user, state, text):
         field = state["field"]
         if key == "cancelar":
             form["action"] = "cancel"
+        elif not state.get("guided"):
+            form.update(action="browse")
+        elif field in drafts.CONTACT_FIELDS and key == "contactos":
+            form.update(action="edit", field="contact")
+        elif field in drafts.CONTACT_FIELDS:
+            form.update(
+                action="answer",
+                value="" if field == "phone" and key == "omitir" else text,
+            )
         elif field == "client":
             candidate = state.pop("candidate", None)
             selected = state.get("options", {}).get(text)
@@ -193,9 +249,13 @@ def draft_turn(db, user, state, text):
         elif (
             key.startswith("editar ")
             and not field
-            and key[7:] in ("1", "2", "3", "4", "5", "6")
+            and key[7:]
+            in [str(i + 1) for i in range(len(state.get("fields", drafts.QUESTIONS)))]
         ):
-            form.update(action="edit", field=list(drafts.QUESTIONS)[int(key[7:]) - 1])
+            form.update(
+                action="edit",
+                field=state.get("fields", list(drafts.QUESTIONS))[int(key[7:]) - 1],
+            )
         elif not field:
             if key != "confirmar":
                 return "Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR."
@@ -206,6 +266,24 @@ def draft_turn(db, user, state, text):
             )
             form.update(action="browse")
         else:
+            if field == "contact" and key == "nuevo":
+                text = "nuevo"
+            if field == "due":
+                if key in ("hoy", "manana"):
+                    text = (
+                        local_today() + timedelta(days=int(key == "manana"))
+                    ).isoformat()
+                elif key in ("omitir", "sin fecha", "no"):
+                    text = ""
+                elif re.fullmatch(r"\d{1,2}[-/]\d{1,2}[-/]\d{4}", text):
+                    try:
+                        text = (
+                            datetime.strptime(text.replace("/", "-"), "%d-%m-%Y")
+                            .date()
+                            .isoformat()
+                        )
+                    except ValueError:
+                        return "Fecha inválida. Escribe DD-MM-AAAA o Sin fecha."
             if field == "description" and len(text) > 1500:
                 return "Reduce el requerimiento a 1500 caracteres."
             if field not in ("description", "due") and text not in state.get(
@@ -217,8 +295,11 @@ def draft_turn(db, user, state, text):
                 value="" if field == "due" and key == "sin fecha" else text,
             )
             state.pop("offset", None)
-    result = drafts.process(db, user, "ana" if state.get("demo") else "", form)
-    return show_step(state, result)
+    state["guided"] = True
+    result = drafts.process(
+        db, user, "ana" if state.get("demo") else "", form, chat=True
+    )
+    return show_step(state, result, user)
 
 
 def respond(db, link, text, state):

@@ -139,7 +139,7 @@ class ChatTests(unittest.TestCase):
               VALUES(1,1,'Ana Test','TI','ana@example.org','','')""")
             kind = db.execute("""SELECT id FROM catalog_entries
             WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
-        for text in ["1", "1", "Sí", "0", "1", "10 equipos", str(kind), "sin fecha"]:
+        for text in ["1", "1", "Sí", str(kind), "sin fecha", "1", "10 equipos"]:
             result = self.post(text)
         self.assertIn("CONFIRMAR", result)
         self.assertIn("ITS-SOL-", self.post("confirmar", "final"))
@@ -197,11 +197,11 @@ class ChatTests(unittest.TestCase):
         for answer in [
             "1",
             "sí",
+            "1",
+            "sin fecha",
             "0",
             "1",
             "15 notebooks",
-            "1",
-            "sin fecha",
             "confirmar",
         ]:
             result = self.post(answer)
@@ -239,14 +239,14 @@ class ChatTests(unittest.TestCase):
         self.assertIn("¿Confirmas", self.post("2"))
         self.assertIn("Clínica Norte", self.post("No"))
         self.assertIn("¿Confirmas", self.post("12345631k"))
-        self.assertIn("oportunidad", self.post("Si"))
+        self.assertIn("tipo de cotización", self.post("Si"))
         with connection() as db:
             db.execute("""INSERT INTO client_contacts(id,client_id,full_name,
                 position,email,created_at,updated_at)
                 VALUES(1,31,'Ana Test','TI','ana@example.org','','')""")
             kind = db.execute("""SELECT id FROM catalog_entries
                 WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
-        for value in ["0", "1", "10 equipos", str(kind), "sin fecha", "confirmar"]:
+        for value in [str(kind), "sin fecha", "1", "10 equipos", "confirmar"]:
             result = self.post(value)
         self.assertIn("registrada", result)
         with connection() as db:
@@ -266,3 +266,54 @@ class ChatTests(unittest.TestCase):
         with connection() as db:
             db.execute("DELETE FROM client_sellers WHERE user_id=81")
         self.assertIn("No hay clientes", self.post("sí"))
+
+    def test_guided_manual_contact(self):
+        self.seed_portfolios()
+        self.verify(self.uid)
+        with connection() as db:
+            kind = db.execute("""SELECT id FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
+        for value in ("1", "clinica norte", "si", str(kind)):
+            result = self.post(value)
+        self.assertIn("Fecha límite", result)
+        self.assertIn("inválida", self.post("31/02/2028"))
+        prompt = self.post("mañana")
+        self.assertIn("¿Con quién estás cotizando en la empresa del cliente?", prompt)
+        self.assertIn("contacto nuevo", prompt)
+        self.assertIn("nombre y apellido", self.post("Nuevo"))
+        self.assertIn("nombre y apellido", self.post("María"))
+        self.post("María López")
+        self.post("Compras")
+        self.assertIn("correo válido", self.post("mal"))
+        self.post("maria@example.org")
+        self.assertIn("Requerimiento", self.post("omitir"))
+        result = self.post("5 equipos")
+        self.assertIn("María López", result)
+        self.assertIn("Fecha de solicitud", result)
+        self.assertIn("Vendedor", result)
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM client_contacts").fetchone())
+        self.assertIn("ITS-SOL-", self.post("confirmar"))
+        with connection() as db:
+            self.assertTrue(
+                db.execute("""SELECT 1 FROM client_contacts c
+              JOIN quotes q ON q.client_contact_id=c.id
+              WHERE c.client_id=31 AND c.email='maria@example.org'""").fetchone()
+            )
+
+    def test_resume_legacy_opportunity_and_cancel(self):
+        self.seed_portfolios()
+        self.verify(self.uid)
+        for text in ("1", "clinica norte", "si"):
+            self.post(text)
+        with connection() as db:
+            state = json.loads(
+                db.execute("SELECT context FROM whatsapp_chat").fetchone()[0]
+            )
+            state.pop("guided")
+            state["field"] = "opportunity"
+            db.execute("UPDATE whatsapp_chat SET context=?", (json.dumps(state),))
+        self.assertIn("tipo de cotización", self.post("0"))
+        self.assertIn("cancelada", self.post("Cancelar"))
+        with connection() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM whatsapp_requests").fetchone())
