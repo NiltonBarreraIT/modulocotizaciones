@@ -30,7 +30,7 @@
           <td data-label="Alcance" class="approval-scope">
             {% if preview|length > 100 %}
             <details>
-              <summary>{{preview|truncate(100, false, '…', 0)}}</summary>
+              <summary><span class="scope-preview">{{preview|truncate(100, false, '…', 0)}} <span class="scope-toggle">Ver más</span></span><span class="scope-toggle scope-collapse">Ver menos</span></summary>
               <div class="approval-scope-text">{{scope}}</div>
             </details>
             {% else %}

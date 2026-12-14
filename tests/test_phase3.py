@@ -325,7 +325,14 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertEqual(data["estado"], "")
 
     def save_commercial(
-        self, client, token, quote_id, version=1, currency="USD", profit_usd="38,30"
+        self,
+        client,
+        token,
+        quote_id,
+        version=1,
+        currency="USD",
+        profit_usd="38,30",
+        **overrides,
     ):
         return client.post(
             f"/quote/{quote_id}/commercial",
@@ -355,8 +362,27 @@ class PhaseThreeTests(unittest.TestCase):
                 "item_quantity": ["2", "1"],
                 "item_unit_price": ["100", "50"],
                 "item_discount": ["10", "0"],
+                **overrides,
             },
         )
+
+    def test_commercial_without_shared_seller_accepts_zero(self):
+        owner, owner_token = self.login()
+        quote_id = self.create_quote(owner, owner_token, "Cliente sin compartir")
+        self.assign_estimator(quote_id)
+        client, token = self.login("estimator")
+        response = self.save_commercial(
+            client, token, quote_id, shared_user_id="", shared_percent="0"
+        )
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            row = database.execute(
+                "SELECT shared_user_id, shared_percent "
+                "FROM quote_commercial WHERE quote_id=?",
+                (quote_id,),
+            ).fetchone()
+            self.assertIsNone(row["shared_user_id"])
+            self.assertEqual(row["shared_percent"], "")
 
     def test_private_recovery_conflicts_and_cleanup(self):
         owner, csrf = self.login()

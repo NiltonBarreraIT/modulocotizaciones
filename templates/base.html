@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261210-delivery-compliance')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261214-approval-scope')}}">
   {% if request.endpoint == 'quotes.detail' %}
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
   {% endif %}
@@ -140,7 +140,7 @@
   {% endif %}
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts',ui=9)}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
-  <script src="{{url_for('static',filename='commercial-guide.js',v='recovery1')}}" defer></script>
+  <script src="{{url_for('static',filename='commercial-guide.js',v='sharing2')}}" defer></script>
   {% endif %}
   {% if request.endpoint in ('quotes.detail','dashboard.approvals','quotes.index','quotes.notifications') %}
   <script src="{{url_for('static',filename='submission-guard.js')}}" defer></script>

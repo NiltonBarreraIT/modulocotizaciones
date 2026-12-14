@@ -170,6 +170,8 @@ def parse_commercial_form(form):
     except ValueError as error:
         raise ValueError("Usuario de colaboración inválido") from error
     shared_percent_value = form.get("shared_percent", "").strip()
+    if not shared_user_id and re.fullmatch(r"0+(?:[.,]0+)?", shared_percent_value):
+        shared_percent_value = ""
     if bool(shared_user_id) != bool(shared_percent_value):
         raise ValueError(
             "Negocio compartido y porcentaje compartido deben informarse juntos"
