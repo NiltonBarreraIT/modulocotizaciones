@@ -12,23 +12,26 @@ from .deadlines import local_today
 
 
 def menu(user, link):
-    lines = [f"Hola, {user['display_name']}. Soy el asistente de ITS."]
+    lines = [f"👋 Hola, {user['display_name']}. Soy el asistente de ITS.\n"]
     if link["can_create"]:
-        lines.append("1. Nueva solicitud real")
+        lines.append("1. 📝 Nueva solicitud real")
     if link["can_read"]:
         lines.extend(
             [
-                "2. Consultar folio",
-                "3. Pendientes",
-                "4. Cotizaciones listas",
-                "5. Buscar cliente",
+                "2. 🔎 Consultar folio",
+                "3. ⏳ Pendientes",
+                "4. 🟢 Cotizaciones listas",
+                "5. 🏢 Buscar cliente",
             ]
         )
         if link["pilot"]:
-            lines.append("6. Buscar por vendedor")
+            lines.append("6. 👤 Buscar por vendedor")
     if link["pilot"]:
-        lines.append("7. Simular solicitud")
-    return "\n".join(lines + ["Responde con el número o escribe Menú."])
+        lines.append("7. 🧪 Simular solicitud")
+    lines.append("\nResponde con el número o escribe Menú.")
+    if link["can_read"]:
+        lines.append("💡 También puedes escribir «Cómo va mi cotización 4018».")
+    return "\n".join(lines)
 
 
 def admin_rows(db):
@@ -118,19 +121,19 @@ def show_step(state, result, user):
             return "Solicitud cancelada. Escribe Menú para continuar."
         if number.startswith("DEMO-"):
             return f"Simulación completada: {number}. No se creó una solicitud real."
-        return f"Solicitud {number} registrada. Pendiente de asignación."
+        return f"✅ Solicitud {number} registrada.\n🟡 Pendiente de asignación."
     state.update(
         token=result["token"], revision=str(result["revision"]), field=result["field"]
     )
     field = result["field"]
-    lines = ["Simulación" if state.get("demo") else "Solicitud real"]
+    lines = ["🧪 Simulación" if state.get("demo") else "📝 Solicitud real"]
     if result["error"]:
-        lines.append(result["error"])
+        lines.append("⚠️ " + result["error"])
     choices = result["choices"]
     if not field:
         lines.extend(
             [
-                "Revisa tu solicitud",
+                "📋 Revisa tu solicitud",
                 f"Vendedor: {user['display_name']}",
                 f"Fecha de solicitud: {local_today():%d-%m-%Y}",
             ]

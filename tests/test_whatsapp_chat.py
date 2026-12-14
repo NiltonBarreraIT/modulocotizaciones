@@ -117,7 +117,7 @@ class ChatTests(unittest.TestCase):
     def test_admin(self):
         self.assertIsNone(self.post("hola"))
         self.verify(self.uid)
-        self.assertIn("Buscar por vendedor", self.post("hola"))
+        self.assertIn("6. 👤 Buscar por vendedor", self.post("hola"))
         self.assertIn("Cliente global", self.post("ITS-SOL-000777"))
         self.assertIn("Cliente global", self.post("vendedor Ana"))
         self.assertIn("Cliente global", self.post("3"))
@@ -413,7 +413,9 @@ class ChatTests(unittest.TestCase):
             "4018",
             "004018",
         ):
-            self.assertIn("ITS-SOL-004018", self.post(msg))
+            self.assertIn(
+                "🟡 Registrada\n📄 ITS-SOL-004018\n🏢 Cliente global", self.post(msg)
+            )
         self.assertNotIn("Cliente global", self.post("cotización 418"))
         self.post("2")
         self.assertIn("ITS-SOL-004018", self.post("4018"))

@@ -15,6 +15,17 @@ LABELS = {
     "rechazada": "Rechazada",
     "enviada": "Emitida",
 }
+STATUS_ICONS = {
+    "registrada": "🟡",
+    "pendiente_asignacion": "🟡",
+    "en_cotizacion": "🔵",
+    "en_correccion": "🔵",
+    "requiere_informacion": "🔴",
+    "entregada": "🟢",
+    "enviada": "🟢",
+    "cancelada": "⛔",
+    "rechazada": "⛔",
+}
 PENDING = {
     "registrada",
     "pendiente_asignacion",
@@ -158,14 +169,20 @@ def reply(rows, message, page=0):
     lines = []
     if len(matches) > 1:
         lines.append(
-            f"Solicitudes {offset + 1}–{min(offset + PAGE, len(matches))} "
+            f"📋 Solicitudes {offset + 1}–{min(offset + PAGE, len(matches))} "
             f"de {len(matches)}"
         )
     for r in matches[offset : offset + PAGE]:
-        label = LABELS.get(status(r), "Consulta el estado en el portal")
+        code = status(r)
+        label = LABELS.get(code, "Consulta el estado en el portal")
+        icon = STATUS_ICONS.get(code, "⚪")
         updated = format_local_datetime(r["last_user_edit_at"])
         lines.append(
-            f"{r['number']} · {r['client'] or 'Sin cliente'}\n"
-            f"{label}\nActualización · {updated}"
+            f"{icon} {label}\n📄 {r['number']}\n"
+            f"🏢 {r['client'] or 'Sin cliente'}\n🕒 Actualización · {updated}"
         )
+        if len(matches) == 1 and code == "pendiente_asignacion":
+            lines.append("Falta asignar a la persona que preparará tu cotización.")
+        elif len(matches) == 1 and code == "requiere_informacion":
+            lines.append("Revisa en el portal qué información falta para continuar.")
     return "\n\n".join(lines), offset + PAGE < len(matches)
