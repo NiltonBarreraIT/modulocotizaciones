@@ -19,6 +19,7 @@ from flask import (
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash
 
+from . import whatsapp
 from .auth import admin_required, current_user
 from .catalog_service import CATALOG_FIELD_LABELS, CATALOG_TYPES
 from .commercial_service import snapshot_quote
@@ -786,6 +787,8 @@ def _set_user_role(database, user_id, role, actor_id):
         "UPDATE users SET role=?,access_role=? WHERE id=?",
         ("admin" if role["profile"] == "admin" else "usuario", role["code"], user_id),
     )
+    if role["code"] != "vendedor":
+        whatsapp.revoke(database, user_id, actor_id)
     if role["profile"] == "cotizador":
         database.execute("INSERT INTO quote_estimators(user_id) VALUES(?)", (user_id,))
 
@@ -865,9 +868,10 @@ def edit_user(user_id):
             (user_id,),
         ).fetchone()
         roles = _role_options(database)
+        link = whatsapp.get_link(database, user_id)
     if not user:
         abort(404)
-    return render_template("user_edit.html", edited_user=user, roles=roles)
+    return render_template("user_edit.html", edited_user=user, roles=roles, link=link)
 
 
 @bp.post("/users/<int:user_id>/access/<any(disable,enable):action>")
@@ -889,6 +893,8 @@ def update_user_access(user_id, action):
             (active, user_id, active),
         )
         if updated.rowcount:
+            if not active:
+                whatsapp.revoke(database, user_id, actor["id"])
             database.execute(
                 """UPDATE password_reset_tokens SET used_at=?
                 WHERE user_id=? AND used_at IS NULL""",
@@ -995,6 +1001,9 @@ def update_user_profile(user_id):
                 WHERE id=?""",
                 (email, first_name, last_name, email, phone, user_id),
             )
+            link = whatsapp.get_link(database, user_id)
+            if link and link["mobile"] != whatsapp.mobile(phone):
+                whatsapp.revoke(database, user_id, actor["id"])
         flash("Perfil actualizado")
     except INTEGRITY_ERRORS:
         flash("Ya existe un usuario con ese correo", "error")

@@ -95,6 +95,9 @@ def create_app(test_config=None):
     app.add_template_filter(format_local_datetime, "local_datetime")
     app.add_template_filter(format_local_date, "local_date")
     app.add_template_filter(format_file_size_mb, "file_size_mb")
+    from . import whatsapp
+
+    app.register_blueprint(whatsapp.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(quotes.bp)
     app.register_blueprint(admin.bp)

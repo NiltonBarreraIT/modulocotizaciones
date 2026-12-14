@@ -35,6 +35,9 @@
   <script src="{{url_for('static',filename='help.js')}}" defer></script>
   {% endif %}
   <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css',v='20261214-mobile')}}">
+  {% if request.endpoint == 'whatsapp.simulator' %}
+  <link rel="stylesheet" href="{{url_for('static',filename='whatsapp.css')}}">
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -113,6 +116,9 @@
           <summary>{{me.display_name}}</summary>
           <div class="profile-menu-panel">
             <span>{{me.role_name}}</span>
+            {% if me.role_code == 'vendedor' %}
+            <a href="{{url_for('whatsapp.account')}}">Mi WhatsApp</a>
+            {% endif %}
             <form action="{{url_for('auth.logout')}}" method="post">
               <input type="hidden" name="csrf" value="{{csrf}}">
               <button class="secondary">Cerrar sesión</button>

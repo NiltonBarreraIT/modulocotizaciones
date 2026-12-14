@@ -20,6 +20,8 @@ SQLITE_MIGRATIONS = PROJECT_ROOT / "migrations"
 TABLES = (
     "system_roles",
     "users",
+    "whatsapp_links",
+    "whatsapp_events",
     "form_recovery",
     "login_attempts",
     "clients",

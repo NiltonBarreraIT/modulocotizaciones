@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="wa-shell">
+  <a href="{{url_for('admin.panel' if demo else 'whatsapp.account')}}">← {{'Administración' if demo else 'Mi WhatsApp'}}</a>
+  <h1>Simulador de WhatsApp</h1>
+  <form method="post" class="wa-layout" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <button type="submit" hidden>Consultar</button>
+    <div class="wa-tools">
+      {% if demo %}
+      <label for="wa-profile">Vendedor de prueba</label>
+      <select id="wa-profile" name="profile">
+        <option value="ana" {% if profile=='ana' %}selected{% endif %}>Ana Ríos</option>
+        <option value="leo" {% if profile=='leo' %}selected{% endif %}>Leo Díaz</option>
+      </select>
+      <p>Ambos atienden a Banco Sur. Prueba el mismo folio con cada perfil para comparar el acceso.</p>
+      {% else %}
+      <h2>{{me.display_name}}</h2>
+      <p>Consultas de solo lectura sobre tus solicitudes del portal.</p>
+      {% endif %}
+      <h2>Consultas rápidas</h2>
+      {% set prompts = ['Mis pendientes', 'Esta semana', 'Cotizaciones listas', 'En cotización', 'Mis solicitudes'] %}
+      {% for prompt in prompts + (['Cliente Banco Sur','ITS-SOL-000458'] if demo else []) %}
+      <button name="quick" value="{{prompt}}" class="secondary">{{prompt}}</button>
+      {% endfor %}
+    </div>
+    <div class="wa-chat">
+      <div class="wa-head">
+        <svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h24v18H13l-7 5v-5H4Z" stroke-linejoin="round"/><path d="M10 12h12M10 17h8"/></svg>
+        <div><strong>Asistente ITS</strong><small>{{'Datos ficticios' if demo else 'Datos del portal'}} · Sin envío a WhatsApp</small></div>
+      </div>
+      <div class="wa-thread" role="log">
+        <div>Escribe un folio, el nombre de un cliente o elige una consulta rápida.</div>
+        {% if message %}
+        <div class="wa-out">{% if demo %}<strong>{{'Ana' if profile=='ana' else 'Leo'}}</strong>{% endif %}{{message}}</div>
+        <div>{{answer}}</div>
+        {% endif %}
+      </div>
+      <div class="wa-compose">
+        <input name="message" maxlength="250" aria-label="Consulta" placeholder="¿Qué solicitudes tengo pendientes?">
+        <button type="submit">Consultar</button>
+      </div>
+    </div>
+  </form>
+  {% if more or page %}
+  <form method="post" class="wa-pages">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <input type="hidden" name="message" value="{{message}}">
+    {% if demo %}<input type="hidden" name="profile" value="{{profile}}">{% endif %}
+    {% if page %}<button name="page" value="{{page-1}}">Anteriores</button>{% endif %}
+    {% if more %}<button name="page" value="{{page+1}}">Siguientes</button>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

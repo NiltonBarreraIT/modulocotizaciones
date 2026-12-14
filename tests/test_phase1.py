@@ -108,6 +108,7 @@ class PhaseOneTests(unittest.TestCase):
                 "038_form_recovery",
                 "039_notification_preferences",
                 "040_help_tour",
+                "041_whatsapp",
             ],
         )
 

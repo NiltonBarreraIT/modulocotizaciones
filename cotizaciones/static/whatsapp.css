@@ -1,0 +1,24 @@
+.wa-shell { max-width: 960px; margin: 0 auto; color: #07334d }
+.wa-shell h1 { margin: 14px 0 22px }
+.wa-layout { display:grid; grid-template-columns: 30% minmax(0,1fr); background:white; border:1px solid #cadde4; border-radius:16px; overflow:hidden }
+.wa-tools { padding:24px }
+.wa-tools h2 { font-size:1rem; margin:16px 0 10px }
+.wa-tools p { font-size:.9rem; line-height:1.55; color:#405c69 }
+.wa-tools button.secondary { text-align:left; background:#edf3f6; color:#07334d; padding:9px 12px; margin:3px 0; width:100% }
+.wa-tools button.secondary:hover { background:#d1e9e6 }
+.wa-chat { display:flex; flex-direction:column; min-width:0 }
+.wa-head { display:flex; align-items:center; gap:14px; padding:18px 22px; background:#075b55; color:white }
+.wa-head small,.wa-out strong { display:block; margin-top:3px }
+.wa-thread { flex:1; min-height:280px; padding:20px; background:#e7f1ed; background-image:radial-gradient(#c8ded6 1px,transparent 1px); background-size:18px 18px }
+.wa-thread>div { width:fit-content; max-width:90%; padding:13px 16px; background:white; border-radius:3px 15px 15px; white-space:pre-line; overflow-wrap:anywhere; line-height:1.5; box-shadow:0 1px 2px #07334d22 }
+.wa-thread .wa-out { background:#c2f2cf; margin:14px 0 14px auto; border-radius:15px 3px 15px 15px }
+.wa-compose,.wa-pages { display:flex; gap:8px; padding:14px; justify-content:flex-end }
+.wa-compose input { min-width:0 }
+.wa-compose button { background:#075b55 }
+@media(max-width:720px){
+ .wa-layout { grid-template-columns:minmax(0,1fr) }
+ .wa-tools,.wa-thread,.wa-compose { padding:12px }
+ .wa-tools button.secondary { width:auto; font-size:.85rem; padding:8px }
+ .wa-thread { min-height:170px }
+ .wa-compose button { width:auto }
+}

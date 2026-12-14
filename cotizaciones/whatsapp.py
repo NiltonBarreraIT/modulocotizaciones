@@ -1,0 +1,233 @@
+"""Vinculación local. Solo el adaptador de mensajería debe recibir el código."""
+
+import hmac
+import re
+import secrets
+import time
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+
+from .auth import admin_required, current_user, login_required
+from .db import connection, iso
+
+bp = Blueprint("whatsapp", __name__)
+
+
+def mobile(value):
+    digits = re.sub(r"[\s().-]", "", value or "")
+    match = re.fullmatch(r"(?:(?:\+|00)?56)?(9[0-9]{8})", digits)
+    return "+56" + match[1] if match else None
+
+
+def event(db, uid, action, actor=None):
+    db.execute(
+        "INSERT INTO whatsapp_events(occurred_at,user_id,actor_id,action) "
+        "VALUES(?,?,?,?)",
+        (iso(), uid, actor, action),
+    )
+
+
+def get_link(db, uid):
+    return db.execute("SELECT * FROM whatsapp_links WHERE user_id=?", (uid,)).fetchone()
+
+
+def revoke(db, uid, actor):
+    if db.execute("DELETE FROM whatsapp_links WHERE user_id=?", (uid,)).rowcount:
+        event(db, uid, "revoked", actor)
+
+
+def unique_owner(db, number):
+    if not number:
+        return None
+    rows = db.execute(
+        """SELECT u.id,u.phone,u.is_active,r.code FROM users u
+        LEFT JOIN effective_user_roles r ON r.user_id=u.id"""
+    ).fetchall()
+    matches = [r for r in rows if mobile(r["phone"]) == number]
+    if (
+        len(matches) == 1
+        and matches[0]["is_active"]
+        and matches[0]["code"] == "vendedor"
+    ):
+        return matches[0]["id"]
+    return None
+
+
+def sender_link(db, sender):
+    number = mobile(sender)
+    uid = unique_owner(db, number)
+    link = get_link(db, uid) if uid else None
+    return link if link and link["mobile"] == number else None
+
+
+def resolve_sender(db, sender, operation):
+    """Usar en la misma transacción que la operación comercial."""
+    permission = {"read": "can_read", "create": "can_create"}.get(operation)
+    link = sender_link(db, sender)
+    uid = link["user_id"] if link else None
+    if permission and link and link["verified_at"] and link[permission]:
+        event(db, uid, "allowed_" + operation)
+        return uid
+    event(db, uid, "denied")
+    return None
+
+
+@bp.post("/users/<int:user_id>/whatsapp")
+@admin_required
+def configure(user_id):
+    actor = current_user()["id"]
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if request.form.get("action") == "revoke":
+            revoke(db, user_id, actor)
+            flash("WhatsApp desvinculado")
+        elif request.form.get("action") == "save":
+            row = db.execute(
+                "SELECT phone FROM users WHERE id=?", (user_id,)
+            ).fetchone()
+            if not row:
+                abort(404)
+            number = mobile(row["phone"])
+            read, create = int("read" in request.form), int("create" in request.form)
+            if unique_owner(db, number) != user_id:
+                abort(400, "Se requiere un vendedor activo con móvil chileno único")
+            if not (read or create):
+                abort(400, "Selecciona al menos un permiso")
+            old = get_link(db, user_id)
+            if old and old["mobile"] != number:
+                revoke(db, user_id, actor)
+            db.execute(
+                """INSERT INTO whatsapp_links(user_id,mobile,can_read,can_create)
+                VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+                can_read=excluded.can_read,can_create=excluded.can_create""",
+                (user_id, number, read, create),
+            )
+            event(db, user_id, "configured", actor)
+            flash("Permisos de WhatsApp guardados")
+        else:
+            abort(400)
+    return redirect(url_for("admin.edit_user", user_id=user_id))
+
+
+def digest(link, code):
+    data = f"whatsapp:{link['user_id']}:{link['mobile']}:{code}".encode()
+    key = current_app.secret_key
+    return hmac.digest(
+        key.encode() if isinstance(key, str) else key, data, "sha256"
+    ).hex()
+
+
+def issue_code(sender):
+    """Devolver solo al canal de origen validado. Nunca exponer por HTTP o logs."""
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        link = sender_link(db, sender)
+        now = int(time.time())
+        if not link or link["verified_at"] or link["expires_at"] > now:
+            event(db, link["user_id"] if link else None, "code_denied")
+            return None
+        code = f"{secrets.randbelow(1000000):06d}"
+        db.execute(
+            "UPDATE whatsapp_links SET code_hash=?,expires_at=?,attempts=0 "
+            "WHERE user_id=?",
+            (digest(link, code), now + 600, link["user_id"]),
+        )
+        event(db, link["user_id"], "code_issued")
+        return code
+
+
+def confirm(db, uid, code):
+    link = get_link(db, uid)
+    valid = (
+        link
+        and link["code_hash"]
+        and link["attempts"] < 5
+        and link["expires_at"] > time.time()
+        and unique_owner(db, link["mobile"]) == uid
+    )
+    if valid and hmac.compare_digest(link["code_hash"], digest(link, code)):
+        db.execute(
+            "UPDATE whatsapp_links SET verified_at=?,code_hash=NULL WHERE user_id=?",
+            (iso(), uid),
+        )
+        event(db, uid, "verified", uid)
+        return True
+    if valid:
+        db.execute(
+            "UPDATE whatsapp_links SET attempts=attempts+1 WHERE user_id=?", (uid,)
+        )
+    event(db, uid, "verification_failed", uid)
+    return False
+
+
+@bp.route("/mi-whatsapp", methods=["GET", "POST"])
+@login_required
+def account():
+    user = current_user()
+    if user["role_code"] != "vendedor":
+        abort(403)
+    uid = user["id"]
+    with connection() as db:
+        if request.method == "POST":
+            db.execute("BEGIN IMMEDIATE")
+            if request.form.get("action") == "revoke":
+                revoke(db, uid, uid)
+                flash("WhatsApp desvinculado")
+            elif confirm(db, uid, request.form.get("code", "").strip()):
+                flash("Número verificado")
+            else:
+                flash("Código incorrecto, vencido o no disponible", "error")
+            return redirect(url_for("whatsapp.account"))
+        link = get_link(db, uid)
+    return render_template("whatsapp.html", link=link, now=time.time())
+
+
+@bp.route("/whatsapp/simulador", methods=["GET", "POST"])
+@login_required
+def simulator():
+    from .whatsapp_queries import demo_rows, reply, seller_rows
+
+    user = current_user()
+    demo = user["role_code"] == "superadmin"
+    profile = request.form.get("profile", "ana")
+    if demo and profile not in ("ana", "leo"):
+        abort(400)
+    if not demo and (user["role_code"] != "vendedor" or "profile" in request.form):
+        abort(403)
+    message = request.form.get("quick", request.form.get("message", "")).strip()
+    page = request.form.get("page", 0, type=int)
+    if len(message) > 250 or not 0 <= page <= 100000:
+        abort(400)
+    answer, more = "", False
+    if demo:
+        if message:
+            answer, more = reply(demo_rows(profile), message, page)
+    else:
+        with connection() as db:
+            uid = resolve_sender(db, user["phone"], "read")
+            if uid == user["id"] and message:
+                answer, more = reply(seller_rows(db, uid), message, page)
+        if uid != user["id"]:
+            abort(403)
+    response = current_app.make_response(
+        render_template(
+            "whatsapp_simulator.html",
+            demo=demo,
+            profile=profile,
+            message=message,
+            answer=answer,
+            more=more,
+            page=page,
+        )
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
