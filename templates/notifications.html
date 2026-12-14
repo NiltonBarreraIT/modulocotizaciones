@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set alerts = deadline_alerts %}
+{% set shown = alerts if selected == 'all' else alerts|selectattr(selected)|list %}
+<section class="panel inbox" aria-labelledby="inbox-title">
+  <div class="inbox-top">
+    <div>
+      <h1 id="inbox-title">Notificaciones</h1>
+      <p>Cada solicitud reúne sus avisos. Los plazos vencidos aparecen primero.</p>
+    </div>
+    <a href="{{url_for('quotes.index')}}" class="btn secondary">Ver solicitudes</a>
+  </div>
+  <details class="inbox-settings">
+    <summary>Configurar mis recordatorios</summary>
+    <form method="post" action="{{url_for('quotes.notification_preferences')}}">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <div>
+        <label for="alert-days">Avisarme antes de la entrega</label>
+        <select id="alert-days" name="alert_days">
+          {% for n in (0,1,3,7,14) %}<option value="{{n}}" {{'selected' if n == me.alert_days}}>{{'El mismo día' if not n else '1 día antes' if n == 1 else n|string ~ ' días antes'}}</option>{% endfor %}
+        </select>
+      </div>
+      {% if me.role == 'usuario' %}
+      <div>
+        <label for="followup-days">Recordarme el seguimiento de ofertas activas</label>
+        <select id="followup-days" name="followup_days">
+          {% for n in (3,7,14,30,0) %}<option value="{{n}}" {{'selected' if n == me.followup_days}}>{{'A los ' ~ n ~ ' días de recibir la oferta' if n else 'Sin recordatorio'}}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <button>Guardar preferencias</button>
+    </form>
+    <p>Estos ajustes solo cambian tus avisos en la plataforma. Las tareas pendientes y los atrasos siguen visibles.</p>
+  </details>
+  <nav class="inbox-views" aria-label="Filtrar notificaciones">
+    {% for value, label in views.items() if value != 'followup' or me.role == 'usuario' %}
+    <a href="{{url_for('quotes.notifications', view=value)}}" {% if selected == value %}aria-current="page"{% endif %}>{{label}} <b>{{alerts|length if value == 'all' else alerts|selectattr(value)|list|length}}</b></a>
+    {% endfor %}
+  </nav>
+  {% if selected == 'notice_id' %}<p>Al marcar los avisos como leídos, las tareas y los plazos siguen en «Todas».</p>{% endif %}
+  <ul class="inbox-list">
+  {% for a in shown %}
+    <li {% if a.has_deadline and a.is_overdue %}class="inbox-late"{% endif %}>
+      <div>
+        <a class="inbox-client" href="{{url_for('quotes.detail',quote_id=a.id)}}">{{a.client or 'Cliente sin identificar'}}</a>
+        <span>{{a.number}}</span>
+        {% if a.has_deadline %}
+          <strong class="inbox-due">
+            {% if a.is_overdue %}Plazo vencido{% else %}Plazo próximo{% endif %}
+          </strong>
+          <span>{{'Asignación' if a.target_at else 'Entrega'}} {{a.target_at|local_datetime if a.target_at else a.target_date|local_date}}</span>
+        {% endif %}
+      </div>
+      <div>
+        {% if a.reason and a.reason not in a.notices %}<strong>{{a.reason}}</strong>{% endif %}
+        {% if a.followup %}<p>Consulta al cliente y actualiza el resultado si ya respondió.</p>{% endif %}
+        {% if a.notice_id %}<strong class="inbox-unread">Sin leer</strong>{% endif %}
+        {% for label, notice in a.notices.items() %}<p>{{label}}{% if notice.count > 1 %} ({{notice.count}}){% endif %} · {{notice.actor}}</p>{% endfor %}
+        {% if not a.reason %}<p>{{request_status_labels.get(a.request_status, a.request_status)}}</p>{% endif %}
+      </div>
+      <div class="inbox-actions">
+        <a class="btn" href="{{a.url}}">{{'Revisar solicitud disponible' if a.take else a.action_label}}</a>
+        {% if a.comment_url %}<a href="{{a.comment_url}}">Ver comentarios</a>{% endif %}
+        {% if a.notice_id %}
+        <form method="post" action="{{url_for('quotes.read_quote_alert',audit_id=a.notice_id)}}">
+          <input type="hidden" name="csrf" value="{{csrf}}">
+          <input type="hidden" name="view" value="{{selected}}">
+          <button class="secondary" aria-label="Marcar avisos de {{a.number}} como leídos">Marcar como leída</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+  {% else %}
+    <li class="inbox-empty"><strong>{{'No tienes notificaciones pendientes.' if selected == 'all' else 'No hay avisos en esta vista.'}}</strong>
+    {% if selected != 'all' %}<a href="{{url_for('quotes.notifications')}}">Ver todas las notificaciones</a>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

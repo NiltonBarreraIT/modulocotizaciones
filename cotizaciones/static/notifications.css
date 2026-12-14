@@ -1,0 +1,38 @@
+.app-header .deadline-alerts-panel .notification-center-link {color:#006895;text-decoration:underline;font-weight:650;padding-block:10px}
+.inbox {max-width:1150px;margin-inline:auto;color:#07334d;line-height:1.45}
+.inbox-top,.inbox-settings form,.inbox-views {display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.inbox-top {justify-content:space-between}
+.inbox h1,.inbox p,.inbox form {margin:0}
+.inbox-top p,.inbox-settings p {color:#405f70;margin-top:5px;max-width:72ch}
+.inbox-settings {margin-block:14px}
+.inbox-settings summary {cursor:pointer;color:#006895;padding:12px 0;font-weight:650}
+.inbox-settings[open] {background:#edf6fa;padding:0 16px 16px}
+.inbox-settings form {align-items:end}
+.inbox-settings label {font-size:.95rem}
+.inbox-views {gap:6px 16px;border-bottom:1px solid #b9d0db;margin-bottom:10px}
+.inbox-views a {padding:12px 6px;color:#38586a;border-bottom:4px solid transparent;font-weight:600}
+.inbox-views b {margin-left:6px;font-variant-numeric:tabular-nums}
+.inbox-views [aria-current] {color:#006895;border-color:currentColor}
+.inbox-list {list-style:none;padding:0;margin:0}
+.inbox-list li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(170px,auto);gap:16px;padding:20px 16px;border-bottom:1px solid #d3e5ed;overflow-wrap:anywhere}
+.inbox-list li.inbox-late {background:#fff6f5;border-left:4px solid #b4232d}
+.inbox-list span,.inbox-list strong {display:block}
+.inbox-client {font-size:1.08rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#005779}
+.inbox-list span {font-size:.93rem;color:#405f70}
+.inbox-unread {color:#006895}
+.inbox-due {color:#895000;margin-top:8px}
+.inbox-late .inbox-due {color:#a6222d}
+.inbox-actions {display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:center}
+.inbox-actions a:not(.btn) {text-decoration:underline;padding:10px}
+.inbox-actions button {width:100%}
+.inbox .btn,.inbox button,.inbox select {min-height:44px}
+.inbox :focus-visible {outline:3px solid #006895;outline-offset:3px}
+.inbox-list .inbox-empty {grid-template-columns:1fr;text-align:center;padding:40px 0}
+@media(max-width:730px) {
+  .inbox-list li {grid-template-columns:1fr;padding:16px 8px;gap:10px}
+  .inbox-views {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .inbox-views a {display:flex;align-items:center;justify-content:space-between;font-size:.94rem;padding:10px 6px}
+  .inbox-views [aria-current] {background:#edf6fa}
+  .inbox-settings form {display:grid;grid-template-columns:minmax(0,1fr)}
+  .inbox-settings select {max-width:100%;font-size:1rem}
+}

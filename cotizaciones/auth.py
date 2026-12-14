@@ -67,6 +67,7 @@ def current_user():
         user = database.execute(
             """SELECT users.id,users.username,users.email,users.phone,
             users.must_change_password,users.auth_version,
+            users.alert_days,users.followup_days,
             COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
                 users.username) AS display_name,
             access.profile AS role, access.code AS role_code, access.name AS role_name

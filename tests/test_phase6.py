@@ -100,6 +100,81 @@ class PhaseSixTests(unittest.TestCase):
         self.assertEqual(taken.status_code, 302)
         return quote_id, seller, seller_token, estimator, estimator_token
 
+    def test_notification_preferences_and_commercial_followup(self):
+        qid, seller, token, estimator, _ = self.create_and_take_request()
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET due_date=? WHERE id=?",
+                ((local_today() + timedelta(days=5)).isoformat(), qid),
+            )
+
+        def center(client, view="all"):
+            response = client.get("/notifications?view=" + view)
+            self.assertEqual(response.status_code, 200)
+            return response.text.split('class="inbox-list"', 1)[1]
+
+        self.assertIn("Plazo próximo", center(seller, "has_deadline"))
+        prefs = {"csrf": token, "alert_days": "1", "followup_days": "3"}
+        url = "/notifications/preferences"
+        self.assertEqual(seller.post(url, data=prefs).status_code, 302)
+        self.assertNotIn("Plazo próximo", center(seller, "has_deadline"))
+        self.assertIn("Plazo próximo", center(estimator, "has_deadline"))
+        self.assertEqual(
+            seller.post(url, data=prefs | {"alert_days": "-1"}).status_code, 400
+        )
+        with self.app.app_context(), connection() as db:
+            data = json.loads(
+                db.execute("SELECT data FROM quotes WHERE id=?", (qid,)).fetchone()[0]
+            )
+            db.execute(
+                """UPDATE quotes SET workflow_status='enviada',
+                request_status='entregada',sent_at=?,data=? WHERE id=?""",
+                (
+                    iso(now() - timedelta(days=4)),
+                    json.dumps(data | {"estado": "Activa"}),
+                    qid,
+                ),
+            )
+        self.assertIn("Actualizar estado comercial", center(seller, "followup"))
+        self.assertNotIn("Actualizar estado comercial", center(estimator))
+        seller.post(url, data=prefs | {"followup_days": "0"})
+        self.assertNotIn("Actualizar estado comercial", center(seller, "followup"))
+
+    def test_approval_and_return_alerts_are_scoped_and_readable(self):
+        qid, seller, _, estimator, token = self.create_and_take_request()
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                """UPDATE quotes SET workflow_status='aprobada',
+                approved_version=version WHERE id=?""",
+                (qid,),
+            )
+        self.assertIn("Revisar envío", estimator.get("/notifications").text)
+        self.assertNotIn("Revisar envío", seller.get("/notifications").text)
+        with self.app.app_context(), connection() as db:
+            db.execute(
+                "UPDATE quotes SET workflow_status='borrador' WHERE id=?", (qid,)
+            )
+            event = db.execute(
+                "INSERT INTO audit(quote_id,action,at,after) VALUES(?,?,?,?)",
+                (
+                    qid,
+                    "flujo",
+                    iso(),
+                    json.dumps({"action": "return", "workflow_status": "borrador"}),
+                ),
+            ).lastrowid
+        label = "Oferta devuelta para corregir"
+        self.assertIn(label, estimator.get("/notifications?view=notice_id").text)
+        self.assertNotIn(label, seller.get("/notifications").text)
+        response = estimator.post(
+            f"/alerts/{event}/read", data={"csrf": token, "view": "notice_id"}
+        )
+        self.assertTrue(response.location.endswith("/notifications?view=notice_id"))
+        unread = estimator.get(response.location).text.split('class="inbox-list"', 1)[1]
+        self.assertNotIn(label, unread)
+        tasks = estimator.get("/notifications?view=actionable").text
+        self.assertIn(label, tasks.split('class="inbox-list"', 1)[1])
+
     def test_list_measures_compliance_at_first_delivery_in_local_time(self):
         quote_id, seller, _, _, _ = self.create_and_take_request()
         with self.app.app_context(), connection() as database:

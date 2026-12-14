@@ -106,6 +106,7 @@ class PhaseOneTests(unittest.TestCase):
                 "036_integration_quote_attachments",
                 "037_quote_status_webhook_outbox",
                 "038_form_recovery",
+                "039_notification_preferences",
             ],
         )
 

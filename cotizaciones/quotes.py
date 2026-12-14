@@ -276,7 +276,14 @@ def _quote_notice_scope(user):
         ('comentar_cotizacion','reasignar_solicitud','solicitar_correccion')"""
     if role == "cotizador":
         return (
-            f"""quotes.estimator_id=? AND ({actions} OR {DELIVERY_ALERT_EVENT})
+            f"""quotes.estimator_id=? AND ({actions} OR {DELIVERY_ALERT_EVENT}
+                OR (audit.action='flujo' AND (
+                    (json_extract(audit.after,'$.action')='return'
+                        AND quotes.workflow_status='borrador')
+                    OR (json_extract(audit.after,'$.action')='reject'
+                        AND quotes.workflow_status='rechazada')
+                ) AND audit.id=(SELECT MAX(flow.id) FROM audit AS flow
+                    WHERE flow.quote_id=quotes.id AND flow.action='flujo')))
                 AND (audit.action!='reasignar_solicitud'
                      OR json_extract(audit.after,'$.estimator')=?)""",
             [user["id"], user["username"]],
@@ -291,7 +298,8 @@ def _unread_quote_notices(database, user, quote_id=None, through_id=None):
         boundary = "AND audit.quote_id=? AND audit.id<=?"
         parameters.extend((quote_id, through_id))
     return database.execute(
-        f"""SELECT audit.id AS notice_id,audit.action AS notice_action,quotes.*,
+        f"""SELECT audit.id AS notice_id,audit.action AS notice_action,
+            json_extract(audit.after,'$.action') AS flow_action,quotes.*,
             {CORRECTION_EXISTS_SQL} AS has_requested_correction,
             EXISTS(SELECT 1 FROM quote_items WHERE quote_items.quote_id=quotes.id)
                 AS has_offer_items,
@@ -322,6 +330,7 @@ def _alert_row(quote, timing):
             "take": False,
             "notices": {},
             "notice_id": None,
+            "followup": False,
         }
     )
 
@@ -341,6 +350,20 @@ def _merge_quote_notices(alerts, notices, reference, user):
             alerts[quote_id] = alert
         action = notice["notice_action"]
         label = labels.get(action)
+        if action == "flujo" and notice["flow_action"] in ("return", "reject"):
+            label = (
+                "Oferta devuelta para corregir"
+                if notice["flow_action"] == "return"
+                else "Oferta rechazada"
+            )
+            alert["comment_url"] = url_for(
+                "quotes.detail", quote_id=quote_id, _anchor="comentarios-internos"
+            )
+            if editable(notice, user):
+                alert.update(
+                    action_label="Corregir oferta",
+                    url=url_for("commercial.commercial_form", quote_id=quote_id),
+                )
         if label is None:
             label = (
                 "Corrección entregada"
@@ -350,6 +373,7 @@ def _merge_quote_notices(alerts, notices, reference, user):
             if (
                 user["role"] == "usuario"
                 and notice["request_status"] == "entregada"
+                and not alert["followup"]
                 and notice["has_offer_items"]
                 and can_download_offer_pdf(notice, user)
             ):
@@ -372,26 +396,35 @@ def deadline_alerts(database, user):
     reference = now()
     today = local_today(reference)
     assignment_limit = assignment_cutoff(reference + timedelta(hours=4))
-    delivery_limit = today + timedelta(days=7)
+    delivery_limit = today + timedelta(days=user["alert_days"])
     role = user["role"]
     scope = "1=1"
     parameters = []
     last_action = "NULL"
     action_parameters = []
-    tasks = """request_status IN ('pendiente_asignacion','requiere_informacion')
-        OR workflow_status='en_revision'"""
+    approved = "(workflow_status='aprobada' AND approved_version=version)"
+    tasks = f"""request_status IN ('pendiente_asignacion','requiere_informacion')
+        OR workflow_status='en_revision' OR {approved}"""
     if role == "usuario":
         scope, parameters = seller_scope_sql(user)
         tasks = "1=0"
+        if user["followup_days"]:
+            tasks = """request_status='entregada' AND workflow_status='enviada'
+                AND sent_at IS NOT NULL AND json_extract(data,'$.estado')='Activa'"""
     elif role == "cotizador":
         scope = """(estimator_id=? OR
             (estimator_id IS NULL AND request_status='pendiente_asignacion'))"""
         parameters = [user["id"]]
-        tasks = """request_status IN
-            ('pendiente_asignacion','en_correccion','en_cotizacion')"""
+        tasks = f"""request_status IN
+            ('pendiente_asignacion','en_correccion','en_cotizacion') OR {approved}"""
         last_action = """CASE WHEN quotes.request_status='en_cotizacion' THEN (
-            SELECT audit.action FROM audit WHERE audit.quote_id=quotes.id
-            AND audit.at>=? AND audit.action!='comentar_cotizacion'
+            SELECT CASE WHEN audit.action='flujo'
+                AND json_extract(audit.after,'$.action')='return'
+                THEN 'devolucion' ELSE audit.action END
+            FROM audit WHERE audit.quote_id=quotes.id
+            AND audit.action IN ('flujo','informacion_enviada','editar_comercial',
+                'tomar_solicitud','reasignar_solicitud','entregar_oferta')
+            AND (audit.at>=? OR audit.action='flujo')
             ORDER BY audit.id DESC LIMIT 1
         ) END"""
         action_parameters = [
@@ -399,7 +432,10 @@ def deadline_alerts(database, user):
         ]
     rows = database.execute(
         f"""SELECT quotes.*, {last_action} AS last_alert_action FROM quotes
-        WHERE workflow_status!='rechazada' AND {scope} AND (
+        WHERE workflow_status!='rechazada' AND request_status!='borrador_solicitud'
+            AND COALESCE(json_extract(data,'$.estado'),'')
+                NOT IN ('Anulada','Ganada','Perdida')
+            AND {scope} AND (
             ({tasks})
             OR (request_status='pendiente_asignacion'
                 AND COALESCE(request_submitted_at,created_at)<=?)
@@ -433,7 +469,32 @@ def deadline_alerts(database, user):
         alert = _alert_row(quote, timing)
         alert["has_deadline"] = bool(has_deadline)
 
-        if role == "admin":
+        if role == "usuario" and status == "entregada" and quote["sent_at"]:
+            sent = datetime.fromisoformat(quote["sent_at"])
+            elapsed = (today - local_today(sent)).days
+            if elapsed >= user["followup_days"]:
+                alert.update(
+                    reason=f"Oferta entregada al vendedor hace {elapsed} días",
+                    followup=True,
+                    action_label="Actualizar estado comercial",
+                    url=url_for(
+                        "quotes.detail", quote_id=quote_id, _anchor="commercial-status"
+                    ),
+                )
+        elif (
+            quote["workflow_status"] == "aprobada"
+            and quote["approved_version"] == quote["version"]
+            and (
+                role == "admin"
+                or (role == "cotizador" and quote["estimator_id"] == user["id"])
+            )
+        ):
+            alert.update(
+                reason="Oferta aprobada, pendiente de envío",
+                action_label="Revisar envío",
+                url=url_for("dashboard.approvals", _anchor=f"offer-{quote_id}"),
+            )
+        elif role == "admin":
             if quote["workflow_status"] == "en_revision":
                 alert.update(
                     reason="Oferta pendiente de aprobación",
@@ -463,6 +524,11 @@ def deadline_alerts(database, user):
                 alert.update(reason="Solicitud disponible", take=True)
             elif status == "en_correccion":
                 alert["reason"] = "Corrección pendiente"
+            elif quote["last_alert_action"] == "devolucion" and editable(quote, user):
+                alert["reason"] = "Oferta devuelta para corregir"
+                alert["comment_url"] = url_for(
+                    "quotes.detail", quote_id=quote_id, _anchor="comentarios-internos"
+                )
             elif quote["last_alert_action"] == "informacion_enviada":
                 alert["reason"] = "Información recibida"
             if status in ("en_correccion", "en_cotizacion") and editable(quote, user):
@@ -473,16 +539,61 @@ def deadline_alerts(database, user):
         if alert["reason"] or has_deadline:
             alerts[quote_id] = alert
     _merge_quote_notices(alerts, _unread_quote_notices(database, user), reference, user)
+    for alert in alerts.values():
+        alert["actionable"] = bool(
+            alert["take"]
+            or alert["action_label"] not in ("Ver solicitud", "Descargar PDF")
+        )
     return sorted(
         alerts.values(),
         key=lambda alert: (
             not alert["is_overdue"],
             not alert["has_deadline"],
+            not alert["actionable"],
             (alert["target_at"].date() if alert["target_at"] else alert["target_date"])
             or date.max,
             -alert["id"],
         ),
     )
+
+
+NOTIFICATION_VIEWS = {
+    "all": "Todas",
+    "actionable": "Requieren mi atención",
+    "has_deadline": "Plazos",
+    "notice_id": "Sin leer",
+    "followup": "Seguimiento",
+}
+
+
+@bp.get("/notifications")
+@login_required
+def notifications():
+    view = request.args.get("view", "all")
+    if view not in NOTIFICATION_VIEWS:
+        abort(400, "Filtro de notificaciones inválido")
+    return render_template(
+        "notifications.html", views=NOTIFICATION_VIEWS, selected=view
+    )
+
+
+@bp.post("/notifications/preferences")
+@login_required
+def notification_preferences():
+    user = current_user()
+    days = request.form.get("alert_days", type=int)
+    followup = user["followup_days"]
+    if user["role"] == "usuario":
+        followup = request.form.get("followup_days", type=int)
+    if days not in (0, 1, 3, 7, 14) or followup not in (0, 3, 7, 14, 30):
+        abort(400, "Elige uno de los plazos disponibles.")
+    with connection() as database:
+        database.execute(
+            "UPDATE users SET alert_days=?,followup_days=? WHERE id=?",
+            (days, followup, user["id"]),
+        )
+    flash("Preferencias de notificaciones guardadas.")
+    return redirect(url_for("quotes.notifications"))
 
 
 @bp.post("/alerts/<int:audit_id>/read")
@@ -510,6 +621,8 @@ def read_quote_alert(audit_id):
             [(user["id"], row["notice_id"]) for row in notices],
         )
     flash("Avisos marcados como leídos")
+    if request.form.get("view") in NOTIFICATION_VIEWS:
+        return redirect(url_for("quotes.notifications", view=request.form["view"]))
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
 

@@ -27,6 +27,7 @@
   {% if recovery %}
   <link rel="stylesheet" href="{{url_for('static',filename='recovery.css')}}">
   {% endif %}
+  <link rel="stylesheet" href="{{url_for('static',filename='notifications.css')}}">
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -58,6 +59,7 @@
             </summary>
             <div class="deadline-alerts-panel">
               <h2>Alertas</h2>
+              <a class="notification-center-link" href="{{url_for('quotes.notifications')}}">Ver todas las notificaciones</a>
               <ul>
                 {% for alert in deadline_alerts %}
                 <li>
@@ -118,7 +120,7 @@
   {% if request.endpoint == 'commercial.commercial_form' %}
   <script src="{{url_for('static',filename='commercial-guide.js',v='recovery1')}}" defer></script>
   {% endif %}
-  {% if request.endpoint in ('quotes.detail','dashboard.approvals','quotes.index') %}
+  {% if request.endpoint in ('quotes.detail','dashboard.approvals','quotes.index','quotes.notifications') %}
   <script src="{{url_for('static',filename='submission-guard.js')}}" defer></script>
   {% endif %}
   {% if recovery %}
