@@ -3,7 +3,7 @@
 <section class="panel">
   <h1>{{title}}</h1>
   {% if is_request_form %}
-  <p class="muted">{{'Guarda los cambios en la solicitud.' if q else 'Guarda un borrador para revisar los datos antes de enviar la solicitud a cotización.'}}</p>
+  <p class="muted">{{'Guarda los cambios en la solicitud.' if q else 'Completa los tres pasos. Al final podrás guardar un borrador y revisarlo antes de enviar la solicitud.'}}</p>
   {% else %}
   <p class="muted">Cliente y descripción son obligatorios.</p>
   {% endif %}
@@ -11,8 +11,13 @@
     <input type="hidden" name="csrf" value="{{csrf}}">
     {% if q %}<input type="hidden" name="version" value="{{q.version}}">{% endif %}
     {% if is_request_form %}
+    {% if not q %}
+    <ol class="request-progress" aria-label="Pasos de la solicitud" hidden>
+      <li>Cliente</li><li>Contacto</li><li>Pedido</li>
+    </ol>
+    {% endif %}
     <section class="form-section" data-form-section="request" aria-labelledby="request-section-title">
-      <div class="form-section-heading"><div><span class="form-section-step">01</span><h2 id="request-section-title">Datos de la solicitud</h2></div><p>Identifica al cliente, responsable y plazo comprometido.</p></div>
+      <div class="form-section-heading"><div><span class="form-section-step">01</span><h2 id="request-section-title">Datos de la solicitud</h2></div><p>Elige el tipo de cotización y el cliente.</p></div>
     <div class="grid">
       <div>
         <label for="tipo-cotizacion">Tipo de cotización</label>
@@ -21,12 +26,7 @@
           {% if values.get('tipo_cotizacion') and values.get('tipo_cotizacion') not in quote_types %}<option value="{{values.get('tipo_cotizacion')}}" selected>{{values.get('tipo_cotizacion')}} (valor histórico)</option>{% endif %}
           {% for quote_type in quote_types %}<option value="{{quote_type}}" {{'selected' if values.get('tipo_cotizacion')==quote_type else ''}}>{{quote_type}}</option>{% endfor %}
         </select>
-        <p class="muted field-help">Clasifica el alcance de la propuesta solicitada.</p>
-      </div>
-      <div>
-        <label for="vendedor-display">Vendedor</label>
-        <input id="vendedor-display" value="{{values.get('vendedor',me.username)}}" readonly>
-        <p class="muted field-help">Se obtiene del usuario conectado.</p>
+        <p class="muted field-help">Elige la opción que mejor describa lo que necesita el cliente.</p>
       </div>
       <div>
         <label for="cliente">Cliente</label>
@@ -37,10 +37,15 @@
           {% endfor %}
         </select>
         {% if not client_options %}
-          <p class="muted field-help">No tiene clientes activos asignados. Solicite al administrador que configure su cartera.</p>
+          <p class="muted field-help">Para continuar, pide al administrador que te asigne un cliente activo.</p>
         {% else %}
-          <p class="muted field-help">Solo se muestran los clientes autorizados para su cartera.</p>
+          <p class="muted field-help">Si falta un cliente, pide al administrador que te lo asigne.</p>
         {% endif %}
+      </div>
+      <div>
+        <label for="vendedor-display">Vendedor</label>
+        <input id="vendedor-display" value="{{values.get('vendedor',me.username)}}" readonly>
+        <p class="muted field-help">Se obtiene del usuario conectado.</p>
       </div>
       <div>
         <label for="solicitud">Fecha de solicitud</label>
@@ -55,7 +60,7 @@
     </div>
     </section>
     <section class="form-section" data-form-section="contact" aria-labelledby="contact-section-title">
-      <div class="form-section-heading"><div><span class="form-section-step">02</span><h2 id="contact-section-title">Persona de contacto</h2></div><p>Datos para resolver consultas y enviar la propuesta.</p></div>
+      <div class="form-section-heading"><div><span class="form-section-step">02</span><h2 id="contact-section-title">Persona de contacto</h2></div><p>Elige un contacto guardado o escribe sus datos.</p></div>
       <div class="grid">
       <div class="wide">
         <label for="client-contact-id">Contacto guardado (opcional)</label>
@@ -68,17 +73,17 @@
       <div>
         <label for="client-contact-name">Nombre y apellido</label>
         <input id="client-contact-name" name="client_contact_name" type="text" maxlength="150" autocomplete="name" value="{{values.get('client_contact_name','')}}" required pattern="\s*\S+\s+\S.*" title="Ingresa el nombre y apellido" placeholder="Nombre y apellido">
-        <p class="muted field-help">Obligatorio. Persona de contacto para esta solicitud.</p>
+        <p class="muted field-help">Por ejemplo, Ana Pérez.</p>
       </div>
       <div>
         <label for="client-contact-position">Cargo</label>
         <input id="client-contact-position" name="client_contact_position" type="text" maxlength="150" autocomplete="organization-title" value="{{values.get('client_contact_position','')}}" required pattern=".*\S.*">
-        <p class="muted field-help">Obligatorio. Cargo de la persona de contacto.</p>
+        <p class="muted field-help">Por ejemplo, encargada de compras.</p>
       </div>
       <div>
         <label for="client-email">Correo del cliente</label>
         <input id="client-email" name="client_email" type="email" maxlength="254" autocomplete="email" value="{{values.get('client_email','')}}" required placeholder="contacto@cliente.cl">
-        <p class="muted field-help">Obligatorio. Se utilizará como contacto de esta solicitud.</p>
+        <p class="muted field-help">Usa el correo de la persona de contacto.</p>
       </div>
       <div>
         <label for="client-phone">Teléfono del cliente (opcional)</label>
@@ -87,7 +92,7 @@
       </div>
     </section>
     <section class="form-section" data-form-section="requirement" aria-labelledby="requirement-section-title">
-      <div class="form-section-heading"><div><span class="form-section-step">03</span><h2 id="requirement-section-title">Requerimiento</h2></div><p>Entrega el contexto necesario para preparar una cotización precisa.</p></div>
+      <div class="form-section-heading"><div><span class="form-section-step">03</span><h2 id="requirement-section-title">Requerimiento</h2></div><p>Indica qué necesita el cliente, en qué cantidad y con qué características.</p></div>
       <div class="grid">
       <div class="wide">
         <label for="descripcion">Requerimiento o comentarios</label>
@@ -162,7 +167,9 @@
     <div class="form-actions">
       {% if is_request_form and not q %}
       <input type="hidden" name="intent" value="review">
-      <button {{'disabled' if not client_options}}>Guardar borrador y revisar</button>
+      <button type="button" class="secondary" data-back hidden>Volver</button>
+      <button type="button" data-next hidden {{'disabled' if not client_options}}>Continuar al contacto</button>
+      <button data-save {{'disabled' if not client_options}}>Guardar borrador y revisar</button>
       {% else %}
       <button {{'disabled' if is_request_form and not client_options}}>{{'Registrar solicitud' if is_request_form and not q else 'Guardar cambios'}}</button>
       {% endif %}

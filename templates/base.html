@@ -7,6 +7,10 @@
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
   <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261210-delivery-compliance')}}">
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
+  {% if is_request_form and not q %}
+  <link rel="stylesheet" href="{{url_for('static',filename='request-guide.css')}}">
+  <script src="{{url_for('static',filename='request-guide.js')}}" defer></script>
+  {% endif %}
 </head>
 <body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
