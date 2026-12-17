@@ -1685,6 +1685,11 @@ def create():
         )
         return redirect(url_for("quotes.detail", quote_id=quote_id))
     catalogs = active_catalog_options()
+    with connection() as database:
+        recommended_forms = database.execute(
+            "SELECT id,title,original_name FROM library_forms "
+            "ORDER BY lower(title),id DESC"
+        ).fetchall()
     return render_template(
         "form.html",
         recovery=recovery_state(user, "request"),
@@ -2092,10 +2097,9 @@ def reassign_request(quote_id):
             ),
         )
         enqueue_quote_status_event(database, quote_id)
-        if new_status != quote["request_status"]:
-            enqueue_advance_notification(
-                database, quote_id, timestamp, "request_assignment_changed", new_status
-            )
+        enqueue_advance_notification(
+            database, quote_id, timestamp, "request_assignment_changed", new_status
+        )
     flash("Asignación actualizada")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
