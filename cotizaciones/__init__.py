@@ -22,6 +22,16 @@ def _env_int(name, default):
     return int(os.environ.get(name, str(default)))
 
 
+def _env_id_set(name):
+    values = os.environ.get(name, "")
+    parsed = set()
+    for value in values.split(","):
+        value = value.strip()
+        if value.isdigit() and int(value) > 0:
+            parsed.add(int(value))
+    return frozenset(parsed)
+
+
 def create_app(test_config=None):
     project_root = Path(__file__).resolve().parent.parent
     app = Flask(
@@ -40,6 +50,9 @@ def create_app(test_config=None):
             "WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED", "0"
         )
         == "1",
+        WHATSAPP_ADVANCE_ALLOWED_USER_IDS=_env_id_set(
+            "WHATSAPP_ADVANCE_ALLOWED_USER_IDS"
+        ),
         WHATSAPP_ADVANCE_TEMPLATE=os.getenv("WHATSAPP_ADVANCE_TEMPLATE", ""),
         WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE=os.getenv(
             "WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE", "es_CL"
@@ -137,6 +150,14 @@ def create_app(test_config=None):
 
         delivered = deliver_pending_advances()
         print(f"{delivered} aviso(s) aceptado(s) por WhatsApp Cloud")
+
+    @app.cli.command("whatsapp-advance-report")
+    def whatsapp_advance_report_command():
+        import json
+
+        from .whatsapp_advance_delivery import advance_delivery_report
+
+        print(json.dumps(advance_delivery_report(), ensure_ascii=False, indent=2))
 
     @app.context_processor
     def inject_template_context():

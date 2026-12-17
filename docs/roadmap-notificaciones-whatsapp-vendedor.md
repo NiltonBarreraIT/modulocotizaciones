@@ -73,7 +73,17 @@ Una persona con permisos de WhatsApp Manager debe revisar la WABA y el número I
 4. **Cola persistente de avisos.** Implementada localmente. Se creó una cola transaccional para hitos de solicitud, asignación, cambios del flujo de oferta y resultado comercial. Cada registro tiene clave de deduplicación, teléfono destino verificado, carga útil mínima, estado, contador de intentos, próxima ejecución e identificador de mensaje. El evento se inserta en la misma transacción que el cambio de estado. Solo se encola cuando el vendedor está activo, el número del perfil coincide con el verificado y los avisos están habilitados. El despacho y los reintentos de envío pertenecen a la fase 5.
 5. **Envío con el bot ITS.** Implementado localmente. El despachador envía la plantilla utility configurada, valida nuevamente teléfono y preferencia, persiste el identificador aceptado por Cloud API, y reintenta errores transitorios mediante cola con lease y backoff. Su ejecución periódica se configura con `flask --app app deliver-whatsapp-advances`.
 6. **Piloto.** Piloto automatizado simulado completado localmente. Se cubren aceptación de plantilla, acceso al enlace, baja de avisos después del encolado, error temporal 503, reintento y deduplicación después de la aceptación. El piloto real con un vendedor queda pendiente de aprobación de plantilla, configuración del entorno y coordinación con un vendedor que haya verificado y habilitado sus avisos.
-7. **Habilitación gradual.** Incorporar vendedores con números verificados y monitorear entregas y errores.
+7. **Habilitación gradual.** Control de expansión y monitoreo implementados localmente. El despacho requiere una lista explícita de IDs autorizados además del interruptor global y la preferencia de cada vendedor. El webhook firmado registra los acuses `sent`, `delivered`, `read` y `failed`, y `flask --app app whatsapp-advance-report` entrega conteos agregados sin datos personales. La habilitación real por etapas permanece pendiente del piloto aprobado y de configuración del entorno.
+
+### Preparación de fase 7
+
+- Mantener `WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=0` hasta completar el piloto real de fase 6.
+- Para comenzar, configurar `WHATSAPP_ADVANCE_ALLOWED_USER_IDS` con un único vendedor piloto. El despachador deja pendientes las notificaciones de vendedores fuera de la lista.
+- Revisar `flask --app app whatsapp-advance-report` antes y después de cada ampliación. El reporte separa el estado de la cola del último acuse conocido por mensaje, sin mostrar teléfonos, folios ni clientes.
+- Aumentar la lista solo cuando se confirme recepción, contenido y enlace en la etapa vigente. Mantener el consentimiento individual y el teléfono verificado como requisitos.
+- Para detener envíos nuevos, apagar el interruptor global. Para retirar un vendedor, quitar su ID de la lista y pausar sus avisos en «Mi WhatsApp» si corresponde.
+
+Los acuses se almacenan por `message_id` y avanzan en orden `sent`, `delivered`, `read` o `failed`, ignorando eventos atrasados que harían retroceder el estado. Los fallos guardan solo el código devuelto por Meta. La columna `state=sent` continúa indicando aceptación de Cloud API, mientras `meta_status` refleja el último acuse de entrega.
 
 ### Registro de fase 6
 

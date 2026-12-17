@@ -18,18 +18,23 @@ def _timestamp(value):
     return datetime.fromisoformat(value)
 
 
-def _claim_batch(limit=25):
+def _claim_batch(limit=25, allowed_user_ids=()):
+    allowed_user_ids = tuple(sorted(set(allowed_user_ids)))
+    if not allowed_user_ids:
+        return []
     now = datetime.now(UTC)
     stamp = iso(now)
     lease = iso(now + timedelta(minutes=LEASE_MINUTES))
+    placeholders = ",".join("?" for _ in allowed_user_ids)
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         rows = database.execute(
-            """SELECT * FROM whatsapp_advance_outbox
-            WHERE (state='pending' AND next_attempt_at<=?)
-               OR (state='sending' AND lease_until<=?)
+            f"""SELECT * FROM whatsapp_advance_outbox
+            WHERE ((state='pending' AND next_attempt_at<=?)
+               OR (state='sending' AND lease_until<=?))
+              AND user_id IN ({placeholders})
             ORDER BY id LIMIT ?""",
-            (stamp, stamp, limit),
+            (stamp, stamp, *allowed_user_ids, limit),
         ).fetchall()
         claimed = []
         for row in rows:
@@ -188,6 +193,12 @@ def deliver_pending_advances(sender=None):
     config = current_app.config
     if not config["WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED"]:
         return 0
+    allowed_user_ids = config.get("WHATSAPP_ADVANCE_ALLOWED_USER_IDS", ())
+    if not allowed_user_ids:
+        current_app.logger.warning(
+            "WhatsApp avances habilitado sin vendedores autorizados"
+        )
+        return 0
     if not all(
         config.get(key)
         for key in (
@@ -201,7 +212,7 @@ def deliver_pending_advances(sender=None):
         return 0
     send_one = sender or _send_one
     delivered = 0
-    for row in _claim_batch():
+    for row in _claim_batch(allowed_user_ids=allowed_user_ids):
         try:
             delivered += bool(send_one(row))
         except Exception as error:
@@ -211,3 +222,20 @@ def deliver_pending_advances(sender=None):
                 exc_info=True,
             )
     return delivered
+
+
+def advance_delivery_report():
+    with connection() as database:
+        states = database.execute(
+            "SELECT state,count(*) AS total FROM whatsapp_advance_outbox "
+            "GROUP BY state ORDER BY state"
+        ).fetchall()
+        meta_statuses = database.execute(
+            """SELECT COALESCE(meta_status,'sin_acuse') AS status,count(*) AS total
+            FROM whatsapp_advance_outbox WHERE message_id IS NOT NULL
+            GROUP BY meta_status ORDER BY status"""
+        ).fetchall()
+    return {
+        "queue": {row["state"]: row["total"] for row in states},
+        "meta_status": {row["status"]: row["total"] for row in meta_statuses},
+    }

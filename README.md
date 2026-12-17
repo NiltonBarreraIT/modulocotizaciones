@@ -38,6 +38,8 @@ El despachador usa una plantilla utility aprobada en Meta con variables de cuerp
 
 Programe `flask --app app deliver-whatsapp-advances` al menos una vez por minuto desde el entorno de la aplicación. El despachador vuelve a validar el móvil verificado y la preferencia, reintenta errores temporales con espera incremental y registra como enviado el mensaje aceptado por Cloud API. Los rechazos permanentes quedan en estado fallido. La aceptación de Cloud API no confirma que WhatsApp haya entregado o leído el mensaje.
 
+Para un despliegue gradual, mantenga `WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=0` hasta el piloto real. Luego use `WHATSAPP_ADVANCE_ALLOWED_USER_IDS` con los IDs internos de los vendedores habilitados, separados por comas, y active el interruptor global. La lista vacía bloquea el despacho. Los vendedores fuera de la lista conservan los avisos pendientes para una futura ampliación. Meta actualiza los acuses recibidos por el webhook firmado existente. Consulte el agregado sin teléfonos ni datos de solicitudes con `flask --app app whatsapp-advance-report`.
+
 El comando es seguro para reintentos: solo procesa eventos pendientes y aplica espera incremental ante errores. Después del despliegue, cambie una solicitud integrada y compruebe que la cola no mantiene eventos vencidos:
 
 ```bash

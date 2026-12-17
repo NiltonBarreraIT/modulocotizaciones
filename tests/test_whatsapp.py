@@ -186,6 +186,7 @@ class WhatsAppTests(unittest.TestCase):
         self.assertEqual(deliver_pending_advances(), 0)
         self.app.config.update(
             WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_ALLOWED_USER_IDS=frozenset({81}),
             WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
             WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
             QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
@@ -228,6 +229,7 @@ class WhatsAppTests(unittest.TestCase):
             )
         self.app.config.update(
             WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_ALLOWED_USER_IDS=frozenset({81}),
             WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
             WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
             QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
@@ -285,6 +287,7 @@ class WhatsAppTests(unittest.TestCase):
             db.execute("UPDATE whatsapp_links SET notify_advances=0 WHERE user_id=81")
         self.app.config.update(
             WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_ALLOWED_USER_IDS=frozenset({81}),
             WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
             WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
             QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
@@ -324,6 +327,91 @@ class WhatsAppTests(unittest.TestCase):
             payload["template"]["components"][1]["parameters"][0]["text"], "81"
         )
         self.assertNotIn("Cliente piloto", str(payload))
+
+    def test_report_counts_queue_and_meta_status_without_recipient_data(self):
+        from cotizaciones.whatsapp_advance_delivery import advance_delivery_report
+
+        with connection() as db:
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-REPORT',81,?,?,?,?)""",
+                (iso(), iso(), '{"cliente":"Privado"}', "en_cotizacion"),
+            ).lastrowid
+            stamp = iso()
+            db.execute(
+                """INSERT INTO whatsapp_advance_outbox(
+                event_key,quote_id,user_id,recipient,folio,event_type,status,payload,
+                state,attempts,next_attempt_at,message_id,accepted_at,created_at,updated_at,
+                meta_status,meta_status_at,meta_error_code
+                ) VALUES(?,?,?,?,?,?,?,?,'sent',1,?,?,?,?,?,?,?,?)""",
+                (
+                    "pilot-report-event",
+                    quote_id,
+                    81,
+                    "+56912345678",
+                    "ITS-SOL-REPORT",
+                    "assigned",
+                    "En cotización",
+                    "{}",
+                    stamp,
+                    "wamid.report",
+                    stamp,
+                    stamp,
+                    stamp,
+                    "delivered",
+                    stamp,
+                    None,
+                ),
+            )
+        report = advance_delivery_report()
+        self.assertEqual(report["queue"]["sent"], 1)
+        self.assertEqual(report["meta_status"]["delivered"], 1)
+        self.assertNotIn("recipient", str(report))
+        result = self.app.test_cli_runner().invoke(args=["whatsapp-advance-report"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn('"delivered": 1', result.output)
+
+    def test_empty_rollout_allowlist_does_not_claim_pending_notifications(self):
+        self.app.config.update(
+            WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_ALLOWED_USER_IDS=frozenset(),
+        )
+        self.assertEqual(deliver_pending_advances(), 0)
+
+    def test_rollout_allowlist_leaves_other_sellers_pending(self):
+        with connection() as db:
+            db.execute(
+                """INSERT INTO whatsapp_links(
+                user_id,mobile,can_read,can_create,verified_at,notify_advances
+                ) VALUES(82,'+56987654321',0,0,?,1)""",
+                (iso(),),
+            )
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-ROLLOUT',82,?,?,?,?)""",
+                (iso(), iso(), '{"cliente":"Cliente"}', "en_cotizacion"),
+            ).lastrowid
+            enqueue_advance_notification(
+                db, quote_id, "rollout-event", "assigned", "En cotización"
+            )
+        self.app.config.update(
+            WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_ALLOWED_USER_IDS=frozenset({81}),
+            WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
+            WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
+            QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
+            WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="123456",
+        )
+        with patch("cotizaciones.whatsapp_advance_delivery._send") as send:
+            self.assertEqual(deliver_pending_advances(), 0)
+            send.assert_not_called()
+        with connection() as db:
+            state = db.execute(
+                "SELECT state FROM whatsapp_advance_outbox WHERE quote_id=?",
+                (quote_id,),
+            ).fetchone()["state"]
+        self.assertEqual(state, "pending")
 
     def test_verification_and_permissions(self):
         self.assertIn(b"WhatsApp", self.admin.get("/users/81/edit").data)

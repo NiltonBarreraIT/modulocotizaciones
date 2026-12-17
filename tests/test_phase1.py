@@ -116,6 +116,7 @@ class PhaseOneTests(unittest.TestCase):
                 "046_whatsapp_advance_preference",
                 "047_whatsapp_advance_outbox",
                 "048_whatsapp_advance_lease",
+                "049_whatsapp_advance_receipts",
             ],
         )
 
