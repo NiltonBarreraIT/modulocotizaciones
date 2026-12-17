@@ -201,7 +201,9 @@ def confirm(db, uid, code):
 def account():
     user = current_user()
     if user["role_code"] != "vendedor" and not pilot(user):
-        abort(403)
+        if request.method == "POST":
+            abort(403)
+        return render_template("whatsapp.html", unavailable=True)
     uid = user["id"]
     with connection() as db:
         if request.method == "POST":

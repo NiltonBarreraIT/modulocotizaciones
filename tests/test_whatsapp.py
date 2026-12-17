@@ -50,6 +50,21 @@ class WhatsAppTests(unittest.TestCase):
             s.update(user_id=uid, csrf="csrf")
         return client
 
+    def test_estimator_can_open_account_from_menu(self):
+        with connection() as db:
+            db.execute("UPDATE users SET access_role='cotizador' WHERE id=82")
+        client = self.client(82)
+        self.assertIn(b'href="/mi-whatsapp"', client.get("/biblioteca/").data)
+        page = client.get("/mi-whatsapp")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("para tu perfil", page.get_data(as_text=True))
+        self.assertEqual(
+            client.post(
+                "/mi-whatsapp", data={"csrf": "csrf", "action": "revoke"}
+            ).status_code,
+            403,
+        )
+
     def verify(self):
         code = wa.issue_code("56912345678")
         self.assertTrue(code)

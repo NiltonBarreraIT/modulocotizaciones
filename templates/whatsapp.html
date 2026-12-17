@@ -2,7 +2,9 @@
 {% block content %}
 <section class="surface">
   <h1>Mi WhatsApp</h1>
-  {% if not link %}
+  {% if unavailable %}
+    <p>La vinculación de WhatsApp aún no está habilitada para tu perfil.</p>
+  {% elif not link %}
     {% if pilot %}<a href="{{url_for('admin.edit_user',user_id=me.id)}}">Habilitar mi cuenta piloto</a>{% else %}<p>Solicita a un administrador que habilite WhatsApp para tu cuenta.</p>{% endif %}
   {% else %}
     <p>Móvil terminado en {{link.mobile[-4:]}} · {{'Verificado' if link.verified_at else 'Pendiente de verificación'}}</p>
