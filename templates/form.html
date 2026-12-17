@@ -103,11 +103,11 @@
       {% if not q %}
       <div class="wide initial-attachments" data-initial-attachments data-max-files="5">
         {% if recommended_forms %}
-        <aside class="library-recommendation" aria-labelledby="library-recommendation-title">
-          <div>
-            <h3 id="library-recommendation-title">¿Necesitas más antecedentes técnicos?</h3>
-            <p>Descarga un formulario de la biblioteca, complétalo con el cliente y adjúntalo aquí. Así el equipo tendrá más información para preparar la cotización.</p>
-          </div>
+        <details class="library-recommendation">
+          <summary>
+            <span class="library-recommendation-title">¿Necesitas más antecedentes técnicos?</span>
+            <span class="library-recommendation-message">Descarga un formulario de la biblioteca, complétalo con el cliente y adjúntalo aquí. Así el equipo tendrá más información para preparar la cotización.</span>
+          </summary>
           <ul>
             {% for form in recommended_forms %}
             <li>
@@ -117,14 +117,15 @@
             {% endfor %}
           </ul>
           <a class="library-browse-link" href="{{url_for('library.index')}}">Ver biblioteca completa</a>
-        </aside>
+        </details>
         {% else %}
-        <aside class="library-recommendation library-recommendation-empty">
-          <div>
-            <h3>¿Necesitas más antecedentes técnicos?</h3>
-            <p>Revisa la <a href="{{url_for('library.index')}}">biblioteca de formularios</a>, descarga el que corresponda, complétalo con el cliente y adjúntalo aquí.</p>
-          </div>
-        </aside>
+        <details class="library-recommendation library-recommendation-empty">
+          <summary>
+            <span class="library-recommendation-title">¿Necesitas más antecedentes técnicos?</span>
+            <span class="library-recommendation-message">Revisa la biblioteca, descarga el formulario que corresponda y adjúntalo aquí.</span>
+          </summary>
+          <a class="library-browse-link" href="{{url_for('library.index')}}">Ver biblioteca completa</a>
+        </details>
         {% endif %}
         <label>Adjuntos iniciales (opcional)</label>
         <div class="initial-attachment-list" data-attachment-list>
