@@ -4,7 +4,7 @@ from pathlib import Path
 
 from flask import Flask, session
 
-from . import admin, auth, commercial, dashboard, integration, quotes
+from . import admin, auth, commercial, dashboard, integration, library, quotes
 from .commercial_service import format_amount
 from .constants import (
     FIELDS,
@@ -110,6 +110,7 @@ def create_app(test_config=None):
     app.register_blueprint(whatsapp.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(quotes.bp)
+    app.register_blueprint(library.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(commercial.bp)
     app.register_blueprint(dashboard.bp)

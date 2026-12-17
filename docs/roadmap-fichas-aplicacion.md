@@ -1,5 +1,7 @@
 # Fichas de aplicación en solicitudes de cotización
 
+La biblioteca de formularios reemplaza el piloto del modal ABB. Los administradores publican archivos desde Biblioteca y los usuarios autenticados pueden descargarlos. El plan siguiente documenta el diseño anterior.
+
 ## Roadmap propuesto
 
 1. Usar el mapa ABB completo para el piloto. Incluir todos los campos aplicables a las opciones elegidas por el vendedor. Revisar posibles simplificaciones después de probar el flujo con ventas y cotizaciones. El borrador admite datos parciales desde el primer cambio.

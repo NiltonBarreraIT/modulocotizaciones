@@ -112,6 +112,7 @@ class PhaseOneTests(unittest.TestCase):
                 "042_whatsapp_requests",
                 "043_whatsapp_receipts",
                 "044_whatsapp_chat",
+                "045_library_forms",
             ],
         )
 

@@ -172,7 +172,6 @@
   const observer = items ? new MutationObserver(schedule) : null;
   observer?.observe(items,{childList:true});
   retry.addEventListener("click",flush);
-  form.addEventListener("flush-recovery", flush);
   window.addEventListener("online", () => { if (dirty) flush(); });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && dirty) flush();

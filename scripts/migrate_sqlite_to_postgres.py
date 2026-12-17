@@ -44,6 +44,7 @@ TABLES = (
     "quote_deliveries",
     "quote_number_sequence",
     "catalog_entries",
+    "library_forms",
 )
 
 IDENTITY_TABLES = (
@@ -60,6 +61,7 @@ IDENTITY_TABLES = (
     "quote_attachments",
     "quote_deliveries",
     "catalog_entries",
+    "library_forms",
 )
 
 CATALOG_SEEDS = {

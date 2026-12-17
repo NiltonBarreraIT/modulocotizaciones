@@ -57,6 +57,7 @@
         {% if not me.must_change_password %}
           <a href="{{url_for('dashboard.dashboard')}}"{% if request.endpoint=='dashboard.dashboard' %} aria-current="page"{% endif %}>Inicio</a>
           <a href="{{url_for('quotes.index')}}"{% if request.endpoint in ['quotes.index','quotes.create','quotes.detail','quotes.edit'] %} aria-current="page"{% endif %}>Solicitudes</a>
+          <a href="{{url_for('library.index')}}"{% if request.endpoint=='library.index' %} aria-current="page"{% endif %}>Biblioteca</a>
           {% if me.role=='admin' %}
             <a href="{{url_for('dashboard.approvals')}}"{% if request.endpoint=='dashboard.approvals' %} aria-current="page"{% endif %}>Aprobaciones{% if pending_approval_count %}<span class="nav-badge">{{pending_approval_count}}</span>{% endif %}</a>
             {% if me.role_code=='superadmin' %}

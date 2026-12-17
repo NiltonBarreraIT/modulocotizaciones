@@ -188,38 +188,6 @@ class ClientContactTests(unittest.TestCase):
         self.assertEqual(quote["client_contact_name"], "Mario Ahumada")
         self.assertEqual(quote["client_email"], "mario@minera.cl")
 
-    def test_abb_sheet_survives_request_draft_and_edit(self):
-        browser, csrf = self.login_admin()
-        page = browser.get("/new").get_data(as_text=True)
-        self.assertIn('id="add-sheet"', page)
-        self.assertIn('class="sheet-dialog"', page)
-        sheets = [{"status": "Borrador", "answers": {"tag": "ABB-TEST-42"}}]
-        fields = {
-            "csrf": csrf,
-            "client_id": self.client_id,
-            "client_contact_name": "Juan Perez",
-            "client_contact_position": "Compras",
-            "client_email": "juan@example.org",
-            "descripcion": "Solicitud de prueba",
-            "abb_sheets": json.dumps(sheets),
-        }
-        response = browser.post("/new", data=fields | {"intent": "review"})
-        self.assertEqual(response.status_code, 302)
-        detail = response.location
-        self.assertIn("ABB-TEST-42", browser.get(detail).get_data(as_text=True))
-        with self.app.app_context(), connection() as database:
-            quote = database.execute("SELECT id,version FROM quotes").fetchone()
-        edit = f"/quote/{quote['id']}/edit"
-        self.assertIn("ABB-TEST-42", browser.get(edit).get_data(as_text=True))
-        sheets[0]["answers"]["tag"] = "ABB-EDIT-42"
-        result = browser.post(
-            edit,
-            data=fields
-            | {"version": quote["version"], "abb_sheets": json.dumps(sheets)},
-        )
-        self.assertEqual(result.status_code, 302)
-        self.assertIn("ABB-EDIT-42", browser.get(detail).get_data(as_text=True))
-
     def test_quote_request_requires_position_and_normalizes_full_name(self):
         browser, csrf = self.login_admin()
         data = {

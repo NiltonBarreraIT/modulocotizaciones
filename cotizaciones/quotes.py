@@ -18,7 +18,7 @@ from flask import (
     url_for,
 )
 
-from .application_sheets import CATALOG, CONTROL_MAP, parse_sheets
+from .application_sheets import CATALOG, CONTROL_MAP
 from .attachments import (
     insert_attachment,
     remove_attachment,
@@ -1569,8 +1569,6 @@ def create():
             abort(400)
         save_draft = request.form.get("intent") == "review"
         data = form_data(validate=False)
-        if "abb_sheets" in request.form:
-            data["abb_sheets"] = parse_sheets(request.form["abb_sheets"])
         data["solicitud"] = local_today().isoformat()
         if data["estado"] and data["estado"] not in STATUSES:
             abort(400, "Estado de cotización inválido")
@@ -2090,7 +2088,6 @@ def edit(quote_id):
     current_data = json.loads(quote["data"])
     if request.method == "POST":
         request_only_fields = {
-            "abb_sheets",
             "recovery_revision",
             "csrf",
             "version",
@@ -2150,9 +2147,7 @@ def edit(quote_id):
                 "client_contact_position": contact["position"],
             }
             validate_quote_data(data)
-        if is_simple_request and "abb_sheets" in request.form:
-            data["abb_sheets"] = parse_sheets(request.form["abb_sheets"])
-        elif "abb_sheets" in current_data:
+        if "abb_sheets" in current_data:
             data["abb_sheets"] = current_data["abb_sheets"]
         catalog_previous = dict(current_data)
         if not submitted_quote_type:
