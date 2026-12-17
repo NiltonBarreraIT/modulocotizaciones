@@ -57,12 +57,12 @@ class WhatsAppTests(unittest.TestCase):
         self.assertIn(b'href="/mi-whatsapp"', client.get("/biblioteca/").data)
         page = client.get("/mi-whatsapp")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("para tu perfil", page.get_data(as_text=True))
+        self.assertIn("Vincula el móvil", page.get_data(as_text=True))
         self.assertEqual(
             client.post(
                 "/mi-whatsapp", data={"csrf": "csrf", "action": "revoke"}
             ).status_code,
-            403,
+            302,
         )
 
     def verify(self):
@@ -81,6 +81,43 @@ class WhatsAppTests(unittest.TestCase):
             self.assertIsNone(wa.resolve_sender(db, "912345678", "create"))
             self.assertFalse(wa.confirm(db, 81, code))
             self.assertIsNone(wa.get_link(db, 81)["code_hash"])
+
+    def test_all_profiles_can_link_phone_and_manage_advance_preference(self):
+        with connection() as db:
+            db.execute("UPDATE users SET access_role='cotizador' WHERE id=82")
+        client = self.client(82)
+        page = client.get("/mi-whatsapp").get_data(as_text=True)
+        self.assertIn("Vincular móvil y activar avisos", page)
+        response = client.post(
+            "/mi-whatsapp",
+            data={
+                "csrf": "csrf",
+                "action": "notifications",
+                "notify_advances": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        with connection() as db:
+            link = db.execute(
+                "SELECT * FROM whatsapp_links WHERE user_id=82"
+            ).fetchone()
+            self.assertEqual(link["mobile"], "+56987654321")
+            self.assertEqual(link["notify_advances"], 1)
+            self.assertEqual((link["can_read"], link["can_create"]), (0, 0))
+        code = wa.issue_code("56987654321")
+        self.assertIsNotNone(code)
+        response = client.post(
+            "/mi-whatsapp",
+            data={"csrf": "csrf", "action": "confirm", "code": code},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("checked", client.get("/mi-whatsapp").get_data(as_text=True))
+        client.post("/mi-whatsapp", data={"csrf": "csrf", "action": "notifications"})
+        with connection() as db:
+            link = db.execute(
+                "SELECT notify_advances FROM whatsapp_links WHERE user_id=82"
+            ).fetchone()
+            self.assertEqual(link[0], 0)
 
     def test_verification_and_permissions(self):
         self.assertIn(b"WhatsApp", self.admin.get("/users/81/edit").data)

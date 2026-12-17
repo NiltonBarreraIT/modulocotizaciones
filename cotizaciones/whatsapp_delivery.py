@@ -52,7 +52,11 @@ def accept(db, mid, message, photo=None):
     if not isinstance(text, str) or not text.strip():
         return
     link = wa.sender_link(db, sender)
-    if not link or (current_app.config["WHATSAPP_PILOT_ONLY"] and not link["pilot"]):
+    if not link or (
+        current_app.config["WHATSAPP_PILOT_ONLY"]
+        and not link["pilot"]
+        and (link["verified_at"] or not link["notify_advances"])
+    ):
         wa.event(db, None, "unknown_sender")
         return
     reply = (
@@ -132,7 +136,11 @@ def deliver(mid):
             link = None
         if (
             not link
-            or (current_app.config["WHATSAPP_PILOT_ONLY"] and not link["pilot"])
+            or (
+                current_app.config["WHATSAPP_PILOT_ONLY"]
+                and not link["pilot"]
+                and (verified or not link["notify_advances"])
+            )
             or row["user_id"] != link["user_id"]
             or verified != link["verified_at"]
             or pilot != link["pilot"]

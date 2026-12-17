@@ -65,7 +65,7 @@ def unique_owner(db, number):
     if (
         len(matches) == 1
         and matches[0]["is_active"]
-        and (matches[0]["role_code"] == "vendedor" or pilot(matches[0]))
+        and (matches[0]["role_code"] != "superadmin" or pilot(matches[0]))
     ):
         return matches[0]["id"]
     return None
@@ -200,18 +200,77 @@ def confirm(db, uid, code):
 @login_required
 def account():
     user = current_user()
-    if user["role_code"] != "vendedor" and not pilot(user):
-        if request.method == "POST":
-            abort(403)
-        return render_template("whatsapp.html", unavailable=True)
     uid = user["id"]
     with connection() as db:
         if request.method == "POST":
             db.execute("BEGIN IMMEDIATE")
-            if request.form.get("action") == "revoke":
+            action = request.form.get("action")
+            if action == "notifications":
+                enabled = int(request.form.get("notify_advances") == "on")
+                link = get_link(db, uid)
+                if not link:
+                    number = mobile(user["phone"])
+                    if not number or unique_owner(db, number) != uid:
+                        abort(
+                            400,
+                            "El teléfono del perfil debe ser un móvil chileno único",
+                        )
+                    db.execute(
+                        """INSERT INTO whatsapp_links
+                        (user_id,mobile,can_read,can_create,pilot,notify_advances)
+                        VALUES(?,?,0,0,?,?)""",
+                        (uid, number, int(pilot(user)), enabled),
+                    )
+                    event(
+                        db,
+                        uid,
+                        "notification_preference_enabled"
+                        if enabled
+                        else "notification_preference_disabled",
+                        uid,
+                    )
+                else:
+                    number = mobile(user["phone"])
+                    if not number or unique_owner(db, number) != uid:
+                        abort(
+                            400,
+                            "El teléfono del perfil debe ser un móvil chileno único",
+                        )
+                    if number != link["mobile"]:
+                        revoke(db, uid, uid)
+                        db.execute(
+                            """INSERT INTO whatsapp_links
+                            (user_id,mobile,can_read,can_create,pilot,notify_advances)
+                            VALUES(?,?,0,0,?,?)""",
+                            (uid, number, int(pilot(user)), enabled),
+                        )
+                        link = get_link(db, uid)
+                        event(db, uid, "phone_changed", uid)
+                    else:
+                        db.execute(
+                            "UPDATE whatsapp_links SET notify_advances=? "
+                            "WHERE user_id=?",
+                            (enabled, uid),
+                        )
+                    event(
+                        db,
+                        uid,
+                        "notification_preference_enabled"
+                        if enabled
+                        else "notification_preference_disabled",
+                        uid,
+                    )
+                flash(
+                    "Avisos de avances activados"
+                    if enabled
+                    else "Avisos de avances pausados"
+                )
+            elif action == "revoke":
                 revoke(db, uid, uid)
                 flash("WhatsApp desvinculado")
-            elif confirm(db, uid, request.form.get("code", "").strip()):
+            elif (action == "confirm" or request.form.get("code")) and confirm(
+                db, uid, request.form.get("code", "").strip()
+            ):
                 flash("Número verificado")
             else:
                 flash("Código incorrecto, vencido o no disponible", "error")
@@ -221,11 +280,9 @@ def account():
         "whatsapp.html",
         link=link,
         now=time.time(),
+        profile_mobile=mobile(user["phone"]),
         pilot=pilot(user),
-        enabled=bool(
-            current_app.config["WHATSAPP_ACCESS_TOKEN"]
-            and (pilot(user) or not current_app.config["WHATSAPP_PILOT_ONLY"])
-        ),
+        enabled=bool(current_app.config["WHATSAPP_ACCESS_TOKEN"]),
     )
 
 

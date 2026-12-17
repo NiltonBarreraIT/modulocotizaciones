@@ -1,0 +1,80 @@
+# Notificaciones de avance al vendedor por WhatsApp
+
+## Objetivo
+
+Enviar desde el bot ITS un mensaje al vendedor propietario cuando cambie un hito relevante de una solicitud. Usar el teléfono asociado al usuario, siempre que su número esté verificado para WhatsApp y tenga habilitados los avisos.
+
+## Fase 1. Definir eventos y mensajes
+
+Esta fase define qué cuenta como avance y el contenido funcional del aviso. Los eventos deben originarse en transiciones de estado confirmadas y notificarse una sola vez. Las ediciones de campos, comentarios internos y reintentos no son avances por sí mismos.
+
+| Hito | Cuándo avisar | Texto base |
+|---|---|---|
+| Solicitud recibida | El vendedor envía el borrador y queda registrada para asignación. | «Recibimos tu solicitud {folio}. Te avisaremos cuando comience la cotización.» |
+| Cotizador asignado | La solicitud pasa de pendiente a en cotización, con responsable asignado. | «Tu solicitud {folio} fue asignada y está en cotización.» |
+| Falta información | Administración solicita información para continuar el proceso. | «Necesitamos información para continuar tu solicitud {folio}. Revisa los comentarios en el portal.» |
+| Oferta en preparación o revisión | Se alcanza un hito visible para el vendedor, como propuesta enviada a revisión o aprobada y lista para envío. No avisar por cada edición del cotizador. | «La oferta de tu solicitud {folio} está en revisión.» / «La oferta de {folio} fue aprobada y está pendiente de envío.» |
+| Oferta entregada | El cotizador envía la oferta al vendedor. | «La oferta de tu solicitud {folio} está lista. Revísala en el portal.» |
+| Corrección solicitada | El flujo vuelve a corrección y el vendedor debe conocer el retraso o cambio. | «La oferta de {folio} requiere ajustes antes de continuar. Revisa el estado en el portal.» |
+| Resultado comercial | La oportunidad se marca ganada, perdida o anulada. | «El seguimiento de {folio} quedó como {resultado}.» |
+
+Todos los mensajes incluyen un enlace profundo a la solicitud. No incluir datos técnicos, valores comerciales ni comentarios internos en el texto de WhatsApp. Si el evento implica una acción, el portal muestra el detalle autorizado al abrir el enlace.
+
+### Reglas funcionales acordadas para el piloto
+
+- Avisar solo al vendedor propietario de la solicitud.
+- Excluir borradores, cambios de campos, notas internas y estados sin transición real.
+- Mantener un aviso por hito y folio. No duplicar un mensaje por reintentos técnicos.
+- Usar el teléfono verificado y vigente asociado al usuario.
+- Registrar qué aviso se intentó enviar, su resultado y el identificador de Meta disponible.
+- Si el usuario desactiva los avisos, conservar los cambios en el portal y no enviar WhatsApp.
+
+### Pendientes de validación al cerrar fase 1
+
+Ventas y cotizaciones deben validar si la revisión y aprobación de la oferta son hitos que interesan al vendedor o si basta con avisar cuando la oferta se entrega. También confirmar el texto y las acciones esperadas en «Falta información», «Corrección solicitada» y «Resultado comercial».
+
+## Fase 2. Preparar mensajería saliente en Meta
+
+### Hallazgos del proyecto
+
+- El servidor configura `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` y el App Secret para el mismo número del bot.
+- El envío actual solo responde a mensajes recibidos y la cola `whatsapp_replies` expira. No sirve como cola de notificaciones de avances.
+- No hay configuración, código de envío ni plantillas de notificación registradas en el repositorio.
+- El modo piloto limita el uso de WhatsApp al superadministrador piloto.
+- La configuración del servidor y el acceso a Meta no forman parte del repositorio. Por tanto, desde esta fase no se puede confirmar el estado actual de la cuenta, las plantillas aprobadas ni la elegibilidad del número para nuevas modalidades.
+
+### Preparación funcional
+
+Proponer una única plantilla utilitaria en español para todos los hitos:
+
+**Nombre propuesto:** `its_avance_solicitud`
+
+**Categoría propuesta:** Utility, sujeta a clasificación y aprobación de Meta.
+
+**Cuerpo:** «Actualización de tu solicitud {{1}}: {{2}}. Consulta el detalle en el portal ITS.»
+
+**Botón:** URL «Abrir solicitud», con enlace seguro al folio correspondiente.
+
+Variables propuestas: `{{1}}` folio, `{{2}}` estado o hito. No insertar comentarios internos ni datos técnicos o comerciales.
+
+### Revisión de capacidades actuales
+
+La integración documentada usa WhatsApp Cloud API y `type=text` para contestar conversaciones entrantes. Para mensajes iniciados por ITS, la API de Meta documenta mensajes tipo plantilla creados en WhatsApp Manager o mediante Business Management API, enviados al endpoint `/messages`. Meta también publicó Direct Send para mensajes utility en 2026. Antes de elegirlo para producción, hay que confirmar en la versión de API, WABA y número ITS si está disponible, qué autorización requiere y si cubre estos avisos. Si no está disponible para la cuenta, usar la plantilla utility aprobada.
+
+### Pendiente externo para completar esta fase
+
+Una persona con permisos de WhatsApp Manager debe revisar la WABA y el número ITS, comprobar la disponibilidad de Direct Send y, si corresponde, crear la plantilla propuesta y revisar su estado. No se encontró en el proyecto un token operativo ni credenciales Meta con que consultar estos activos. Guardar el nombre, idioma, categoría, estado de aprobación, componentes y versión de API elegida en este documento cuando esa revisión ocurra. No guardar tokens ni secretos.
+
+**Salida de fase 2:** modalidad de envío elegida según capacidades reales de Meta, plantilla utility aprobada cuando se requiera, y parámetros no secretos documentados para habilitar el trabajo de integración.
+
+## Fases siguientes
+
+3. **Preferencia y teléfono.** Implementado localmente. Mi WhatsApp permite a cualquier perfil vincular el móvil chileno único de su cuenta, recibir y confirmar un código desde el bot, y activar o pausar los avisos. La vinculación no concede permisos de consulta ni creación. En modo piloto, los usuarios no piloto solo pueden usar el canal entrante para verificar su número, el resto de las funciones del bot siguen restringidas.
+4. **Cola persistente de avisos.** Crear una cola transaccional asociada a los cambios de etapa, con deduplicación, reintentos, estados de entrega y manejo de errores.
+5. **Envío con el bot ITS.** Enviar los hitos con la modalidad y plantilla validadas en fase 2. Añadir un proceso periódico de despacho y registro.
+6. **Piloto.** Probar transiciones, mensajes, enlaces, números no verificados, baja de preferencia, reintentos y duplicados con un vendedor.
+7. **Habilitación gradual.** Incorporar vendedores con números verificados y monitorear entregas y errores.
+
+## Criterio de aceptación
+
+Para cada transición aprobada, el vendedor recibe como máximo un aviso con el folio, el hito correcto y un enlace funcional. Un fallo temporal queda registrado y puede reintentarse sin perder el evento ni duplicar mensajes aceptados.

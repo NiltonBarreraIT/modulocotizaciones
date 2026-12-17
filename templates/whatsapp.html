@@ -2,44 +2,50 @@
 {% block content %}
 <section class="surface">
   <h1>Mi WhatsApp</h1>
-  {% if unavailable %}
-    <p>La vinculación de WhatsApp aún no está habilitada para tu perfil.</p>
-  {% elif not link %}
-    {% if pilot %}<a href="{{url_for('admin.edit_user',user_id=me.id)}}">Habilitar mi cuenta piloto</a>{% else %}<p>Solicita a un administrador que habilite WhatsApp para tu cuenta.</p>{% endif %}
+  <p>Vincula el móvil de tu perfil y decide si quieres recibir avisos cuando avancen tus solicitudes.</p>
+  <p><strong>Móvil del perfil</strong> · {{profile_mobile or 'Ingresa un móvil chileno en tu perfil'}}</p>
+  {% if link %}
+    <p>WhatsApp · {{'Verificado' if link.verified_at else 'Pendiente de verificación'}} · termina en {{link.mobile[-4:]}}</p>
+    {% if not link.verified_at %}
+      {% if link.code_hash and link.expires_at <= now %}
+      <p>El código venció. Envía Hola nuevamente desde este móvil para recibir otro.</p>
+      {% elif link.attempts >= 5 %}
+      <p>Agotaste los intentos. Espera a que venza el código y vuelve a enviar Hola.</p>
+      {% else %}
+      <p>Envía Hola al número ITS desde el móvil del perfil. Recibirás un código de seis dígitos que vence en 10 minutos.</p>
+      {% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <label for="code">Código recibido por WhatsApp</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button name="action" value="confirm">Verificar móvil</button>
+      </form>
+    {% else %}
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <label><input type="checkbox" name="notify_advances" {% if link.notify_advances %}checked{% endif %}>
+          Recibir avisos por WhatsApp cuando avancen mis solicitudes
+        </label>
+        <button name="action" value="notifications">Guardar preferencia</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{csrf}}">
+        <button class="secondary" name="action" value="revoke">Desvincular WhatsApp</button>
+      </form>
+    {% endif %}
   {% else %}
-    <p>Móvil terminado en {{link.mobile[-4:]}} · {{'Verificado' if link.verified_at else 'Pendiente de verificación'}}</p>
-    <p>Permisos asignados</p>
-    <ul>
-      {% if link.can_read %}<li>{{'Consultar todas las solicitudes y clientes' if wa_pilot else 'Consultar solicitudes propias'}}</li>{% endif %}
-      {% if link.can_create %}<li>Crear solicitudes</li>{% endif %}
-    </ul>
-    {% if not pilot and link.verified_at and link.can_read %}
-    <p><a class="btn" href="{{url_for('whatsapp.simulator')}}">Consultar mis solicitudes en el simulador</a></p>
-    {% endif %}
-    {% if not pilot and link.verified_at and link.can_create %}
-    <form method="post" action="{{url_for('whatsapp.new_request')}}">
-      <input type="hidden" name="csrf" value="{{csrf}}">
-      <button name="action" value="start">Nueva solicitud por WhatsApp</button>
-    </form>
-    {% endif %}
+    {% if profile_mobile %}
+    <p>Al activar los avisos, confirma que tienes acceso a este móvil.</p>
     <form method="post">
       <input type="hidden" name="csrf" value="{{csrf}}">
-      {% if not link.verified_at %}
-        {% if link.code_hash and link.expires_at <= now %}
-        <p>El código venció. Solicita uno nuevo desde WhatsApp.</p>
-        {% elif link.attempts >= 5 %}
-        <p>Agotaste los intentos. Espera a que venza el código para solicitar otro.</p>
-        {% elif link.code_hash %}
-        <label for="code">Código de WhatsApp de 6 dígitos</label>
-        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-        <p>El código vence en 10 minutos. Tienes hasta 5 intentos.</p>
-        <button name="action" value="confirm">Verificar número</button>
-        {% else %}
-        <p>{{'Envía Hola al número de ITS y vuelve a cargar esta página para ingresar el código.' if enabled else 'La entrega de códigos por WhatsApp aún no está habilitada.'}}</p>
-        {% endif %}
-      {% endif %}
-      <button class="secondary" name="action" value="revoke" formnovalidate>Desvincular WhatsApp</button>
+      <label><input type="checkbox" name="notify_advances" checked>
+        Recibir avisos por WhatsApp cuando avancen mis solicitudes
+      </label>
+      <button name="action" value="notifications">Vincular móvil y activar avisos</button>
     </form>
+    {% elif not profile_mobile %}
+    <p>Actualiza tu número en el perfil o pide a un administrador que lo corrija.</p>
+    {% endif %}
   {% endif %}
 </section>
 {% endblock %}
