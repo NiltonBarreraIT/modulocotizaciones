@@ -26,11 +26,15 @@
 .guided-request :is(input,select,textarea,button,.btn) {min-height:44px; font-size:1rem; scroll-margin-bottom:130px}
 .guided-request :focus-visible {outline:3px solid #006895; outline-offset:3px}
 .guided-request .form-actions {flex-wrap:wrap; align-items:center}
+.guided-request .form-actions {position:static; margin-top:20px; padding:16px 0 0; background:transparent}
+.guided-request .recovery {margin-top:16px; margin-bottom:0}
+.guided-request .recovery-line {align-items:center}
+.guided-request .initial-attachments {padding-bottom:4px}
 .guided-request .form-actions a {order:-1; margin-right:auto; background:transparent; text-decoration:underline}
 @media(max-width:700px) {
   .guided-request .grid {grid-template-columns:minmax(0,1fr)}
   .request-progress li {flex-direction:column; font-size:.9rem}
-  .guided-request .form-actions {gap:4px}
+  .guided-request .form-actions {gap:8px; justify-content:stretch}
   .guided-request .form-actions > * {flex:auto; text-align:center; padding-inline:8px}
   .guided-request .form-actions :is([data-next],[data-save]) {flex-basis:100%}
 }
