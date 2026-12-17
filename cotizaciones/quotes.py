@@ -1650,6 +1650,14 @@ def create():
                     WHERE id=?""",
                     (number, correlative, submission_key, quote_id),
                 )
+                if not save_draft:
+                    enqueue_advance_notification(
+                        database,
+                        quote_id,
+                        timestamp,
+                        "request_received",
+                        "Solicitud recibida",
+                    )
                 database.execute(
                     """INSERT INTO audit(
                     quote_id,user_id,action,at,before,after

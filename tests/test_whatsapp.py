@@ -168,6 +168,37 @@ class WhatsAppTests(unittest.TestCase):
                 1,
             )
 
+    def test_new_submitted_quote_is_enqueued_for_advance_notification(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                (iso(),),
+            )
+        response = self.seller.post(
+            "/new",
+            data={
+                "csrf": "csrf",
+                "cliente": "Cliente aviso automático",
+                "descripcion": "Solicitud nueva para validar el aviso.",
+                "tipo_cotizacion": "Comercial",
+                "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Ingeniero de proyectos",
+                "client_email": "contacto.avisos@cliente.cl",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        quote_id = int(response.headers["Location"].rsplit("/", 1)[-1])
+        with connection() as db:
+            row = db.execute(
+                "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?", (quote_id,)
+            ).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row["event_type"], "request_received")
+            self.assertEqual(row["status"], "Solicitud recibida")
+            self.assertEqual(row["state"], "pending")
+            self.assertEqual(row["recipient"], "+56912345678")
+
     def test_advance_dispatch_records_meta_acceptance_and_obeys_global_gate(self):
         with connection() as db:
             db.execute(
