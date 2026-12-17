@@ -1,0 +1,496 @@
+{
+  "id": "abb_electromagnetico",
+  "title": "Caudalímetro electromagnético ABB",
+  "sourceCode": "FORM-CEM",
+  "sourceRevision": 0,
+  "sections": [
+    {
+      "label": "Aplicación",
+      "fields": [
+        {
+          "id": "faena",
+          "label": "Faena / ubicación",
+          "type": "text"
+        },
+        {
+          "id": "instalacion",
+          "label": "Tipo de instalación",
+          "type": "single",
+          "options": [
+            "Nueva",
+            "Reemplazo"
+          ]
+        },
+        {
+          "id": "marca_actual",
+          "label": "Marca del equipo actual",
+          "type": "text",
+          "visibleWhen": {
+            "field": "instalacion",
+            "equals": "Reemplazo"
+          }
+        },
+        {
+          "id": "modelo_actual",
+          "label": "Modelo del equipo actual",
+          "type": "text",
+          "visibleWhen": {
+            "field": "instalacion",
+            "equals": "Reemplazo"
+          }
+        },
+        {
+          "id": "diametro_actual",
+          "label": "Diámetro del equipo actual (DN / pulgadas)",
+          "type": "text",
+          "visibleWhen": {
+            "field": "instalacion",
+            "equals": "Reemplazo"
+          }
+        },
+        {
+          "id": "entre_bridas",
+          "label": "Distancia entre bridas (mm)",
+          "type": "number",
+          "visibleWhen": {
+            "field": "instalacion",
+            "equals": "Reemplazo"
+          }
+        },
+        {
+          "id": "tag",
+          "label": "TAG del instrumento",
+          "type": "text"
+        },
+        {
+          "id": "cantidad",
+          "label": "Cantidad de equipos",
+          "type": "integer"
+        },
+        {
+          "id": "linea",
+          "label": "Línea / equipo",
+          "type": "text"
+        },
+        {
+          "id": "area",
+          "label": "Área / proceso",
+          "type": "text"
+        },
+        {
+          "id": "servicio",
+          "label": "Servicio",
+          "type": "multiple",
+          "options": [
+            "Minería",
+            "Flotación",
+            "Pulpa / relaves",
+            "Agua de proceso",
+            "Agua potable / riles",
+            "Reactivos / químicos",
+            "Ácidos / lixiviación (PLS)",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "uso",
+          "label": "Uso de la medición",
+          "type": "multiple",
+          "options": [
+            "Monitoreo",
+            "Control de lazo",
+            "Dosificación",
+            "Balance / totalización",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "sentido",
+          "label": "Sentido de flujo",
+          "type": "single",
+          "options": [
+            "Unidireccional",
+            "Bidireccional"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Datos del proceso",
+      "fields": [
+        {
+          "id": "conductivo_llena",
+          "label": "¿El fluido es conductivo y la tubería va siempre llena?",
+          "type": "single",
+          "options": [
+            "Sí",
+            "No / No sé"
+          ]
+        },
+        {
+          "id": "fluido",
+          "label": "Fluido",
+          "type": "text"
+        },
+        {
+          "id": "conductividad",
+          "label": "Conductividad (µS/cm)",
+          "type": "number"
+        },
+        {
+          "id": "caudal",
+          "label": "Caudal",
+          "type": "range",
+          "components": [
+            "mínimo",
+            "normal",
+            "máximo"
+          ],
+          "unitInput": true
+        },
+        {
+          "id": "temperatura",
+          "label": "Temperatura de proceso",
+          "type": "range",
+          "components": [
+            "mínimo",
+            "normal",
+            "máximo"
+          ],
+          "unitInput": true
+        },
+        {
+          "id": "presion",
+          "label": "Presión de operación",
+          "type": "range",
+          "components": [
+            "mínimo",
+            "normal",
+            "máximo"
+          ],
+          "unitInput": true
+        },
+        {
+          "id": "presion_diseno",
+          "label": "Presión de diseño (bar g)",
+          "type": "number"
+        },
+        {
+          "id": "temperatura_diseno",
+          "label": "Temperatura de diseño (°C)",
+          "type": "number"
+        },
+        {
+          "id": "densidad",
+          "label": "Densidad / SG",
+          "type": "text"
+        },
+        {
+          "id": "solidos",
+          "label": "Porcentaje de sólidos (%)",
+          "type": "number"
+        },
+        {
+          "id": "condicion",
+          "label": "Condición del fluido",
+          "type": "multiple",
+          "options": [
+            "Limpio",
+            "Abrasivo",
+            "Sólidos en suspensión",
+            "Con magnetita",
+            "Corrosivo",
+            "Adherente / incrustante",
+            "Aire / gas arrastrado",
+            "Posible vacío",
+            "Otro"
+          ],
+          "otherText": true
+        }
+      ]
+    },
+    {
+      "label": "Tubería e instalación",
+      "fields": [
+        {
+          "id": "diametro",
+          "label": "Diámetro de la tubería (DN / pulgadas)",
+          "type": "text"
+        },
+        {
+          "id": "espesor",
+          "label": "Espesor / cédula",
+          "type": "text"
+        },
+        {
+          "id": "material",
+          "label": "Material de la tubería",
+          "type": "single",
+          "options": [
+            "Acero carbono",
+            "Acero inoxidable",
+            "Acero revestido en goma",
+            "HDPE / PVC (no conductora)",
+            "FRP / fibra de vidrio",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "orientacion",
+          "label": "Orientación de la línea",
+          "type": "single",
+          "options": [
+            "Horizontal",
+            "Vertical ascendente",
+            "Vertical descendente"
+          ]
+        },
+        {
+          "id": "aguas_arriba",
+          "label": "Tramo recto disponible aguas arriba (indicar unidad)",
+          "type": "text"
+        },
+        {
+          "id": "aguas_abajo",
+          "label": "Tramo recto disponible aguas abajo (indicar unidad)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "label": "Conexión a proceso",
+      "fields": [
+        {
+          "id": "brida",
+          "label": "Norma de brida",
+          "type": "single",
+          "options": [
+            "DIN / EN 1092-1",
+            "ASME B16.5",
+            "JIS",
+            "AWWA C207",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "clase",
+          "label": "Clase de presión",
+          "type": "single",
+          "options": [
+            "PN10",
+            "PN16",
+            "PN25",
+            "PN40",
+            "ASME CL150",
+            "ASME CL300",
+            "JIS 10K",
+            "Otro"
+          ],
+          "otherText": true
+        }
+      ]
+    },
+    {
+      "label": "Transmisor, señal e instalación",
+      "fields": [
+        {
+          "id": "montaje",
+          "label": "Montaje del transmisor",
+          "type": "single",
+          "options": [
+            "Compacto (integrado al sensor)",
+            "Remoto"
+          ]
+        },
+        {
+          "id": "distancia",
+          "label": "Distancia del transmisor remoto (m)",
+          "type": "number",
+          "visibleWhen": {
+            "field": "montaje",
+            "equals": "Remoto"
+          }
+        },
+        {
+          "id": "soporte",
+          "label": "Soporte de montaje",
+          "type": "single",
+          "options": [
+            "A tubo de 2 pulgadas",
+            "A pared",
+            "No requiere",
+            "Otro"
+          ],
+          "visibleWhen": {
+            "field": "montaje",
+            "equals": "Remoto"
+          },
+          "otherText": true
+        },
+        {
+          "id": "alimentacion",
+          "label": "Alimentación",
+          "type": "single",
+          "options": [
+            "100–240 Vca",
+            "24 Vcc",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "salida",
+          "label": "Salida / comunicación",
+          "type": "multiple",
+          "options": [
+            "4–20 mA",
+            "HART",
+            "Pulsos / frecuencia",
+            "Contacto de alarma",
+            "Foundation Fieldbus",
+            "Profibus PA",
+            "Modbus",
+            "Ethernet-APL",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "pantalla",
+          "label": "Pantalla",
+          "type": "single",
+          "options": [
+            "Con pantalla",
+            "Sin pantalla"
+          ]
+        },
+        {
+          "id": "entrada",
+          "label": "Entrada de cables",
+          "type": "single",
+          "options": [
+            "M20 × 1,5",
+            "1/2 pulgada NPT",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "ambiente_min",
+          "label": "Temperatura mínima de sitio (°C)",
+          "type": "number"
+        },
+        {
+          "id": "ambiente_max",
+          "label": "Temperatura máxima de sitio (°C)",
+          "type": "number"
+        },
+        {
+          "id": "altitud",
+          "label": "Altitud (msnm)",
+          "type": "number"
+        },
+        {
+          "id": "ubicacion",
+          "label": "Ubicación y condiciones de instalación",
+          "type": "multiple",
+          "options": [
+            "Interior",
+            "Exterior / intemperie",
+            "En cámara / inundable (IP68)",
+            "Enterrado",
+            "Ambiente corrosivo / salino",
+            "Vibración",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "clasificada",
+          "label": "¿Área clasificada?",
+          "type": "single",
+          "options": [
+            "Sí",
+            "No"
+          ]
+        },
+        {
+          "id": "proteccion",
+          "label": "Protección requerida",
+          "type": "multiple",
+          "options": [
+            "Clase I Div. 2 (FM)",
+            "Zona 2 / 22",
+            "Zona 1 / 21",
+            "ATEX / IECEx",
+            "Otro"
+          ],
+          "visibleWhen": {
+            "field": "clasificada",
+            "equals": "Sí"
+          },
+          "otherText": true
+        },
+        {
+          "id": "zona",
+          "label": "Zona / división",
+          "type": "text",
+          "visibleWhen": {
+            "field": "clasificada",
+            "equals": "Sí"
+          }
+        },
+        {
+          "id": "grupo_gas",
+          "label": "Grupo de gas y clase T",
+          "type": "text",
+          "visibleWhen": {
+            "field": "clasificada",
+            "equals": "Sí"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Servicios y notas",
+      "fields": [
+        {
+          "id": "servicios",
+          "label": "Servicios requeridos",
+          "type": "multiple",
+          "options": [
+            "Suministro",
+            "Selección / dimensionamiento",
+            "Carrete / reducciones",
+            "Instalación",
+            "Puesta en marcha",
+            "Verificación en sitio",
+            "Capacitación",
+            "Otro"
+          ],
+          "otherText": true
+        },
+        {
+          "id": "plazo",
+          "label": "Plazo requerido",
+          "type": "text"
+        },
+        {
+          "id": "presupuesto",
+          "label": "Presupuesto referencial",
+          "type": "text",
+          "optional": true
+        },
+        {
+          "id": "notas",
+          "label": "Notas técnicas",
+          "type": "textarea"
+        }
+      ]
+    }
+  ]
+}
