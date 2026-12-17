@@ -2,7 +2,7 @@ import os
 import secrets
 from pathlib import Path
 
-from flask import Flask, session
+from flask import Flask, request, session
 
 from . import admin, auth, commercial, dashboard, integration, library, quotes
 from .commercial_service import format_amount
@@ -165,11 +165,17 @@ def create_app(test_config=None):
         pending_approval_count = 0
         platform_revision = 0
         deadline_alerts = []
+        recommended_forms = []
         if user:
             with connection() as database:
                 platform_revision = database.execute(
                     "SELECT COALESCE(MAX(id), 0) FROM audit"
                 ).fetchone()[0]
+                if request.endpoint == "quotes.create" and request.method == "GET":
+                    recommended_forms = database.execute(
+                        "SELECT id,title,original_name FROM library_forms "
+                        "ORDER BY lower(title),id DESC"
+                    ).fetchall()
                 if not user["must_change_password"]:
                     deadline_alerts = quotes.deadline_alerts(database, user)
                 if user["role"] == "admin":
@@ -189,6 +195,7 @@ def create_app(test_config=None):
             "pending_approval_count": pending_approval_count,
             "platform_revision": platform_revision,
             "deadline_alerts": deadline_alerts,
+            "recommended_forms": recommended_forms,
         }
 
     with app.app_context():
