@@ -70,7 +70,7 @@ Una persona con permisos de WhatsApp Manager debe revisar la WABA y el número I
 ## Fases siguientes
 
 3. **Preferencia y teléfono.** Implementado localmente. Mi WhatsApp permite a cualquier perfil vincular el móvil chileno único de su cuenta, recibir y confirmar un código desde el bot, y activar o pausar los avisos. La vinculación no concede permisos de consulta ni creación. En modo piloto, los usuarios no piloto solo pueden usar el canal entrante para verificar su número, el resto de las funciones del bot siguen restringidas.
-4. **Cola persistente de avisos.** Crear una cola transaccional asociada a los cambios de etapa, con deduplicación, reintentos, estados de entrega y manejo de errores.
+4. **Cola persistente de avisos.** Implementada localmente. Se creó una cola transaccional para hitos de solicitud, asignación, cambios del flujo de oferta y resultado comercial. Cada registro tiene clave de deduplicación, teléfono destino verificado, carga útil mínima, estado, contador de intentos, próxima ejecución e identificador de mensaje. El evento se inserta en la misma transacción que el cambio de estado. Solo se encola cuando el vendedor está activo, el número del perfil coincide con el verificado y los avisos están habilitados. El despacho y los reintentos de envío pertenecen a la fase 5.
 5. **Envío con el bot ITS.** Enviar los hitos con la modalidad y plantilla validadas en fase 2. Añadir un proceso periódico de despacho y registro.
 6. **Piloto.** Probar transiciones, mensajes, enlaces, números no verificados, baja de preferencia, reintentos y duplicados con un vendedor.
 7. **Habilitación gradual.** Incorporar vendedores con números verificados y monitorear entregas y errores.

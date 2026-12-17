@@ -4,6 +4,7 @@ from pathlib import Path
 
 from cotizaciones import create_app
 from cotizaciones import whatsapp as wa
+from cotizaciones.advance_notifications import enqueue_advance_notification
 from cotizaciones.db import connection
 
 
@@ -118,6 +119,48 @@ class WhatsAppTests(unittest.TestCase):
                 "SELECT notify_advances FROM whatsapp_links WHERE user_id=82"
             ).fetchone()
             self.assertEqual(link[0], 0)
+
+    def test_advance_notification_queue_is_opted_in_and_deduplicated(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                ("2026-12-17T12:00:00+00:00",),
+            )
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-000081',81,'now','now',?,?)""",
+                ('{"cliente":"Cliente","vendedor":"81"}', "pendiente_asignacion"),
+            ).lastrowid
+            self.assertTrue(
+                enqueue_advance_notification(
+                    db,
+                    quote_id,
+                    "transition-1",
+                    "request_received",
+                    "Solicitud recibida",
+                )
+            )
+            self.assertTrue(
+                enqueue_advance_notification(
+                    db,
+                    quote_id,
+                    "transition-1",
+                    "request_received",
+                    "Solicitud recibida",
+                )
+            )
+            row = db.execute(
+                "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?", (quote_id,)
+            ).fetchone()
+            self.assertEqual(row["recipient"], "+56912345678")
+            self.assertEqual(row["state"], "pending")
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM whatsapp_advance_outbox").fetchone()[
+                    0
+                ],
+                1,
+            )
 
     def test_verification_and_permissions(self):
         self.assertIn(b"WhatsApp", self.admin.get("/users/81/edit").data)

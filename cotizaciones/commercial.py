@@ -15,6 +15,7 @@ from flask import (
     url_for,
 )
 
+from .advance_notifications import enqueue_advance_notification
 from .attachments import insert_attachment, remove_attachment, store_attachment
 from .auth import current_user, login_required
 from .commercial_service import (
@@ -301,6 +302,13 @@ def request_workflow(quote_id):
                 json.dumps({"request_status": new_status}),
             ),
         )
+        enqueue_advance_notification(
+            database,
+            quote_id,
+            timestamp,
+            "request_status_" + new_status,
+            new_status.replace("_", " ").title(),
+        )
         enqueue_quote_status_event(database, quote_id, body)
     if action == "correction":
         flash("Solicitud de modificación enviada al cotizador")
@@ -558,6 +566,14 @@ def workflow(quote_id):
                 quote_id,user_id,body,created_at
                 ) VALUES(?,?,?,?)""",
                 (quote_id, user["id"], reason[:2000], iso()),
+            )
+        if new_request_status != fresh["request_status"] or new_status != old_status:
+            enqueue_advance_notification(
+                database,
+                quote_id,
+                iso(),
+                "offer_" + new_status,
+                new_request_status,
             )
         enqueue_quote_status_event(database, quote_id, reason)
         if action == "send":

@@ -18,6 +18,7 @@ from flask import (
     url_for,
 )
 
+from .advance_notifications import enqueue_advance_notification
 from .application_sheets import CATALOG, CONTROL_MAP
 from .attachments import (
     insert_attachment,
@@ -1865,6 +1866,9 @@ def take_request(quote_id):
             ),
         )
         enqueue_quote_status_event(database, quote_id)
+        enqueue_advance_notification(
+            database, quote_id, timestamp, "request_assigned", "En cotización"
+        )
     flash("Solicitud asignada correctamente")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
@@ -1913,6 +1917,10 @@ def update_commercial_status(quote_id):
             "UPDATE quotes SET data=?,fingerprint=? WHERE id=?",
             (serialized, quote_fingerprint(updated_data), quote_id),
         )
+        if new_status in ("Ganada", "Perdida", "Anulada"):
+            enqueue_advance_notification(
+                database, quote_id, iso(), "commercial_result", new_status
+            )
         database.execute(
             """INSERT INTO audit(quote_id,user_id,action,at,before,after)
             VALUES(?,?,?,?,?,?)""",
@@ -1974,6 +1982,10 @@ def change_submission(quote_id):
         )
         if updated.rowcount != 1:
             abort(409, "La solicitud cambió. Revisa su estado antes de continuar.")
+        if submitting:
+            enqueue_advance_notification(
+                database, quote_id, timestamp, "request_received", "Solicitud recibida"
+            )
         database.execute(
             """INSERT INTO audit(quote_id,user_id,action,at,before,after)
             VALUES(?,?,?,?,?,?)""",
@@ -2071,6 +2083,10 @@ def reassign_request(quote_id):
             ),
         )
         enqueue_quote_status_event(database, quote_id)
+        if new_status != quote["request_status"]:
+            enqueue_advance_notification(
+                database, quote_id, timestamp, "request_assignment_changed", new_status
+            )
     flash("Asignación actualizada")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
 
