@@ -1,0 +1,72 @@
+.form-library {
+  max-width: 68rem;
+  margin: clamp(1rem, 4vw, 3rem) auto;
+  color: #10384d;
+}
+.library-heading {
+  padding-bottom: 1.25rem;
+  border-bottom: 3px solid #0878a4;
+}
+.library-heading h1 {
+  margin: 0 0 .4rem;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  letter-spacing: -.025em;
+  line-height: 1.17;
+}
+.library-heading span, .library-file-info small { color: #4c6472; }
+.library-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: white;
+  border: 1px solid #cedde4;
+  border-top: 0;
+  border-radius: 0 0 .6rem .6rem;
+}
+.library-files li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.2rem clamp(.85rem, 3vw, 2rem);
+}
+.library-files li + li { border-top: 1px solid #dbe5ea; }
+.library-files li:focus-within, .library-files li:hover { background: #f6fafb; }
+.library-format {
+  display: grid;
+  place-items: end center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3.4rem;
+  padding-bottom: .5rem;
+  color: #165847;
+  background: linear-gradient(45deg, #b8d8c9 50%, transparent 51%) right top / .8rem .8rem no-repeat, #e3f2ea;
+  clip-path: polygon(0 0, calc(100% - .8rem) 0, 100% .8rem, 100% 100%, 0 100%);
+  border-radius: .2rem;
+  font: 700 .68rem/1 system-ui, sans-serif;
+}
+.library-format[data-format="PDF"] { color: #75372d; background-color: #f9e9e4; }
+.library-format[data-format="DOCX"] { color: #22577b; background-color: #e3eff9; }
+.library-file-info strong { display: block; font-size: 1.08rem; line-height: 1.35; overflow-wrap: anywhere; }
+.library-file-info small { display: block; margin-top: .25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.library-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 .95rem;
+  border: 1px solid #afcbd8;
+  border-radius: .35rem;
+  color: #075779;
+  background: white;
+  font-weight: 650;
+  text-decoration: none;
+}
+.library-download:hover { border-color: #075779; text-decoration: underline; }
+.library-upload, .library-empty { padding: 1rem; background: white; border: 1px solid #cedde4; }
+.library-upload summary { color: #075779; font-weight: 650; cursor: pointer; }
+.library-upload form { margin-top: 1rem; }
+@media (max-width: 36rem) {
+  .library-files li { grid-template-columns: auto minmax(0, 1fr); gap: .6rem .85rem; }
+  .library-download { grid-column: 2; justify-self: start; }
+}
