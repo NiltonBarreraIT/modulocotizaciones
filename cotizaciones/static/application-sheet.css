@@ -1,0 +1,11 @@
+.sheet-dialog { width:min(48rem,94vw); max-height:88vh; box-sizing:border-box; padding:0; border:1px solid #b4cbd4; border-radius:8px; color:inherit; }
+.sheet-dialog::backdrop { background:rgb(8 43 64 / .55); }
+.sheet-dialog header,.sheet-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem; background:white; }
+.sheet-dialog header { position:sticky; top:0; border-bottom:1px solid #cbdde5; z-index:1; }
+.sheet-dialog h2 { margin:0; font-size:1.15rem; }
+.sheet-dialog details { padding:.8rem 1rem; border-bottom:1px solid #cbdde5; }
+.sheet-dialog summary { cursor:pointer; font-weight:650; }
+.sheet-dialog [data-question] { margin:1rem 0; }
+.sheet-dialog .sheet-option { display:inline-flex; gap:.4rem; align-items:center; margin:.3rem .8rem .3rem 0; }
+.sheet-option input { width:auto; }
+#application-sheets [data-sheet-list] button { margin-top:.5rem; }

@@ -189,6 +189,13 @@
   </div>
   <div class="record-description" data-record-description><h3>Descripción</h3><div class="request-description">{{q.d.descripcion or '—'}}</div></div>
   {% endif %}
+  {% for sheet in q.d.get('abb_sheets', []) %}
+  <details><summary>{{abb_catalog.title}} · {{loop.index}} · {{sheet.status}}</summary>
+    <dl>{% for key, spec in abb_controls.items() if sheet.answers.get(key) %}
+      <dt>{{spec[0]}}</dt><dd>{{sheet.answers[key] if sheet.answers[key] is string else sheet.answers[key]|join(', ')}}</dd>
+    {% endfor %}</dl>
+  </details>
+  {% endfor %}
   </section>
 </section>
 
