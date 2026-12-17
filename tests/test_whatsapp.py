@@ -199,6 +199,40 @@ class WhatsAppTests(unittest.TestCase):
             self.assertEqual(row["state"], "pending")
             self.assertEqual(row["recipient"], "+56912345678")
 
+    def test_reassigning_cotizador_while_in_cotizacion_enqueues_seller_notice(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                (iso(),),
+            )
+            db.execute(
+                """INSERT INTO users(
+                id,username,password_hash,role,access_role,phone
+                ) VALUES(83,'new-estimator','hash','usuario','cotizador','912345678')"""
+            )
+            db.execute("INSERT INTO quote_estimators(user_id) VALUES(82),(83)")
+            quote_id = db.execute(
+                """INSERT INTO quotes(
+                number,owner_id,created_at,last_user_edit_at,data,request_status,
+                estimator_id,taken_at
+                ) VALUES('ITS-SOL-REASSIGN',81,?,?,?,'en_cotizacion',82,?)""",
+                (iso(), iso(), '{"cliente":"Cliente"}', iso()),
+            ).lastrowid
+        response = self.admin.post(
+            f"/quote/{quote_id}/reassign",
+            data={"csrf": "csrf", "estimator_id": "83"},
+        )
+        self.assertEqual(response.status_code, 302)
+        with connection() as db:
+            row = db.execute(
+                "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?", (quote_id,)
+            ).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row["event_type"], "request_assignment_changed")
+            self.assertEqual(row["status"], "en_cotizacion")
+            self.assertEqual(row["user_id"], 81)
+
     def test_advance_dispatch_records_meta_acceptance_and_obeys_global_gate(self):
         with connection() as db:
             db.execute(

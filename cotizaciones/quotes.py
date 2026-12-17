@@ -1702,6 +1702,7 @@ def create():
         client_options=request_clients(user),
         contact_options=request_client_contacts(user),
         quote_types=catalogs["tipo_cotizacion"],
+        recommended_forms=recommended_forms,
     )
 
 
