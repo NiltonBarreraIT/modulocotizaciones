@@ -6,7 +6,7 @@
     <span>{{ forms|length }} {{ 'formulario disponible' if forms|length == 1 else 'formularios disponibles' }}</span>
   </div>
   {% if me.role_code == 'superadmin' %}
-  <details class="library-upload">
+  <details class="library-upload" open>
     <summary>Cargar formulario</summary>
     <form method="post" action="{{url_for('library.upload')}}" enctype="multipart/form-data">
       <input type="hidden" name="csrf" value="{{csrf}}">
