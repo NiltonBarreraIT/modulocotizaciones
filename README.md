@@ -32,6 +32,12 @@ Cada transición genera un evento durable. Programe su entrega al menos una vez 
 flask --app app deliver-status-webhooks
 ```
 
+### Avisos de avances por WhatsApp
+
+El despachador usa una plantilla utility aprobada en Meta con variables de cuerpo para folio y estado, más un botón URL configurado como `https://<host-del-portal>/quote/{{1}}`. Configure `WHATSAPP_ADVANCE_TEMPLATE`, `WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` y el host `QUOTES_PUBLIC_BASE_URL` después de validar la plantilla y el número en WhatsApp Manager. Mantenga `WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=0` hasta completar la aprobación de Meta y la prueba piloto.
+
+Programe `flask --app app deliver-whatsapp-advances` al menos una vez por minuto desde el entorno de la aplicación. El despachador vuelve a validar el móvil verificado y la preferencia, reintenta errores temporales con espera incremental y registra como enviado el mensaje aceptado por Cloud API. Los rechazos permanentes quedan en estado fallido. La aceptación de Cloud API no confirma que WhatsApp haya entregado o leído el mensaje.
+
 El comando es seguro para reintentos: solo procesa eventos pendientes y aplica espera incremental ante errores. Después del despliegue, cambie una solicitud integrada y compruebe que la cola no mantiene eventos vencidos:
 
 ```bash

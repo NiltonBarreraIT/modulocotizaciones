@@ -1,11 +1,13 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from cotizaciones import create_app
 from cotizaciones import whatsapp as wa
 from cotizaciones.advance_notifications import enqueue_advance_notification
 from cotizaciones.db import connection
+from cotizaciones.whatsapp_advance_delivery import deliver_pending_advances
 
 
 class WhatsAppTests(unittest.TestCase):
@@ -161,6 +163,42 @@ class WhatsAppTests(unittest.TestCase):
                 ],
                 1,
             )
+
+    def test_advance_dispatch_records_meta_acceptance_and_obeys_global_gate(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                ("2026-12-17T12:00:00+00:00",),
+            )
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-000082',81,'now','now',?,?)""",
+                ('{"cliente":"Cliente","vendedor":"81"}', "pendiente_asignacion"),
+            ).lastrowid
+            enqueue_advance_notification(
+                db, quote_id, "transition-2", "request_received", "Solicitud recibida"
+            )
+        self.assertEqual(deliver_pending_advances(), 0)
+        self.app.config.update(
+            WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
+            WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
+            QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
+            WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="123456",
+        )
+        with patch(
+            "cotizaciones.whatsapp_advance_delivery._send", return_value="wamid.test-1"
+        ):
+            self.assertEqual(deliver_pending_advances(), 1)
+        with connection() as db:
+            row = db.execute(
+                "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?", (quote_id,)
+            ).fetchone()
+            self.assertEqual(row["state"], "sent")
+            self.assertEqual(row["message_id"], "wamid.test-1")
+            self.assertIsNotNone(row["accepted_at"])
 
     def test_verification_and_permissions(self):
         self.assertIn(b"WhatsApp", self.admin.get("/users/81/edit").data)

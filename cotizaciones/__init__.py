@@ -36,6 +36,14 @@ def create_app(test_config=None):
         WHATSAPP_VERIFY_TOKEN=os.getenv("WHATSAPP_VERIFY_TOKEN"),
         WHATSAPP_APP_SECRET=os.getenv("WHATSAPP_APP_SECRET"),
         WHATSAPP_PHONE_NUMBER_ID=os.getenv("WHATSAPP_PHONE_NUMBER_ID"),
+        WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=os.getenv(
+            "WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED", "0"
+        )
+        == "1",
+        WHATSAPP_ADVANCE_TEMPLATE=os.getenv("WHATSAPP_ADVANCE_TEMPLATE", ""),
+        WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE=os.getenv(
+            "WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE", "es_CL"
+        ),
         WHATSAPP_AI_KEY=os.getenv("WHATSAPP_AI_KEY"),
         WHATSAPP_AI_MODEL=os.getenv("WHATSAPP_AI_MODEL"),
         DATABASE_URL=os.environ.get("DATABASE_URL"),
@@ -122,6 +130,13 @@ def create_app(test_config=None):
 
         delivered = deliver_pending_status_events()
         print(f"{delivered} evento(s) entregado(s)")
+
+    @app.cli.command("deliver-whatsapp-advances")
+    def deliver_whatsapp_advances_command():
+        from .whatsapp_advance_delivery import deliver_pending_advances
+
+        delivered = deliver_pending_advances()
+        print(f"{delivered} aviso(s) aceptado(s) por WhatsApp Cloud")
 
     @app.context_processor
     def inject_template_context():
