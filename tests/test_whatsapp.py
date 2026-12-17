@@ -2,12 +2,16 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from cotizaciones import create_app
 from cotizaciones import whatsapp as wa
 from cotizaciones.advance_notifications import enqueue_advance_notification
-from cotizaciones.db import connection
-from cotizaciones.whatsapp_advance_delivery import deliver_pending_advances
+from cotizaciones.db import connection, iso
+from cotizaciones.whatsapp_advance_delivery import (
+    _template_payload,
+    deliver_pending_advances,
+)
 
 
 class WhatsAppTests(unittest.TestCase):
@@ -199,6 +203,127 @@ class WhatsAppTests(unittest.TestCase):
             self.assertEqual(row["state"], "sent")
             self.assertEqual(row["message_id"], "wamid.test-1")
             self.assertIsNotNone(row["accepted_at"])
+
+    def test_simulated_pilot_retries_once_then_deduplicates_and_opens_quote(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                (iso(),),
+            )
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-PILOT',81,'now','now',?,?)""",
+                (
+                    '{"cliente":"Cliente piloto","vendedor":"81"}',
+                    "en_cotizacion",
+                ),
+            ).lastrowid
+            db.execute(
+                "UPDATE quotes SET created_at=?,last_user_edit_at=? WHERE id=?",
+                (iso(), iso(), quote_id),
+            )
+            enqueue_advance_notification(
+                db, quote_id, "pilot-transition-1", "assigned", "En cotización"
+            )
+        self.app.config.update(
+            WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
+            WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
+            QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
+            WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="123456",
+        )
+        transient_error = HTTPError(
+            "https://graph.facebook.com/messages", 503, "unavailable", {}, None
+        )
+        with patch(
+            "cotizaciones.whatsapp_advance_delivery._send",
+            side_effect=[transient_error, "wamid.pilot-1"],
+        ) as send:
+            self.assertEqual(deliver_pending_advances(), 0)
+            with connection() as db:
+                row = db.execute(
+                    "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?",
+                    (quote_id,),
+                ).fetchone()
+                self.assertEqual((row["state"], row["attempts"]), ("pending", 1))
+                db.execute(
+                    "UPDATE whatsapp_advance_outbox SET next_attempt_at=? WHERE id=?",
+                    (iso(), row["id"]),
+                )
+            self.assertEqual(deliver_pending_advances(), 1)
+            self.assertEqual(deliver_pending_advances(), 0)
+            self.assertEqual(send.call_count, 2)
+        self.assertEqual(self.seller.get(f"/quote/{quote_id}").status_code, 200)
+        with connection() as db:
+            row = db.execute(
+                "SELECT * FROM whatsapp_advance_outbox WHERE quote_id=?", (quote_id,)
+            ).fetchone()
+            self.assertEqual(row["state"], "sent")
+            self.assertEqual(row["attempts"], 2)
+            self.assertEqual(row["message_id"], "wamid.pilot-1")
+
+    def test_simulated_pilot_skips_if_seller_disables_notifications(self):
+        with connection() as db:
+            db.execute(
+                "UPDATE whatsapp_links SET verified_at=?,notify_advances=1 "
+                "WHERE user_id=81",
+                (iso(),),
+            )
+            quote_id = db.execute(
+                """INSERT INTO quotes(number,owner_id,created_at,last_user_edit_at,
+                data,request_status) VALUES('ITS-SOL-PAUSED',81,'now','now',?,?)""",
+                (
+                    '{"cliente":"Cliente piloto","vendedor":"81"}',
+                    "en_cotizacion",
+                ),
+            ).lastrowid
+            enqueue_advance_notification(
+                db, quote_id, "pilot-transition-paused", "assigned", "En cotización"
+            )
+            db.execute("UPDATE whatsapp_links SET notify_advances=0 WHERE user_id=81")
+        self.app.config.update(
+            WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED=True,
+            WHATSAPP_ADVANCE_TEMPLATE="its_avance_solicitud",
+            WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE="es_CL",
+            QUOTES_PUBLIC_BASE_URL="https://cotizaciones.example.test",
+            WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="123456",
+        )
+        with patch("cotizaciones.whatsapp_advance_delivery._send") as send:
+            self.assertEqual(deliver_pending_advances(), 0)
+            send.assert_not_called()
+        with connection() as db:
+            row = db.execute(
+                "SELECT state FROM whatsapp_advance_outbox WHERE quote_id=?",
+                (quote_id,),
+            ).fetchone()
+            self.assertEqual(row["state"], "skipped")
+
+    def test_template_payload_contains_only_pilot_fields_and_quote_link_parameter(self):
+        payload = _template_payload(
+            {
+                "recipient": "+56912345678",
+                "folio": "ITS-SOL-000081",
+                "status": "En cotización",
+                "quote_id": 81,
+            },
+            {
+                "WHATSAPP_ADVANCE_TEMPLATE": "its_avance_solicitud",
+                "WHATSAPP_ADVANCE_TEMPLATE_LANGUAGE": "es_CL",
+            },
+        )
+        self.assertEqual(payload["to"], "56912345678")
+        body_parameters = payload["template"]["components"][0]["parameters"]
+        self.assertEqual(
+            [item["text"] for item in body_parameters],
+            ["ITS-SOL-000081", "En cotización"],
+        )
+        self.assertEqual(
+            payload["template"]["components"][1]["parameters"][0]["text"], "81"
+        )
+        self.assertNotIn("Cliente piloto", str(payload))
 
     def test_verification_and_permissions(self):
         self.assertIn(b"WhatsApp", self.admin.get("/users/81/edit").data)

@@ -72,8 +72,24 @@ Una persona con permisos de WhatsApp Manager debe revisar la WABA y el número I
 3. **Preferencia y teléfono.** Implementado localmente. Mi WhatsApp permite a cualquier perfil vincular el móvil chileno único de su cuenta, recibir y confirmar un código desde el bot, y activar o pausar los avisos. La vinculación no concede permisos de consulta ni creación. En modo piloto, los usuarios no piloto solo pueden usar el canal entrante para verificar su número, el resto de las funciones del bot siguen restringidas.
 4. **Cola persistente de avisos.** Implementada localmente. Se creó una cola transaccional para hitos de solicitud, asignación, cambios del flujo de oferta y resultado comercial. Cada registro tiene clave de deduplicación, teléfono destino verificado, carga útil mínima, estado, contador de intentos, próxima ejecución e identificador de mensaje. El evento se inserta en la misma transacción que el cambio de estado. Solo se encola cuando el vendedor está activo, el número del perfil coincide con el verificado y los avisos están habilitados. El despacho y los reintentos de envío pertenecen a la fase 5.
 5. **Envío con el bot ITS.** Implementado localmente. El despachador envía la plantilla utility configurada, valida nuevamente teléfono y preferencia, persiste el identificador aceptado por Cloud API, y reintenta errores transitorios mediante cola con lease y backoff. Su ejecución periódica se configura con `flask --app app deliver-whatsapp-advances`.
-6. **Piloto.** Probar transiciones, mensajes, enlaces, números no verificados, baja de preferencia, reintentos y duplicados con un vendedor.
+6. **Piloto.** Piloto automatizado simulado completado localmente. Se cubren aceptación de plantilla, acceso al enlace, baja de avisos después del encolado, error temporal 503, reintento y deduplicación después de la aceptación. El piloto real con un vendedor queda pendiente de aprobación de plantilla, configuración del entorno y coordinación con un vendedor que haya verificado y habilitado sus avisos.
 7. **Habilitación gradual.** Incorporar vendedores con números verificados y monitorear entregas y errores.
+
+### Registro de fase 6
+
+La ejecución local simula la respuesta aceptada de Cloud API y el error temporal, por lo que no envía mensajes ni confirma entregas reales. Las pruebas validan que el enlace `/quote/{id}` abre la solicitud con la sesión autorizada, que solo se incluyen folio y hito en el cuerpo, y que el trabajador que desactiva avisos antes del despacho queda excluido.
+
+Para cerrar el piloto real, después de completar la fase 2 en WhatsApp Manager:
+
+1. Configurar la plantilla utility aprobada, el número y el token en el entorno de pruebas. Mantener la habilitación global apagada hasta verificar esos valores.
+2. Elegir un vendedor participante que haya vinculado y verificado el número, y activado los avisos en «Mi WhatsApp».
+3. Habilitar el despachador en ese entorno y generar una solicitud de prueba para comprobar recepción, idioma, folio, hito y botón.
+4. Abrir el botón autenticado y comprobar que el vendedor ve únicamente solicitudes permitidas por su perfil.
+5. Repetir con avisos pausados y verificar el estado `skipped`. Simular un error temporal y comprobar que vuelve a `pending`, y luego que termina en `sent` tras aceptar Meta.
+6. Revisar la fila de la cola y los estados de entrega que notifique Meta. `sent` significa que Cloud API aceptó el mensaje, no que el teléfono lo recibió o leyó.
+7. Si hay mensajes incorrectos, desactivar `WHATSAPP_ADVANCE_NOTIFICATIONS_ENABLED` para detener nuevos envíos mientras se investiga.
+
+No hay resultados de WhatsApp Manager ni de teléfono piloto registrados todavía. No marcar este piloto real como aprobado hasta documentar fecha, entorno, plantilla, número de prueba enmascarado, transiciones y resultado de entrega.
 
 ## Criterio de aceptación
 
