@@ -1,5 +1,5 @@
 (() => {
-  const link = document.querySelector(".help-launch");
+  const link = document.querySelector(".profile-menu-action");
   const panel = document.querySelector("#help-panel");
   if (!link || !panel) return;
 
