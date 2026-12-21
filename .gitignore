@@ -4,6 +4,7 @@ __pycache__/
 *.db
 *.db-shm
 *.db-wal
+*.bak
 .coverage
 .ruff_cache/
 .pytest_cache/
