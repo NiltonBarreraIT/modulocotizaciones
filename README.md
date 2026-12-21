@@ -235,9 +235,10 @@ Las pruebas verifican CSRF y bloqueo de login, validaciones, cabeceras HTTP, neu
 - Los usuarios creados desde la administración reciben una contraseña temporal y deben reemplazarla por otra de al menos 12 caracteres en su primer ingreso. Un administrador puede restablecerla y volver a exigir ese cambio.
 - **Cartera de clientes:** el administrador registra, activa o desactiva clientes y asigna uno o varios vendedores. Al crear una solicitud, cada vendedor solo puede seleccionar clientes activos de su cartera; la autorización vuelve a validarse en el servidor al guardar.
 - El nombre del cliente queda guardado como parte del histórico de la solicitud. Desactivar o renombrar el registro maestro no modifica cotizaciones anteriores.
-- **Usuario:** solo visualiza sus cotizaciones y las puede editar antes de 24 h desde **su último guardado**. Cada guardado suyo reinicia la ventana de 24 h.
-- **Administrador:** puede ver y editar todas las cotizaciones en cualquier momento. Sus cambios **no reabren** el plazo de los usuarios.
-- La validación ocurre en el **servidor**, incluso justo antes de guardar. Cambiar la hora del navegador no evita el bloqueo. El tiempo se guarda en UTC.
+- **Vendedor (usuario):** consulta las solicitudes de su cartera, edita sus borradores antes de enviarlos y gestiona el estado comercial de las ofertas aprobadas o enviadas.
+- **Cotizador:** edita las solicitudes que tiene asignadas mientras están en borrador de oferta; puede pedir información a gerencia y descargar el formato oficial DOCX desde la ficha.
+- **Administrador:** consulta todas las solicitudes, asigna cotizadores, responde solicitudes de información y edita las cotizaciones habilitadas.
+- Tras la entrega de la oferta, el vendedor o administrador puede pedir una corrección durante 24 horas desde la última entrega o envío. Este plazo se valida en el servidor.
 - Cada cotización tiene una versión. Si dos personas editan simultáneamente, el segundo guardado recibe una comparación y no sobrescribe los cambios anteriores.
 - El historial muestra fecha, autor y diferencias campo por campo entre las versiones.
 - Las importadas son cotizaciones históricas bloqueadas para usuarios normales, asignadas al administrador que importó.
@@ -245,15 +246,7 @@ Las pruebas verifican CSRF y bloqueo de login, validaciones, cabeceras HTTP, neu
 
 ## Flujo de estados
 
-Los administradores pueden corregir cualquier estado. Los usuarios regulares siguen estas transiciones:
-
-- Sin estado → Referencial, Elaborando cotización o Abierta.
-- Referencial → Elaborando cotización o Anulada.
-- Elaborando cotización → Abierta o Anulada.
-- Abierta → Enviada o Anulada.
-- Enviada → Adjudicada, Perdida, Postergada o Anulada.
-- Postergada → Abierta, Enviada o Anulada.
-- Adjudicada, Perdida y Anulada son estados finales.
+Los estados comerciales vigentes son **Referencial**, **Activa**, **Ganada**, **Perdida** y **Anulada**. El vendedor puede cambiarlos en una oferta aprobada o enviada y debe justificar el cambio; para marcarla como Ganada debe ingresar la orden de compra. El estado de la solicitud (por ejemplo, En cotización o Requiere información) y el de aprobación de la oferta son flujos distintos.
 
 ## Reglas financieras
 

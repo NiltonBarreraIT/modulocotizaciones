@@ -310,6 +310,12 @@ class PhaseSixTests(unittest.TestCase):
         quote_id, seller, seller_token, estimator, estimator_token = (
             self.create_and_take_request()
         )
+
+        estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn('value="need_info"', estimator_detail)
+        self.assertIn('id="information-request"', estimator_detail)
+        self.assertIn('href="/commercial-offer-template"', estimator_detail)
+        self.assertNotIn('value="need_info"', seller.get(f"/quote/{quote_id}").get_data(as_text=True))
         admin, admin_token = self.login("admin", "AdminPassword123!")
         quote_url = f"/quote/{quote_id}"
         for body in ("Primer comentario", "Segundo comentario"):
@@ -375,6 +381,7 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(information.status_code, 302)
+        self.assertNotIn('value="need_info"', estimator.get(f"/quote/{quote_id}").get_data(as_text=True))
         admin, admin_token = self.login("admin", "AdminPassword123!")
         admin_alerts = admin.get("/").get_data(as_text=True)
         self.assertIn("Información solicitada", admin_alerts)
@@ -534,7 +541,7 @@ class PhaseSixTests(unittest.TestCase):
         self.assertIn(f'href="/quote/{quote_id}/edit"', estimator_detail)
         self.assertIn("Detalle comercial", estimator_detail)
         self.assertNotIn("Información que falta", estimator_detail)
-        self.assertNotIn("Solicitar información", estimator_detail)
+        self.assertIn("Solicitar información", estimator_detail)
         self.assertIn('id="comentarios-internos"', estimator_detail)
         self.assertIn("Corregir plazo de entrega a seis semanas.", estimator_detail)
         self.assertIn("Corrección solicitada", estimator_detail)
