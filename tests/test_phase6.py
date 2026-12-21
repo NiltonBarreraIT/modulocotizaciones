@@ -311,11 +311,6 @@ class PhaseSixTests(unittest.TestCase):
             self.create_and_take_request()
         )
 
-        estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
-        self.assertIn('value="need_info"', estimator_detail)
-        self.assertIn('id="information-request"', estimator_detail)
-        self.assertIn('href="/commercial-offer-template"', estimator_detail)
-        self.assertNotIn('value="need_info"', seller.get(f"/quote/{quote_id}").get_data(as_text=True))
         admin, admin_token = self.login("admin", "AdminPassword123!")
         quote_url = f"/quote/{quote_id}"
         for body in ("Primer comentario", "Segundo comentario"):
@@ -363,6 +358,13 @@ class PhaseSixTests(unittest.TestCase):
             self.create_and_take_request()
         )
 
+        estimator_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn('value="need_info"', estimator_detail)
+        self.assertIn('id="information-request"', estimator_detail)
+        self.assertIn('href="/commercial-offer-template"', estimator_detail)
+        seller_detail = seller.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn('value="need_info"', seller_detail)
+
         self.assertEqual(seller.get("/commercial-offer-template").status_code, 403)
         template = estimator.get("/commercial-offer-template")
         self.assertEqual(template.status_code, 200)
@@ -381,7 +383,8 @@ class PhaseSixTests(unittest.TestCase):
             },
         )
         self.assertEqual(information.status_code, 302)
-        self.assertNotIn('value="need_info"', estimator.get(f"/quote/{quote_id}").get_data(as_text=True))
+        waiting_detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertNotIn('value="need_info"', waiting_detail)
         admin, admin_token = self.login("admin", "AdminPassword123!")
         admin_alerts = admin.get("/").get_data(as_text=True)
         self.assertIn("Información solicitada", admin_alerts)
