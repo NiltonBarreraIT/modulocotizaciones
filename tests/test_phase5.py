@@ -188,6 +188,68 @@ class PhaseFiveTests(unittest.TestCase):
             ).fetchone()
         self.assertIsNotNone(membership)
 
+    def test_strategic_client_routes_only_to_primary_and_allows_transfer(self):
+        quote_id = self.create_request()
+        with self.app.app_context(), connection() as database:
+            client_id = database.execute(
+                """INSERT INTO clients(name,created_at,updated_at)
+                VALUES('Cuenta estratégica','','')"""
+            ).lastrowid
+            database.execute(
+                """INSERT INTO client_estimators(client_id,user_id,is_primary)
+                VALUES(?,?,1)""",
+                (client_id, self.user_ids["jean"]),
+            )
+            database.execute(
+                "UPDATE quotes SET client_id=?,target_estimator_id=? WHERE id=?",
+                (client_id, self.user_ids["jean"], quote_id),
+            )
+        jean, jean_token = self.login("jean")
+        emilio, emilio_token = self.login("emilio")
+        self.assertIn(f"/quote/{quote_id}/take", jean.get("/").get_data(as_text=True))
+        self.assertNotIn(
+            f"/quote/{quote_id}/take", emilio.get("/").get_data(as_text=True)
+        )
+        self.assertEqual(emilio.get(f"/quote/{quote_id}").status_code, 403)
+        self.assertEqual(
+            emilio.post(
+                f"/quote/{quote_id}/take", data={"csrf": emilio_token}
+            ).status_code,
+            409,
+        )
+        transfer = jean.post(
+            f"/quote/{quote_id}/transfer",
+            data={"csrf": jean_token, "estimator_id": self.user_ids["emilio"]},
+        )
+        self.assertEqual(transfer.status_code, 302)
+        self.assertEqual(jean.get(f"/quote/{quote_id}").status_code, 403)
+        self.assertEqual(emilio.get(f"/quote/{quote_id}").status_code, 200)
+        notifications = emilio.get("/notifications").get_data(as_text=True)
+        self.assertIn("Solicitud disponible", notifications)
+        self.assertIn("Solicitud derivada para tomar", notifications)
+        self.assertEqual(
+            emilio.post(
+                f"/quote/{quote_id}/take", data={"csrf": emilio_token}
+            ).status_code,
+            302,
+        )
+        self.assertEqual(
+            emilio.post(
+                f"/quote/{quote_id}/transfer",
+                data={"csrf": emilio_token, "estimator_id": self.user_ids["jean"]},
+            ).status_code,
+            302,
+        )
+        with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                """SELECT estimator_id,target_estimator_id,request_status
+                FROM quotes WHERE id=?""",
+                (quote_id,),
+            ).fetchone()
+        self.assertIsNone(quote["estimator_id"])
+        self.assertEqual(quote["target_estimator_id"], self.user_ids["jean"])
+        self.assertEqual(quote["request_status"], "pendiente_asignacion")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -139,6 +139,13 @@
   {% if me.role=='cotizador' and is_pending_request %}
   <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Tomar solicitud</button></form>
   {% endif %}
+  {% if transfer_estimators %}
+  <form method="post" action="{{url_for('quotes.transfer_request',quote_id=q.id)}}" class="assignment-form">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <div><label for="transfer-estimator">Derivar solicitud a</label><select id="transfer-estimator" name="estimator_id" required><option value="">Elegir cotizador</option>{% for estimator in transfer_estimators %}<option value="{{estimator.id}}">{{estimator.display_name}}{{' (' + estimator.email + ')' if estimator.email else ''}}</option>{% endfor %}</select><p class="muted">Puede ser cualquier cotizador activo. Recibirá acceso solo a esta solicitud.</p></div>
+    <button class="secondary">Derivar solicitud</button>
+  </form>
+  {% endif %}
   {% if me.role=='admin' and q.request_status in ['pendiente_asignacion','en_cotizacion'] %}
   <form method="post" action="{{url_for('quotes.reassign_request',quote_id=q.id)}}" class="assignment-form"><input type="hidden" name="csrf" value="{{csrf}}"><div><label for="estimator_id">Asignar cotizador</label><select id="estimator_id" name="estimator_id"><option value="">Sin asignar</option>{% for estimator in estimators %}<option value="{{estimator.id}}" {{'selected' if q.estimator_id==estimator.id else ''}}>{{estimator.display_name}}{{' (' + estimator.email + ')' if estimator.email and estimator.display_name != estimator.email else ''}}</option>{% endfor %}</select></div><button>Actualizar asignación</button></form>
   {% endif %}

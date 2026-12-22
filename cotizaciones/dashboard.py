@@ -239,7 +239,8 @@ def dashboard():
         quotes = database.execute(
             """SELECT quotes.id,quotes.number,quotes.owner_id,quotes.data,
             quotes.request_status,quotes.request_submitted_at,quotes.created_at,
-            quotes.estimator_id,quotes.workflow_status,quotes.approved_version,
+            quotes.estimator_id,quotes.target_estimator_id,quotes.client_id,
+            quotes.workflow_status,quotes.approved_version,
             quotes.version,quotes.due_date,quote_commercial.currency,
             quote_commercial.total,
             COALESCE(NULLIF(trim(owner.first_name || ' ' ||
@@ -262,6 +263,15 @@ def dashboard():
         if (
             row["request_status"] == "borrador_solicitud"
             and row["owner_id"] != user["id"]
+        ):
+            continue
+        if (
+            user["role"] == "cotizador"
+            and row["client_id"] is not None
+            and (
+                row["estimator_id"] != user["id"]
+                and row["target_estimator_id"] != user["id"]
+            )
         ):
             continue
         quote = dict(row) | {"d": json.loads(row["data"])}

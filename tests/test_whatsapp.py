@@ -16,7 +16,12 @@ from cotizaciones.whatsapp_advance_delivery import (
 
 class WhatsAppTests(unittest.TestCase):
     def test_mobile_normalizes_common_chilean_formats(self):
-        for value in ("912345678", "09 1234 5678", "+56 9 1234 5678", "00569-1234-5678"):
+        for value in (
+            "912345678",
+            "09 1234 5678",
+            "+56 9 1234 5678",
+            "00569-1234-5678",
+        ):
             self.assertEqual(wa.mobile(value), "+56912345678")
         for value in ("12345678", "+56 2 1234 5678", "not a phone"):
             self.assertIsNone(wa.mobile(value))

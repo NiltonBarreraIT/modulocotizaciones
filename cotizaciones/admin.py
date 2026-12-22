@@ -143,6 +143,46 @@ def _seller_options(database):
     ).fetchall()
 
 
+def _estimator_options(database):
+    return database.execute(
+        """SELECT users.id,users.email,
+        COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
+            users.username) AS display_name
+        FROM users JOIN quote_estimators ON quote_estimators.user_id=users.id
+        WHERE users.is_active=1 ORDER BY display_name"""
+    ).fetchall()
+
+
+def _client_estimators_form(database):
+    raw_primary = request.form.get("primary_estimator_id", "").strip()
+    try:
+        primary_id = int(raw_primary) if raw_primary else None
+        support_ids = {
+            int(value) for value in request.form.getlist("support_estimator_ids")
+        }
+    except ValueError:
+        abort(400, "Cotizador inválido")
+    support_ids.discard(primary_id)
+    selected = support_ids | ({primary_id} if primary_id else set())
+    valid = {row["id"] for row in _estimator_options(database)}
+    if not selected <= valid:
+        abort(400, "Solo puedes elegir cotizadores activos")
+    if support_ids and primary_id is None:
+        abort(400, "Elige un cotizador principal")
+    return primary_id, support_ids
+
+
+def _replace_client_estimators(database, client_id, primary_id, support_ids):
+    database.execute("DELETE FROM client_estimators WHERE client_id=?", (client_id,))
+    database.executemany(
+        "INSERT INTO client_estimators(client_id,user_id,is_primary) VALUES(?,?,?)",
+        [
+            (client_id, user_id, int(user_id == primary_id))
+            for user_id in sorted(support_ids | ({primary_id} if primary_id else set()))
+        ],
+    )
+
+
 def _contact_form():
     full_name = " ".join(request.form.get("full_name", "").split())
     position = " ".join(request.form.get("position", "").split())
@@ -177,6 +217,7 @@ def clients():
         try:
             with connection() as database:
                 _validate_sellers(database, seller_ids)
+                primary_id, support_ids = _client_estimators_form(database)
                 timestamp = iso()
                 cursor = database.execute(
                     """INSERT INTO clients(name,tax_id,active,created_at,updated_at)
@@ -185,6 +226,7 @@ def clients():
                 )
                 client_id = cursor.lastrowid
                 _replace_client_sellers(database, client_id, seller_ids)
+                _replace_client_estimators(database, client_id, primary_id, support_ids)
                 database.execute(
                     """INSERT INTO audit(quote_id,user_id,action,at,before,after)
                     VALUES(NULL,?,?,?,?,?)""",
@@ -199,6 +241,8 @@ def clients():
                                 "name": name,
                                 "tax_id": tax_id,
                                 "seller_ids": sorted(seller_ids),
+                                "primary_estimator_id": primary_id,
+                                "support_estimator_ids": sorted(support_ids),
                             },
                             ensure_ascii=False,
                         ),
@@ -210,9 +254,13 @@ def clients():
             flash("Ya existe un cliente con esa razón social o RUT", "error")
             with connection() as database:
                 sellers = _seller_options(database)
+                estimators = _estimator_options(database)
             return render_template(
                 "client_new.html",
                 sellers=sellers,
+                estimators=estimators,
+                primary_estimator_id=request.form.get("primary_estimator_id", ""),
+                support_estimator_ids=request.form.getlist("support_estimator_ids"),
                 name=name,
                 tax_id=tax_id,
                 seller_ids=seller_ids,
@@ -221,7 +269,14 @@ def clients():
     if request.endpoint == "admin.new_client":
         with connection() as database:
             sellers = _seller_options(database)
-        return render_template("client_new.html", sellers=sellers, seller_ids=())
+            estimators = _estimator_options(database)
+        return render_template(
+            "client_new.html",
+            sellers=sellers,
+            estimators=estimators,
+            seller_ids=(),
+            support_estimator_ids=(),
+        )
 
     search = request.args.get("q", "").strip()[:200]
     status = request.args.get("status", "")
@@ -333,6 +388,7 @@ def edit_client(client_id):
                 if not existing:
                     abort(404)
                 _validate_sellers(database, seller_ids)
+                primary_id, support_ids = _client_estimators_form(database)
                 timestamp = iso()
                 database.execute(
                     """UPDATE clients SET name=?,tax_id=?,active=?,updated_at=?
@@ -340,6 +396,7 @@ def edit_client(client_id):
                     (name, tax_id, active, timestamp, client_id),
                 )
                 _replace_client_sellers(database, client_id, seller_ids)
+                _replace_client_estimators(database, client_id, primary_id, support_ids)
                 database.execute(
                     """INSERT INTO audit(quote_id,user_id,action,at,before,after)
                     VALUES(NULL,?,?,?,?,?)""",
@@ -355,6 +412,8 @@ def edit_client(client_id):
                                 "tax_id": tax_id,
                                 "active": active,
                                 "seller_ids": sorted(seller_ids),
+                                "primary_estimator_id": primary_id,
+                                "support_estimator_ids": sorted(support_ids),
                             },
                             ensure_ascii=False,
                         ),
@@ -378,6 +437,14 @@ def edit_client(client_id):
             )
         }
         sellers = _seller_options(database)
+        estimators = _estimator_options(database)
+        assigned_estimators = {
+            row["user_id"]: row["is_primary"]
+            for row in database.execute(
+                "SELECT user_id,is_primary FROM client_estimators WHERE client_id=?",
+                (client_id,),
+            )
+        }
         contacts = database.execute(
             "SELECT * FROM client_contacts WHERE client_id=? "
             "ORDER BY active DESC,is_primary DESC,full_name,id",
@@ -387,6 +454,8 @@ def edit_client(client_id):
         "client_edit.html",
         client=client,
         sellers=sellers,
+        estimators=estimators,
+        assigned_estimators=assigned_estimators,
         assigned=assigned,
         contacts=contacts,
         list_url=list_url,
@@ -925,7 +994,8 @@ def delete_user(user_id):
             user = database.execute(
                 """SELECT u.username,
                     EXISTS (SELECT 1 FROM quotes
-                            WHERE u.id IN (owner_id, estimator_id, approved_by)
+                            WHERE u.id IN (owner_id, estimator_id,
+                                           target_estimator_id, approved_by)
                            ) AS quotes,
                     EXISTS (SELECT 1 FROM quote_commercial
                             WHERE u.id IN (shared_user_id, technical_support_user_id)

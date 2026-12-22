@@ -27,6 +27,7 @@ TABLES = (
     "clients",
     "client_contacts",
     "client_sellers",
+    "client_estimators",
     "password_reset_tokens",
     "password_reset_requests",
     "quotes",

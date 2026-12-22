@@ -16,6 +16,11 @@
           <p class="muted">Primero crea un usuario con rol vendedor en <a href="{{url_for('admin.users')}}">Usuarios</a>.</p>
         {% endfor %}
       </fieldset>
+      <fieldset class="wide seller-picker">
+        <legend>Cotizadores del cliente</legend>
+        <div><label for="primary-estimator">Cotizador principal</label><select id="primary-estimator" name="primary_estimator_id"><option value="">Sin asignar</option>{% for estimator in estimators %}<option value="{{estimator.id}}" {% if primary_estimator_id|default('')|string == estimator.id|string %}selected{% endif %}>{{estimator.display_name}}</option>{% endfor %}</select><p class="muted">Recibe las solicitudes nuevas y decide cuándo tomarlas.</p></div>
+        <div><strong>Cotizadores de apoyo</strong><p class="muted">Puedes inscribir varios. La derivación también permite elegir otros cotizadores activos.</p>{% for estimator in estimators %}<label><input type="checkbox" name="support_estimator_ids" value="{{estimator.id}}" {% if estimator.id|string in support_estimator_ids|default([]) %}checked{% endif %}> {{estimator.display_name}}</label>{% endfor %}</div>
+      </fieldset>
     </div>
     <div class="form-actions"><a class="btn secondary" href="{{url_for('admin.clients')}}">Volver</a><button>Crear cliente</button></div>
   </form>

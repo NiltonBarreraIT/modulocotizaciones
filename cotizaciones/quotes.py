@@ -258,8 +258,15 @@ def seller_scope_sql(user, table="quotes"):
 def can_access_quote(quote, user):
     if quote["request_status"] == "borrador_solicitud":
         return can_edit_request_draft(quote, user)
-    if user["role"] in ("admin", "cotizador"):
+    if user["role"] == "admin":
         return True
+    if user["role"] == "cotizador":
+        if (
+            quote["estimator_id"] == user["id"]
+            or quote["target_estimator_id"] == user["id"]
+        ):
+            return True
+        return quote["client_id"] is None
     return user["role"] == "usuario" and belongs_to_seller(quote, user)
 
 
@@ -282,10 +289,13 @@ def _quote_notice_scope(user):
             parameters,
         )
     actions = """audit.action IN
-        ('comentar_cotizacion','reasignar_solicitud','solicitar_correccion')"""
+        ('comentar_cotizacion','reasignar_solicitud','solicitar_correccion',
+         'derivar_solicitud')"""
     if role == "cotizador":
         return (
-            f"""quotes.estimator_id=? AND ({actions} OR {DELIVERY_ALERT_EVENT}
+            f"""(quotes.estimator_id=? OR
+                (quotes.target_estimator_id=? AND audit.action='derivar_solicitud'))
+                AND ({actions} OR {DELIVERY_ALERT_EVENT}
                 OR (audit.action='flujo' AND (
                     (json_extract(audit.after,'$.action')='return'
                         AND quotes.workflow_status='borrador')
@@ -294,8 +304,11 @@ def _quote_notice_scope(user):
                 ) AND audit.id=(SELECT MAX(flow.id) FROM audit AS flow
                     WHERE flow.quote_id=quotes.id AND flow.action='flujo')))
                 AND (audit.action!='reasignar_solicitud'
-                     OR json_extract(audit.after,'$.estimator')=?)""",
-            [user["id"], user["username"]],
+                     OR json_extract(audit.after,'$.estimator')=?)
+                AND (audit.action!='derivar_solicitud'
+                     OR CAST(json_extract(audit.after,'$.estimator_id')
+                         AS INTEGER)=?)""",
+            [user["id"], user["id"], user["username"], user["id"]],
         )
     return f"({actions} OR {DELIVERY_ALERT_EVENT})", []
 
@@ -348,6 +361,7 @@ def _merge_quote_notices(alerts, notices, reference, user):
     labels = {
         "comentar_cotizacion": "Comentario interno",
         "reasignar_solicitud": "Asignación actualizada",
+        "derivar_solicitud": "Solicitud derivada para tomar",
         "solicitar_correccion": "Corrección solicitada",
     }
     for notice in notices:
@@ -422,8 +436,10 @@ def deadline_alerts(database, user):
                 AND sent_at IS NOT NULL AND json_extract(data,'$.estado')='Activa'"""
     elif role == "cotizador":
         scope = """(estimator_id=? OR
-            (estimator_id IS NULL AND request_status='pendiente_asignacion'))"""
-        parameters = [user["id"]]
+            (estimator_id IS NULL AND request_status='pendiente_asignacion'
+             AND (target_estimator_id=? OR
+                 (target_estimator_id IS NULL AND client_id IS NULL))))"""
+        parameters = [user["id"], user["id"]]
         tasks = f"""request_status IN
             ('pendiente_asignacion','en_correccion','en_cotizacion') OR {approved}"""
         last_action = """CASE WHEN quotes.request_status='en_cotizacion' THEN (
@@ -922,6 +938,7 @@ def build_audit_events(rows):
         "editar_datos_comerciales": "Actualizó los datos comerciales",
         "editar_comercial": "Actualizó el detalle comercial",
         "tomar_solicitud": "Tomó la solicitud",
+        "derivar_solicitud": "Derivó la solicitud",
         "solicitar_informacion": "Solicitó información adicional",
         "informacion_enviada": "Envió la información solicitada",
         "entregar_oferta": "Entregó la oferta comercial",
@@ -940,6 +957,10 @@ def build_audit_events(rows):
         event["summary"] = action_summaries.get(
             row["action"], "Registró una actualización"
         )
+        if row["action"] == "derivar_solicitud":
+            recipient = json.loads(row["after"] or "{}").get("estimator")
+            if recipient:
+                event["summary"] = f"Derivó la solicitud a {recipient}"
         if row["action"] in (
             "editar",
             "editar_solicitud",
@@ -1199,6 +1220,10 @@ def _list_scope(user):
         seller_condition, seller_parameters = seller_scope_sql(user)
         conditions.append(seller_condition)
         parameters.extend(seller_parameters)
+    elif user["role"] == "cotizador":
+        conditions.append("""(estimator_id=? OR target_estimator_id=? OR
+            (target_estimator_id IS NULL AND client_id IS NULL))""")
+        parameters.extend((user["id"], user["id"]))
     return conditions, parameters
 
 
@@ -1643,6 +1668,17 @@ def create():
                     ),
                 )
                 quote_id = cursor.lastrowid
+                if not save_draft and client_id is not None:
+                    database.execute(
+                        """UPDATE quotes SET target_estimator_id=(
+                            SELECT ce.user_id FROM client_estimators ce
+                            JOIN users ON users.id=ce.user_id
+                            JOIN quote_estimators qe ON qe.user_id=ce.user_id
+                            WHERE ce.client_id=? AND ce.is_primary=1
+                                AND users.is_active=1
+                        ) WHERE id=?""",
+                        (client_id, quote_id),
+                    )
                 correlative = next_correlative(database)
                 number = quote_number("SOL", correlative)
                 database.execute(
@@ -1794,6 +1830,25 @@ def detail(quote_id):
             if user["role"] == "admin"
             else []
         )
+        transfer_estimators = (
+            database.execute(
+                """SELECT users.id,users.email,
+                COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
+                    users.username) AS display_name
+                FROM quote_estimators
+                JOIN users ON users.id=quote_estimators.user_id
+                WHERE users.is_active=1 AND users.id!=?
+                ORDER BY display_name""",
+                (user["id"],),
+            ).fetchall()
+            if user["role"] == "cotizador"
+            and (
+                quote["target_estimator_id"] == user["id"]
+                or quote["estimator_id"] == user["id"]
+            )
+            and quote["request_status"] in ("pendiente_asignacion", "en_cotizacion")
+            else []
+        )
         can_withdraw = can_return_request_to_draft(database, quote, user)
     milestones, durations, assignment = build_quote_timeline(
         timeline_rows, quote["request_status"], quote["workflow_status"]
@@ -1830,6 +1885,7 @@ def detail(quote_id):
         versions=versions,
         deliveries=deliveries,
         estimators=estimators,
+        transfer_estimators=transfer_estimators,
         can_manage_commercial_status=can_manage_commercial_status(quote, user),
     )
 
@@ -1847,8 +1903,10 @@ def take_request(quote_id):
             """UPDATE quotes SET estimator_id=?,taken_at=?,
             request_status='en_cotizacion'
             WHERE id=? AND request_status='pendiente_asignacion'
-            AND estimator_id IS NULL AND workflow_status!='rechazada'""",
-            (user["id"], timestamp, quote_id),
+            AND estimator_id IS NULL AND workflow_status!='rechazada'
+            AND (target_estimator_id=? OR (target_estimator_id IS NULL
+                 AND client_id IS NULL))""",
+            (user["id"], timestamp, quote_id, user["id"]),
         )
         if cursor.rowcount != 1:
             exists = database.execute(
@@ -1885,6 +1943,84 @@ def take_request(quote_id):
         )
     flash("Solicitud asignada correctamente")
     return redirect(url_for("quotes.detail", quote_id=quote_id))
+
+
+@bp.post("/quote/<int:quote_id>/transfer")
+@login_required
+def transfer_request(quote_id):
+    user = current_user()
+    if user["role"] != "cotizador":
+        abort(403)
+    try:
+        recipient_id = int(request.form.get("estimator_id", ""))
+    except ValueError:
+        abort(400, "Elige un cotizador")
+    if recipient_id == user["id"]:
+        abort(400, "Elige otro cotizador")
+    timestamp = iso()
+    with connection() as database:
+        database.execute("BEGIN IMMEDIATE")
+        quote = database.execute(
+            "SELECT * FROM quotes WHERE id=?", (quote_id,)
+        ).fetchone()
+        if not quote:
+            abort(404)
+        if (
+            quote["workflow_status"] != "borrador"
+            or quote["request_status"] not in ("pendiente_asignacion", "en_cotizacion")
+            or (
+                quote["target_estimator_id"] != user["id"]
+                and quote["estimator_id"] != user["id"]
+            )
+        ):
+            abort(403, "Esta solicitud no está bajo tu responsabilidad")
+        recipient = database.execute(
+            """SELECT users.id,users.username FROM users
+            JOIN quote_estimators ON quote_estimators.user_id=users.id
+            WHERE users.id=? AND users.is_active=1""",
+            (recipient_id,),
+        ).fetchone()
+        if not recipient:
+            abort(400, "El cotizador seleccionado no está disponible")
+        database.execute(
+            """UPDATE quotes SET target_estimator_id=?,estimator_id=NULL,
+            taken_at=NULL,request_status='pendiente_asignacion' WHERE id=?""",
+            (recipient_id, quote_id),
+        )
+        database.execute(
+            """INSERT INTO audit(quote_id,user_id,action,at,before,after)
+            VALUES(?,?,?,?,?,?)""",
+            (
+                quote_id,
+                user["id"],
+                "derivar_solicitud",
+                timestamp,
+                json.dumps(
+                    {
+                        "estimator_id": quote["estimator_id"],
+                        "target_estimator_id": quote["target_estimator_id"],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "estimator_id": recipient_id,
+                        "estimator": recipient["username"],
+                        "request_status": "pendiente_asignacion",
+                    },
+                    ensure_ascii=False,
+                ),
+            ),
+        )
+        enqueue_quote_status_event(database, quote_id)
+        enqueue_advance_notification(
+            database,
+            quote_id,
+            timestamp,
+            "request_assignment_changed",
+            "Pendiente de aceptación",
+        )
+    flash("Solicitud derivada. El cotizador recibirá la alerta para tomarla")
+    return redirect(url_for("quotes.index"))
 
 
 @bp.route("/quote/<int:quote_id>/commercial-status", methods=["POST"])
@@ -1983,12 +2119,20 @@ def change_submission(quote_id):
         updated = database.execute(
             """UPDATE quotes
             SET request_status=?,request_submitted_at=?,version=version+1,
-                estimator_id=NULL,taken_at=NULL
+                estimator_id=NULL,taken_at=NULL,
+                target_estimator_id=CASE WHEN ? THEN (
+                    SELECT ce.user_id FROM client_estimators ce
+                    JOIN users ON users.id=ce.user_id
+                    JOIN quote_estimators qe ON qe.user_id=ce.user_id
+                    WHERE ce.client_id=quotes.client_id AND ce.is_primary=1
+                      AND users.is_active=1
+                ) ELSE NULL END
             WHERE id=? AND request_status=?
                 AND workflow_status='borrador' AND version=?""",
             (
                 target,
                 timestamp if submitting else None,
+                submitting,
                 quote_id,
                 previous,
                 version,
@@ -2063,12 +2207,19 @@ def reassign_request(quote_id):
                 abort(400, "El usuario seleccionado no es cotizador")
         new_status = "en_cotizacion" if estimator else "pendiente_asignacion"
         database.execute(
-            """UPDATE quotes SET estimator_id=?,taken_at=?,request_status=?
+            """UPDATE quotes SET estimator_id=?,taken_at=?,request_status=?,
+            target_estimator_id=COALESCE(?,(
+                SELECT ce.user_id FROM client_estimators ce
+                JOIN users ON users.id=ce.user_id
+                JOIN quote_estimators qe ON qe.user_id=ce.user_id
+                WHERE ce.client_id=quotes.client_id AND ce.is_primary=1
+                    AND users.is_active=1))
             WHERE id=?""",
             (
                 estimator["id"] if estimator else None,
                 timestamp if estimator else None,
                 new_status,
+                estimator["id"] if estimator else None,
                 quote_id,
             ),
         )
