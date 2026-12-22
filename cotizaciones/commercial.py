@@ -64,46 +64,6 @@ def _assigned_estimator(quote, user):
     return user["role"] == "cotizador" and quote["estimator_id"] == user["id"]
 
 
-def _collaboration_users(database, quote):
-    shared_sellers = database.execute(
-        """SELECT users.id,users.username,users.email,
-        COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
-            users.username) AS display_name FROM users
-        LEFT JOIN quote_estimators ON quote_estimators.user_id=users.id
-        WHERE users.role='usuario' AND quote_estimators.user_id IS NULL
-        AND users.id!=? ORDER BY display_name""",
-        (quote["owner_id"],),
-    ).fetchall()
-    technical_users = database.execute(
-        """SELECT id,username,email,
-        COALESCE(NULLIF(trim(first_name || ' ' || last_name), ''), username)
-        AS display_name FROM users ORDER BY display_name"""
-    ).fetchall()
-    return shared_sellers, technical_users
-
-
-def _validate_collaboration_users(database, quote, commercial):
-    shared_user_id = commercial["shared_user_id"]
-    if shared_user_id:
-        shared_user = database.execute(
-            """SELECT users.id FROM users
-            LEFT JOIN quote_estimators ON quote_estimators.user_id=users.id
-            WHERE users.id=? AND users.role='usuario'
-            AND quote_estimators.user_id IS NULL AND users.id!=?""",
-            (shared_user_id, quote["owner_id"]),
-        ).fetchone()
-        if not shared_user:
-            abort(400, "El usuario de negocio compartido no es un vendedor válido")
-    technical_support_user_id = commercial["technical_support_user_id"]
-    if (
-        technical_support_user_id
-        and not database.execute(
-            "SELECT 1 FROM users WHERE id=?", (technical_support_user_id,)
-        ).fetchone()
-    ):
-        abort(400, "El usuario de apoyo técnico PM no existe")
-
-
 def _commercial_summary_data(data, commercial):
     updated = data | {
         "clp": "",
@@ -326,7 +286,6 @@ def commercial_form(quote_id):
     with connection() as database:
         commercial = get_commercial(database, quote_id)
         items = get_items(database, quote_id)
-        shared_sellers, technical_users = _collaboration_users(database, quote)
     if request.method == "POST":
         try:
             submitted_version = int(request.form.get("version", ""))
@@ -351,11 +310,20 @@ def commercial_form(quote_id):
                     409,
                 )
             clear_recovery(database, user, f"commercial:{quote_id}")
-            _validate_collaboration_users(database, fresh, submitted_commercial)
             before = {
                 "commercial": get_commercial(database, quote_id),
                 "items": get_items(database, quote_id),
             }
+            submitted_commercial.update(
+                {
+                    key: before["commercial"][key]
+                    for key in (
+                        "shared_user_id",
+                        "shared_percent",
+                        "technical_support_user_id",
+                    )
+                }
+            )
             last_user_edit_at = (
                 iso() if user["role"] == "usuario" else fresh["last_user_edit_at"]
             )
@@ -419,8 +387,6 @@ def commercial_form(quote_id):
         commercial=commercial,
         items=items,
         currencies=CURRENCIES,
-        shared_sellers=shared_sellers,
-        technical_users=technical_users,
     )
 
 
@@ -745,7 +711,17 @@ def review_commercial(quote_id):
     if not items:
         return "Agrega al menos un producto o servicio.", 400
     with connection() as database:
-        _validate_collaboration_users(database, quote, commercial)
+        collaboration = get_commercial(database, quote_id)
+    commercial.update(
+        {
+            key: collaboration[key]
+            for key in (
+                "shared_user_id",
+                "shared_percent",
+                "technical_support_user_id",
+            )
+        }
+    )
     if request.form.get("preview") == "pdf":
         if not can_download_offer_pdf(quote, user):
             abort(403)

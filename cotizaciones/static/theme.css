@@ -1527,6 +1527,9 @@ header .deadline-alert-actions button.secondary:hover:not(:disabled) {border-col
 .responsible-suggestions li[aria-selected="true"] {background:var(--its-surface-active)}
 
 .form-section {border-top:1px solid var(--color-border);padding:var(--space-6) 0}
+.request-collaboration {border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-4);margin:var(--space-4) 0 0;min-width:0}
+.request-collaboration legend {font-weight:700;padding:0 var(--space-2)}
+.request-collaboration .grid {margin-top:var(--space-2)}
 .form-section-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,.7fr);gap:var(--space-4);align-items:start;margin-bottom:var(--space-5)}
 .form-section-heading>div {display:flex;gap:var(--space-3);align-items:baseline}
 .form-section-heading h2,.form-section-heading p {margin:0}

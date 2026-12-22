@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261217-whatsapp-link')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261222-request-collaboration')}}">
   {% if request.endpoint == 'quotes.detail' %}
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
   {% endif %}
   {% if is_request_form and not q %}
   <link rel="stylesheet" href="{{url_for('static',filename='request-guide.css')}}">
-  <script src="{{url_for('static',filename='request-guide.js',v='recovery1')}}" defer></script>
   {% endif %}
+  {% if is_request_form %}<script src="{{url_for('static',filename='request-guide.js',v='collaboration1')}}" defer></script>{% endif %}
   {% if request.endpoint == 'dashboard.dashboard' %}
   <link rel="stylesheet" href="{{url_for('static',filename='home-tasks.css')}}">
   {% endif %}
@@ -32,7 +32,7 @@
   {% if me and not me.must_change_password %}
   <link rel="stylesheet" href="{{url_for('static',filename='notifications.css')}}">
   <link rel="stylesheet" href="{{url_for('static',filename='help.css')}}">
-  <script src="{{url_for('static',filename='help.js',v='20261217-profile-menu')}}" defer></script>
+  <script src="{{url_for('static',filename='help.js',v='20261222-request-collaboration')}}" defer></script>
   {% endif %}
   <link rel="stylesheet" href="{{url_for('static',filename='accessibility.css',v='20261214-mobile')}}">
   {% if request.endpoint == 'library.index' %}
@@ -140,7 +140,7 @@
   {% endif %}
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts',ui=9)}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
-  <script src="{{url_for('static',filename='commercial-guide.js',v='sharing2')}}" defer></script>
+  <script src="{{url_for('static',filename='commercial-guide.js',v='collaboration1')}}" defer></script>
   {% endif %}
   {% if request.endpoint in ('quotes.detail','dashboard.approvals','quotes.index','quotes.notifications') %}
   <script src="{{url_for('static',filename='submission-guard.js')}}" defer></script>

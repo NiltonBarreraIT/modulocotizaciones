@@ -41,6 +41,8 @@ class PhaseThreeTests(unittest.TestCase):
             database.execute("DELETE FROM import_batches")
             database.execute("DELETE FROM audit")
             database.execute("DELETE FROM quotes")
+            database.execute("DELETE FROM client_sellers")
+            database.execute("DELETE FROM clients")
             database.execute("DELETE FROM login_attempts")
             database.execute("DELETE FROM users WHERE role!='admin'")
             for username in ("user1", "user2", "estimator"):
@@ -86,7 +88,7 @@ class PhaseThreeTests(unittest.TestCase):
         with client.session_transaction() as current_session:
             return client, current_session["csrf"]
 
-    def create_quote(self, client, token, name="Cliente comercial"):
+    def create_quote(self, client, token, name="Cliente comercial", **collaboration):
         response = client.post(
             "/new",
             data={
@@ -100,6 +102,8 @@ class PhaseThreeTests(unittest.TestCase):
                 "rfq": "RFQ-300",
                 "fecha": "2026-11-17",
                 "estado": "Referencial",
+                "business_shared": "no",
+                **collaboration,
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -384,6 +388,108 @@ class PhaseThreeTests(unittest.TestCase):
             self.assertIsNone(row["shared_user_id"])
             self.assertEqual(row["shared_percent"], "")
 
+    def test_seller_sets_and_edits_collaboration_in_request_draft(self):
+        owner, token = self.login()
+        with self.app.app_context(), connection() as database:
+            client_id = database.execute(
+                """INSERT INTO clients(name,created_at,updated_at)
+                VALUES('Cliente colaboración','','')"""
+            ).lastrowid
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) VALUES(?,?)",
+                (client_id, self.user_ids["user1"]),
+            )
+        new_form = owner.get("/new").get_data(as_text=True)
+        self.assertIn('name="business_shared"', new_form)
+        self.assertIn('name="technical_support_user_id"', new_form)
+        created = owner.post(
+            "/new",
+            data={
+                "csrf": token,
+                "intent": "review",
+                "cliente": "Cliente colaboración",
+                "client_id": str(client_id),
+                "descripcion": "Solicitud de equipos",
+                "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Compras",
+                "client_email": "contacto@cliente.cl",
+                "business_shared": "yes",
+                "shared_user_id": str(self.user_ids["user2"]),
+                "shared_percent": "35,5",
+                "technical_support_user_id": str(self.user_ids["admin"]),
+            },
+        )
+        self.assertEqual(created.status_code, 302)
+        quote_id = int(created.headers["Location"].rsplit("/", 1)[-1])
+        with self.app.app_context(), connection() as database:
+            commercial = database.execute(
+                """SELECT shared_user_id,shared_percent,technical_support_user_id
+                FROM quote_commercial WHERE quote_id=?""",
+                (quote_id,),
+            ).fetchone()
+        self.assertEqual(commercial["shared_user_id"], self.user_ids["user2"])
+        self.assertEqual(commercial["shared_percent"], "35.50")
+        self.assertEqual(
+            commercial["technical_support_user_id"], self.user_ids["admin"]
+        )
+        draft_form = owner.get(f"/quote/{quote_id}/edit").get_data(as_text=True)
+        self.assertRegex(draft_form, r'value="yes"\s+selected')
+        self.assertIn("request-guide.js?v=collaboration1", draft_form)
+        updated = owner.post(
+            f"/quote/{quote_id}/edit",
+            data={
+                "csrf": token,
+                "version": "1",
+                "cliente": "Cliente colaboración",
+                "client_id": str(client_id),
+                "descripcion": "Solicitud de equipos",
+                "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Compras",
+                "client_email": "contacto@cliente.cl",
+                "business_shared": "no",
+                "technical_support_user_id": "",
+            },
+        )
+        self.assertEqual(updated.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            commercial = database.execute(
+                """SELECT shared_user_id,shared_percent,technical_support_user_id
+                FROM quote_commercial WHERE quote_id=?""",
+                (quote_id,),
+            ).fetchone()
+        self.assertIsNone(commercial["shared_user_id"])
+        self.assertEqual(commercial["shared_percent"], "")
+        self.assertIsNone(commercial["technical_support_user_id"])
+
+    def test_request_rejects_incomplete_or_invalid_collaboration(self):
+        owner, token = self.login()
+        base = {
+            "csrf": token,
+            "cliente": "Cliente colaboración inválida",
+            "descripcion": "Solicitud de equipos",
+            "client_contact_name": "Contacto Cliente",
+            "client_contact_position": "Compras",
+            "client_email": "contacto@cliente.cl",
+            "business_shared": "yes",
+            "shared_user_id": str(self.user_ids["user2"]),
+        }
+        self.assertEqual(owner.post("/new", data=base).status_code, 400)
+        self.assertEqual(
+            owner.post("/new", data=base | {"shared_percent": "120"}).status_code,
+            400,
+        )
+        self.assertEqual(
+            owner.post(
+                "/new",
+                data=base
+                | {
+                    "shared_user_id": str(self.user_ids["user1"]),
+                    "shared_percent": "35",
+                },
+            ).status_code,
+            400,
+        )
+
     def test_private_recovery_conflicts_and_cleanup(self):
         owner, csrf = self.login()
         quote_id = self.create_quote(owner, csrf)
@@ -518,7 +624,14 @@ class PhaseThreeTests(unittest.TestCase):
 
     def test_commercial_calculation_versions_and_pdf(self):
         owner, owner_token = self.login()
-        quote_id = self.create_quote(owner, owner_token)
+        quote_id = self.create_quote(
+            owner,
+            owner_token,
+            business_shared="yes",
+            shared_user_id=str(self.user_ids["user2"]),
+            shared_percent="40",
+            technical_support_user_id=str(self.user_ids["admin"]),
+        )
         self.assign_estimator(quote_id)
         client, token = self.login("estimator")
         commercial_form = client.get(f"/quote/{quote_id}/commercial").get_data(
@@ -529,7 +642,14 @@ class PhaseThreeTests(unittest.TestCase):
             'class="commercial-lines-table mobile-scroll-table"', commercial_form
         )
         self.assertIn("Desplaza horizontalmente", commercial_form)
-        response = self.save_commercial(client, token, quote_id)
+        response = self.save_commercial(
+            client,
+            token,
+            quote_id,
+            shared_user_id="",
+            shared_percent="",
+            technical_support_user_id="",
+        )
         self.assertEqual(response.status_code, 302)
 
         with self.app.app_context(), connection() as database:
@@ -785,9 +905,8 @@ class PhaseThreeTests(unittest.TestCase):
         self.assertLess(
             form.index("Condiciones de la oferta"), form.index(">% utilidad<")
         )
-        self.assertLess(
-            form.index(">% utilidad<"), form.index("Colaboración y trazabilidad")
-        )
+        self.assertIn("Colaboración informada por el vendedor", form)
+        self.assertNotIn('name="shared_user_id"', form)
         detail = client.get(f"/quote/{quote_id}").get_data(as_text=True)
         self.assertIn("Monto CLP", detail)
         self.assertNotIn("Monto USD", detail)

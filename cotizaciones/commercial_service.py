@@ -117,6 +117,99 @@ def get_items(database, quote_id):
     ]
 
 
+def collaboration_options(database, owner_id):
+    sellers = database.execute(
+        """SELECT users.id,users.email,
+        COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
+            users.username) AS display_name FROM users
+        LEFT JOIN quote_estimators qe ON qe.user_id=users.id
+        WHERE users.role='usuario' AND users.is_active=1
+          AND qe.user_id IS NULL AND users.id!=?
+        ORDER BY display_name""",
+        (owner_id,),
+    ).fetchall()
+    technical_users = database.execute(
+        """SELECT id,email,
+        COALESCE(NULLIF(trim(first_name || ' ' || last_name), ''),
+            username) AS display_name FROM users
+        WHERE is_active=1 ORDER BY display_name"""
+    ).fetchall()
+    return sellers, technical_users
+
+
+def parse_request_collaboration(form, database, owner_id):
+    shared = form.get("business_shared", "").strip()
+    if shared not in ("", "yes", "no"):
+        raise ValueError("Indica si el negocio es compartido")
+    seller_value = form.get("shared_user_id", "").strip()
+    percent_value = form.get("shared_percent", "").strip()
+    technical_value = form.get("technical_support_user_id", "").strip()
+    if not shared and (seller_value or percent_value or technical_value):
+        raise ValueError("Indica si el negocio es compartido")
+    if shared != "yes" and (seller_value or percent_value):
+        raise ValueError("Indica que el negocio es compartido para agregar un vendedor")
+    if shared == "yes" and (not seller_value or not percent_value):
+        raise ValueError("Elige el vendedor y el porcentaje del negocio compartido")
+    try:
+        seller_id = int(seller_value) if seller_value else None
+        technical_id = int(technical_value) if technical_value else None
+    except ValueError as error:
+        raise ValueError("Usuario de colaboración inválido") from error
+    if seller_id:
+        valid_seller = database.execute(
+            """SELECT 1 FROM users
+            LEFT JOIN quote_estimators qe ON qe.user_id=users.id
+            WHERE users.id=? AND users.id!=? AND users.role='usuario'
+              AND users.is_active=1 AND qe.user_id IS NULL""",
+            (seller_id, owner_id),
+        ).fetchone()
+        if not valid_seller:
+            raise ValueError("El vendedor del negocio compartido no está disponible")
+    if technical_id:
+        valid_technical = database.execute(
+            "SELECT 1 FROM users WHERE id=? AND is_active=1", (technical_id,)
+        ).fetchone()
+        if not valid_technical:
+            raise ValueError("El usuario de apoyo técnico PM no está disponible")
+    percent = (
+        decimal_text(
+            _decimal(
+                percent_value,
+                "porcentaje compartido",
+                maximum=Decimal("100"),
+                positive=True,
+            )
+        )
+        if percent_value
+        else ""
+    )
+    return {
+        "shared_user_id": seller_id,
+        "shared_percent": percent,
+        "technical_support_user_id": technical_id,
+    }
+
+
+def save_request_collaboration(database, quote_id, values, timestamp):
+    database.execute(
+        """INSERT INTO quote_commercial(
+            quote_id,shared_user_id,shared_percent,
+            technical_support_user_id,tax_percent,updated_at
+        ) VALUES(?,?,?,?,'0',?) ON CONFLICT(quote_id) DO UPDATE SET
+            shared_user_id=excluded.shared_user_id,
+            shared_percent=excluded.shared_percent,
+            technical_support_user_id=excluded.technical_support_user_id,
+            updated_at=excluded.updated_at""",
+        (
+            quote_id,
+            values["shared_user_id"],
+            values["shared_percent"],
+            values["technical_support_user_id"],
+            timestamp,
+        ),
+    )
+
+
 def calculate_totals(items, global_discount):
     subtotal = sum((Decimal(item["line_total"]) for item in items), Decimal("0"))
     discount_total = _money(subtotal * global_discount / Decimal("100"))
@@ -160,35 +253,6 @@ def parse_commercial_form(form):
         if currency == "USD" and profit_usd_value
         else ""
     )
-    shared_user_value = form.get("shared_user_id", "").strip()
-    technical_support_value = form.get("technical_support_user_id", "").strip()
-    try:
-        shared_user_id = int(shared_user_value) if shared_user_value else None
-        technical_support_user_id = (
-            int(technical_support_value) if technical_support_value else None
-        )
-    except ValueError as error:
-        raise ValueError("Usuario de colaboración inválido") from error
-    shared_percent_value = form.get("shared_percent", "").strip()
-    if not shared_user_id and re.fullmatch(r"0+(?:[.,]0+)?", shared_percent_value):
-        shared_percent_value = ""
-    if bool(shared_user_id) != bool(shared_percent_value):
-        raise ValueError(
-            "Negocio compartido y porcentaje compartido deben informarse juntos"
-        )
-    shared_percent = (
-        decimal_text(
-            _decimal(
-                shared_percent_value,
-                "porcentaje compartido",
-                maximum=Decimal("100"),
-                positive=True,
-            )
-        )
-        if shared_percent_value
-        else ""
-    )
-
     lists = [
         form.getlist("item_kind"),
         form.getlist("item_description"),
@@ -259,9 +323,9 @@ def parse_commercial_form(form):
         "supply_scope": form.get("supply_scope", "").strip()[:4000],
         "profit_percent": profit_percent,
         "profit_usd": profit_usd,
-        "shared_user_id": shared_user_id,
-        "shared_percent": shared_percent,
-        "technical_support_user_id": technical_support_user_id,
+        "shared_user_id": None,
+        "shared_percent": "",
+        "technical_support_user_id": None,
         **totals,
     }
     return commercial, items

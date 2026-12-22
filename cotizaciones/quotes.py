@@ -27,7 +27,15 @@ from .attachments import (
 )
 from .auth import current_user, login_required
 from .catalog_service import active_catalog_options, validate_catalog_selections
-from .commercial_service import format_amount, get_commercial, get_items, snapshot_quote
+from .commercial_service import (
+    collaboration_options,
+    format_amount,
+    get_commercial,
+    get_items,
+    parse_request_collaboration,
+    save_request_collaboration,
+    snapshot_quote,
+)
 from .constants import (
     FIELDS,
     INITIAL_STATUSES,
@@ -1610,6 +1618,12 @@ def create():
                 database, user, data["cliente"]
             )
             contact = request_contact_data(database, client_id)
+            try:
+                collaboration = parse_request_collaboration(
+                    request.form, database, user["id"]
+                )
+            except ValueError as error:
+                abort(400, str(error))
         data["client_contact_position"] = contact["position"]
         data["cliente"] = client_name
         validate_quote_data(data)
@@ -1672,6 +1686,7 @@ def create():
                     ),
                 )
                 quote_id = cursor.lastrowid
+                save_request_collaboration(database, quote_id, collaboration, timestamp)
                 if not save_draft and client_id is not None:
                     database.execute(
                         """UPDATE quotes SET target_estimator_id=(
@@ -1730,6 +1745,7 @@ def create():
             "SELECT id,title,original_name FROM library_forms "
             "ORDER BY lower(title),id DESC"
         ).fetchall()
+        shared_sellers, technical_users = collaboration_options(database, user["id"])
     return render_template(
         "form.html",
         recovery=recovery_state(user, "request"),
@@ -1748,6 +1764,9 @@ def create():
         contact_options=request_client_contacts(user),
         quote_types=catalogs["tipo_cotizacion"],
         recommended_forms=recommended_forms,
+        shared_sellers=shared_sellers,
+        technical_users=technical_users,
+        collaboration=None,
     )
 
 
@@ -2322,6 +2341,10 @@ def edit(quote_id):
             "client_contact_id",
             "client_contact_position",
             "tipo_cotizacion",
+            "business_shared",
+            "shared_user_id",
+            "shared_percent",
+            "technical_support_user_id",
         }
         is_draft = quote["request_status"] == "borrador_solicitud"
         is_simple_request = quote["request_status"] in (
@@ -2417,6 +2440,22 @@ def edit(quote_id):
                 contact_id = save_request_contact(
                     database, selected_client_id, contact, timestamp
                 )
+                collaboration = None
+                if any(
+                    key in request.form
+                    for key in (
+                        "business_shared",
+                        "shared_user_id",
+                        "shared_percent",
+                        "technical_support_user_id",
+                    )
+                ):
+                    try:
+                        collaboration = parse_request_collaboration(
+                            request.form, database, user["id"]
+                        )
+                    except ValueError as error:
+                        abort(400, str(error))
             cursor = database.execute(
                 """UPDATE quotes SET data=?,last_user_edit_at=?,due_date=?,client_id=?,
                 client_contact_name=?,client_email=?,client_phone=?,client_contact_id=?,
@@ -2444,6 +2483,8 @@ def edit(quote_id):
             )
             if cursor.rowcount != 1:
                 abort(409, "La cotización cambió durante el guardado")
+            if is_simple_request and collaboration is not None:
+                save_request_collaboration(database, quote_id, collaboration, timestamp)
             audit_action = "editar_solicitud"
             if fresh["request_status"] not in (
                 "borrador_solicitud",
@@ -2497,6 +2538,15 @@ def edit(quote_id):
         "pendiente_asignacion",
     )
     technical_responsibles = []
+    shared_sellers = []
+    technical_users = []
+    collaboration = None
+    if is_request_form:
+        with connection() as database:
+            shared_sellers, technical_users = collaboration_options(
+                database, quote["owner_id"]
+            )
+            collaboration = get_commercial(database, quote_id)
     if not is_request_form:
         with connection() as database:
             technical_responsibles = database.execute(
@@ -2524,6 +2574,9 @@ def edit(quote_id):
         client_options=request_clients(user, quote["client_id"]),
         contact_options=request_client_contacts(user),
         quote_types=catalogs["tipo_cotizacion"],
+        shared_sellers=shared_sellers,
+        technical_users=technical_users,
+        collaboration=collaboration,
     )
 
 

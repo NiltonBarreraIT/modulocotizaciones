@@ -100,6 +100,18 @@
         <label for="descripcion">Requerimiento o comentarios</label>
         <textarea id="descripcion" name="descripcion" rows="8" maxlength="5000" required placeholder="Describe todo lo que el cliente necesita cotizar">{{values.get('descripcion','')}}</textarea>
       </div>
+      <fieldset class="wide request-collaboration">
+        <legend>Colaboración del negocio</legend>
+        <div class="grid">
+          <div><label for="business-shared">¿Es un negocio compartido?</label><select id="business-shared" name="business_shared" required><option value="">Seleccionar</option><option value="no" {% if collaboration and not collaboration.shared_user_id %}selected{% endif %}>No</option><option value="yes" {% if collaboration and collaboration.shared_user_id %}selected{% endif %}>Sí</option></select></div>
+          <div data-sharing-details>
+            <label for="shared-user-id">Negocio compartido con</label><select id="shared-user-id" name="shared_user_id"><option value="">Seleccionar vendedor</option>{% for seller in shared_sellers %}<option value="{{seller.id}}" {% if collaboration and collaboration.shared_user_id==seller.id %}selected{% endif %}>{{seller.display_name}}</option>{% endfor %}</select>
+          </div>
+          <div data-sharing-details><label for="shared-percent">Porcentaje compartido %</label><input id="shared-percent" name="shared_percent" type="text" inputmode="decimal" value="{{collaboration.shared_percent if collaboration and collaboration.shared_user_id else ''}}" placeholder="Ej.: 50,00"></div>
+          <div><label for="technical-support-user-id">Apoyo Técnico PM (opcional)</label><select id="technical-support-user-id" name="technical_support_user_id"><option value="">Sin apoyo técnico PM</option>{% for technical_user in technical_users %}<option value="{{technical_user.id}}" {% if collaboration and collaboration.technical_support_user_id==technical_user.id %}selected{% endif %}>{{technical_user.display_name}}</option>{% endfor %}</select></div>
+        </div>
+        <p class="muted field-help">El vendedor define estos datos al solicitar la cotización. El cotizador podrá consultarlos, pero no modificarlos.</p>
+      </fieldset>
       {% if not q %}
       <div class="wide initial-attachments" data-initial-attachments data-max-files="5">
         {% if recommended_forms %}

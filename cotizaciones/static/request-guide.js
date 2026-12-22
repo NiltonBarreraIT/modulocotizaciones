@@ -1,4 +1,23 @@
 (() => {
+  const sharing = document.querySelector("[name=business_shared]");
+  if (sharing) {
+    const form = sharing.closest("form");
+    const details = [...form.querySelectorAll("[data-sharing-details]")];
+    function syncSharing() {
+      const enabled = sharing.value === "yes";
+      details.forEach(group => {
+        group.hidden = !enabled;
+        group.querySelectorAll("input,select").forEach(field => {
+          field.disabled = !enabled;
+          field.required = enabled;
+          if (!enabled) field.value = "";
+        });
+      });
+    }
+    sharing.addEventListener("change", syncSharing);
+    form.addEventListener("recovered", syncSharing);
+    syncSharing();
+  }
   const progress = document.querySelector(".request-progress");
   if (!progress) return;
   const form = progress.closest("form");

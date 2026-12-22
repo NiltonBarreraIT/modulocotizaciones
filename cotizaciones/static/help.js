@@ -98,7 +98,7 @@
       hint = [
         "El vendedor y la fecha se completan automáticamente. Solo indica una fecha límite si existe un compromiso.",
         "Si eliges un contacto guardado, sus datos se completarán solos. Comprueba el correo antes de avanzar.",
-        "Describe el producto, la cantidad y las características. Si tienes una ficha técnica, adjúntala aquí."
+        "Describe lo que necesita el cliente e informa si el negocio es compartido y quién brindó apoyo técnico PM."
       ][n];
       if (n === 2) key = "files";
     } else if (offer) {
@@ -106,7 +106,7 @@
         "Comprueba que el pedido coincida con lo que solicitó el cliente.",
         "Usa Duplicar para agregar una línea similar. Revisa la descripción y la cantidad de la copia.",
         "El precio unitario es el valor por una unidad. Un descuento de 10 % sobre 10.000 deja 9.000.",
-        "Si compartes el negocio, selecciona al vendedor e indica el porcentaje. Si no, deja ambos campos vacíos.",
+        "Completa las condiciones de pago y entrega. La colaboración ya fue informada por el vendedor en la solicitud.",
         "Comprueba los importes. Guardar crea una nueva versión. La aprobación se solicita después."
       ][Number(offer.dataset.current)-1];
     } else if (document.querySelector(".quote-guide")) {

@@ -12,15 +12,6 @@
   const body = get("[data-review-body]");
   const preview = get("[name=preview]");
   const field = name => form.elements.namedItem(name);
-  const seller = field("shared_user_id");
-  const percent = field("shared_percent");
-  function syncSharing() {
-    percent.disabled = !seller.value;
-    percent.required = !!seller.value;
-    if (!seller.value) percent.value = "";
-  }
-  seller.addEventListener("change", syncSharing);
-  syncSharing();
   const rows = () => [...items.querySelectorAll("[data-item]")];
   const labels = ["Tipo", "Descripción", "Detalle técnico", "Cantidad", "Precio unitario", "Descuento %", "Total", "Acciones"];
   const nextText = ["Agregar productos", "Definir precios", "Completar condiciones", "Revisar propuesta"];
@@ -92,7 +83,6 @@
       row.querySelector("[data-quantity]").required = true;
     }
     field("validity_days").required = true;
-    syncSharing();
     for (const input of form.querySelectorAll("input,textarea,select")) {
       if (!input.getClientRects().length || input.disabled) continue;
       if (input.matches("[data-price],#profit-usd")) {
@@ -174,7 +164,6 @@
     if (changed && !form.dataset.recovery) { event.preventDefault(); event.returnValue = true; }
   });
   form.addEventListener("recovered", () => {
-    syncSharing();
     setupRows();
     get("[data-currency]").dispatchEvent(new Event("change"));
     show(1);

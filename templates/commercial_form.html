@@ -21,6 +21,7 @@
         <div><strong>Contacto</strong><p>{{q.d.client_contact_name or 'Sin registrar'}}<br>{{q.d.client_email or ''}}<br>{{q.d.client_phone or ''}}</p>
         <strong>Fecha límite</strong><p>{{q.due_date|local_date if q.due_date else 'Sin fecha acordada'}}</p></div>
       </div>
+      <p><strong>Colaboración informada por el vendedor:</strong> {{commercial.shared_user_name or 'Sin negocio compartido'}}{% if commercial.shared_percent %} · {{commercial.shared_percent}}%{% endif %} · Apoyo Técnico PM: {{commercial.technical_support_user_name or 'Sin asignar'}}</p>
       <p>Comprueba el pedido antes de agregar los productos o servicios.</p>
     </section>
     <section class="commercial-form-section" data-step="3" aria-labelledby="commercial-terms-heading">
@@ -52,14 +53,6 @@
       <div><label for="delivery-location">Lugar de entrega</label><input id="delivery-location" name="delivery_location" maxlength="250" value="{{commercial.delivery_location}}" placeholder="Ej.: Bodega del cliente, Santiago"></div>
     </div>
     <div><label for="supply_scope">Alcance de suministros</label><textarea id="supply_scope" name="supply_scope" rows="3" maxlength="4000" placeholder="Ej.: Suministro de 5 transmisores de pH">{{commercial.supply_scope}}</textarea></div>
-    </section>
-    <section class="commercial-form-section" data-step="4" aria-labelledby="commercial-collaboration-heading">
-      <div class="commercial-section-heading"><h2 id="commercial-collaboration-heading">Colaboración y trazabilidad</h2><p>Completa estos datos solo si participaron otras personas.</p></div>
-      <div class="grid">
-      <div><label for="shared_user_id">Negocio compartido con</label><select id="shared_user_id" name="shared_user_id"><option value="">Sin negocio compartido</option>{% for shared_user in shared_sellers %}<option value="{{shared_user.id}}" {{'selected' if commercial.shared_user_id==shared_user.id else ''}}>{{shared_user.display_name}}{{' (' + shared_user.email + ')' if shared_user.email and shared_user.display_name != shared_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Opcional. Elige un vendedor solo si compartes el negocio.</p></div>
-      <div><label for="shared_percent">Porcentaje compartido %</label><input type="number" min="0.01" max="100" step="0.01" id="shared_percent" name="shared_percent" value="{{commercial.shared_percent if commercial.shared_user_id else ''}}" placeholder="Ej.: 50,00"><p class="field-help muted">Solo se exige si eliges un vendedor.</p></div>
-      <div><label for="technical_support_user_id">Apoyo Técnico PM</label><select id="technical_support_user_id" name="technical_support_user_id"><option value="">Sin asignar</option>{% for technical_user in technical_users %}<option value="{{technical_user.id}}" {{'selected' if commercial.technical_support_user_id==technical_user.id else ''}}>{{technical_user.display_name}}{{' (' + technical_user.email + ')' if technical_user.email and technical_user.display_name != technical_user.email else ''}}</option>{% endfor %}</select><p class="field-help muted">Usuario que brindó apoyo técnico al negocio.</p></div>
-    </div>
     </section>
     <section class="commercial-form-section" data-step="2 3" aria-labelledby="commercial-lines-heading">
     <div class="commercial-section-heading"><h2 id="commercial-lines-heading">Productos y servicios</h2><p data-line-help>Desplaza horizontalmente para comparar columnas en pantallas pequeñas.</p></div>
