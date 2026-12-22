@@ -80,6 +80,12 @@
           {% endif %}
           {% else %}
           <span>Sin asignar</span>
+          {% if q.target_estimator_id %}<span>Dirigida a: <b>{{q.target_estimator_name}}</b> · pendiente de aceptación</span>{% endif %}
+          {% endif %}
+          {% if transfer %}
+          {% if transfer.previous_estimator %}<span>Cotizador anterior: <b>{{transfer.previous_estimator}}</b></span>{% endif %}
+          <span>Derivado por <b>{{transfer.actor}}</b> a <b>{{transfer.recipient}}</b></span>
+          <span>Derivación: <time datetime="{{transfer.at|replace('+00:00','Z')}}">{{transfer.at|local_datetime}}</time></span>
           {% endif %}
           {% else %}
           <strong>{{milestone.label}}</strong>

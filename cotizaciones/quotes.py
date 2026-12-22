@@ -682,6 +682,9 @@ def get_quote(quote_id):
             COALESCE(NULLIF(trim(estimator.first_name || ' ' ||
                 estimator.last_name), ''), NULLIF(trim(estimator.email), ''),
                 estimator.username) AS estimator_name,
+            COALESCE(NULLIF(trim(target.first_name || ' ' ||
+                target.last_name), ''), NULLIF(trim(target.email), ''),
+                target.username) AS target_estimator_name,
             COALESCE(NULLIF(trim(owner.first_name || ' ' || owner.last_name), ''),
                 owner.username) AS owner_name,
             COALESCE(NULLIF(owner.email, ''), owner.username) AS owner_email,
@@ -692,6 +695,7 @@ def get_quote(quote_id):
             FROM quotes
             JOIN users AS owner ON owner.id=quotes.owner_id
             LEFT JOIN users AS estimator ON estimator.id=quotes.estimator_id
+            LEFT JOIN users AS target ON target.id=quotes.target_estimator_id
             WHERE quotes.id=?""",
             (quote_id,),
         ).fetchone()
@@ -1763,7 +1767,9 @@ def detail(quote_id):
         ).fetchall()
         timeline_rows = database.execute(
             """SELECT audit.action,audit.at,audit.user_id,users.username,
-                      CASE WHEN audit.action IN ('editar','reasignar_solicitud')
+                      CASE WHEN audit.action IN (
+                          'editar','reasignar_solicitud','derivar_solicitud'
+                      )
                            THEN audit.before END AS before,
                       CASE WHEN audit.action IN (
                                'editar','flujo','tomar_solicitud',
@@ -1854,6 +1860,25 @@ def detail(quote_id):
     milestones, durations, assignment = build_quote_timeline(
         timeline_rows, quote["request_status"], quote["workflow_status"]
     )
+    transfer = None
+    for row in reversed(timeline_rows):
+        if row["action"] in ("retirar_solicitud", "enviar_solicitud"):
+            break
+        if row["action"] == "derivar_solicitud":
+            after = json.loads(row["after"] or "{}")
+            before = json.loads(row["before"] or "{}")
+            if after.get("estimator_id") == quote["target_estimator_id"]:
+                transfer = {
+                    "at": row["at"],
+                    "actor": row["username"] or "Usuario sin registro",
+                    "previous_estimator": row["username"]
+                    if before.get("estimator_id") is not None
+                    else None,
+                    "recipient": quote["target_estimator_name"]
+                    or after.get("estimator")
+                    or "Cotizador sin registro",
+                }
+            break
     if not assignment or assignment["estimator"] != quote["estimator_username"]:
         assignment = {"action": None, "at": quote["taken_at"], "actor": None}
     assignment_labels = {
@@ -1871,6 +1896,7 @@ def detail(quote_id):
         milestones=milestones,
         durations=durations,
         assignment=assignment,
+        transfer=transfer,
         assignment_label=assignment_labels.get(
             assignment["action"], "Responsable desde"
         ),

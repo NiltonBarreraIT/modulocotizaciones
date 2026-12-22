@@ -225,7 +225,11 @@ class PhaseFiveTests(unittest.TestCase):
         )
         self.assertEqual(transfer.status_code, 302)
         self.assertEqual(jean.get(f"/quote/{quote_id}").status_code, 403)
-        self.assertEqual(emilio.get(f"/quote/{quote_id}").status_code, 200)
+        pending_detail = emilio.get(f"/quote/{quote_id}")
+        self.assertEqual(pending_detail.status_code, 200)
+        pending_html = pending_detail.get_data(as_text=True)
+        self.assertIn("Dirigida a: <b>emilio</b>", pending_html)
+        self.assertIn("Derivado por <b>jean</b> a <b>emilio</b>", pending_html)
         notifications = emilio.get("/notifications").get_data(as_text=True)
         self.assertIn("Solicitud disponible", notifications)
         self.assertIn("Solicitud derivada para tomar", notifications)
@@ -235,6 +239,9 @@ class PhaseFiveTests(unittest.TestCase):
             ).status_code,
             302,
         )
+        taken_html = emilio.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Cotizador asignado: <b>emilio</b>", taken_html)
+        self.assertIn("Derivado por <b>jean</b> a <b>emilio</b>", taken_html)
         self.assertEqual(
             emilio.post(
                 f"/quote/{quote_id}/transfer",
@@ -242,6 +249,9 @@ class PhaseFiveTests(unittest.TestCase):
             ).status_code,
             302,
         )
+        returned_html = jean.get(f"/quote/{quote_id}").get_data(as_text=True)
+        self.assertIn("Cotizador anterior: <b>emilio</b>", returned_html)
+        self.assertIn("Derivado por <b>emilio</b> a <b>jean</b>", returned_html)
         with self.app.app_context(), connection() as database:
             quote = database.execute(
                 """SELECT estimator_id,target_estimator_id,request_status
