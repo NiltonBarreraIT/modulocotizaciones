@@ -31,6 +31,8 @@ class PhaseFiveTests(unittest.TestCase):
         with self.app.app_context(), connection() as database:
             database.execute("DELETE FROM audit")
             database.execute("DELETE FROM quotes")
+            database.execute("DELETE FROM client_estimators")
+            database.execute("DELETE FROM clients")
             database.execute("DELETE FROM login_attempts")
             database.execute("DELETE FROM users WHERE role!='admin'")
             user_ids = {}
@@ -215,7 +217,7 @@ class PhaseFiveTests(unittest.TestCase):
             emilio.post(
                 f"/quote/{quote_id}/take", data={"csrf": emilio_token}
             ).status_code,
-            409,
+            403,
         )
         transfer = jean.post(
             f"/quote/{quote_id}/transfer",
@@ -249,6 +251,34 @@ class PhaseFiveTests(unittest.TestCase):
         self.assertIsNone(quote["estimator_id"])
         self.assertEqual(quote["target_estimator_id"], self.user_ids["jean"])
         self.assertEqual(quote["request_status"], "pendiente_asignacion")
+
+    def test_admin_can_return_derived_pending_request_to_client_primary(self):
+        quote_id = self.create_request()
+        with self.app.app_context(), connection() as database:
+            client_id = database.execute(
+                """INSERT INTO clients(name,created_at,updated_at)
+                VALUES('Cuenta para reasignar','','')"""
+            ).lastrowid
+            database.execute(
+                """INSERT INTO client_estimators(client_id,user_id,is_primary)
+                VALUES(?,?,1)""",
+                (client_id, self.user_ids["jean"]),
+            )
+            database.execute(
+                "UPDATE quotes SET client_id=?,target_estimator_id=? WHERE id=?",
+                (client_id, self.user_ids["emilio"], quote_id),
+            )
+        admin, token = self.login("admin", "AdminPassword123!")
+        response = admin.post(
+            f"/quote/{quote_id}/reassign",
+            data={"csrf": token, "estimator_id": ""},
+        )
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context(), connection() as database:
+            quote = database.execute(
+                "SELECT target_estimator_id FROM quotes WHERE id=?", (quote_id,)
+            ).fetchone()
+        self.assertEqual(quote["target_estimator_id"], self.user_ids["jean"])
 
 
 if __name__ == "__main__":

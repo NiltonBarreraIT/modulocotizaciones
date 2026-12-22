@@ -80,6 +80,12 @@ def build_quote_timeline(rows, request_status, workflow_status):
             unrecorded.intersection_update({"received"})
             legacy_edit = False
             continue
+        if action == "derivar_solicitud":
+            events.pop("taken", None)
+            unrecorded.discard("taken")
+            assignment = None
+            reassignments.append(position)
+            continue
         legacy_edit |= action == "editar"
         imported |= action == "importar"
         if action in {"tomar_solicitud", "reasignar_solicitud"}:

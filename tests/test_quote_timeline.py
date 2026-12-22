@@ -16,6 +16,25 @@ def event(action, minute, user_id=2, **after):
 
 
 class QuoteTimelineTests(unittest.TestCase):
+    def test_transfer_clears_current_take_until_recipient_accepts(self):
+        events = [
+            event("crear_solicitud", 20, 1),
+            event("tomar_solicitud", 22, 2, estimator="usuario2"),
+            event("derivar_solicitud", 25, 2, estimator="usuario3"),
+        ]
+        milestones, _, assignment = build_quote_timeline(
+            events, "pendiente_asignacion", "borrador"
+        )
+        self.assertIsNone(milestones[1]["at"])
+        self.assertIsNone(assignment)
+
+        events.append(event("tomar_solicitud", 30, 3, estimator="usuario3"))
+        milestones, _, assignment = build_quote_timeline(
+            events, "en_cotizacion", "borrador"
+        )
+        self.assertEqual(milestones[1]["actor"], "usuario3")
+        self.assertEqual(assignment["estimator"], "usuario3")
+
     def test_first_events_and_actor_attribution(self):
         events = [
             event("crear_solicitud", 25, 1),

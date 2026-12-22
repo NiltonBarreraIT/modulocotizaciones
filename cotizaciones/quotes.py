@@ -1766,13 +1766,14 @@ def detail(quote_id):
                       CASE WHEN audit.action IN ('editar','reasignar_solicitud')
                            THEN audit.before END AS before,
                       CASE WHEN audit.action IN (
-                               'editar','flujo','tomar_solicitud','reasignar_solicitud'
+                               'editar','flujo','tomar_solicitud',
+                               'reasignar_solicitud','derivar_solicitud'
                            )
                            THEN audit.after END AS after
             FROM audit LEFT JOIN users ON users.id=audit.user_id
             WHERE audit.quote_id=? AND audit.action IN (
                 'crear_solicitud','enviar_solicitud','retirar_solicitud','importar',
-                'tomar_solicitud','reasignar_solicitud',
+                'tomar_solicitud','reasignar_solicitud','derivar_solicitud',
                 'editar','editar_solicitud','editar_datos_comerciales',
                 'guardar_datos_comerciales','editar_comercial','flujo',
                 'entregar_oferta','solicitar_correccion'
@@ -1825,7 +1826,7 @@ def detail(quote_id):
                 COALESCE(NULLIF(trim(users.first_name || ' ' || users.last_name), ''),
                     users.username) AS display_name FROM quote_estimators
                 JOIN users ON users.id=quote_estimators.user_id
-                ORDER BY display_name"""
+                WHERE users.is_active=1 ORDER BY display_name"""
             ).fetchall()
             if user["role"] == "admin"
             else []
@@ -1909,12 +1910,18 @@ def take_request(quote_id):
             (user["id"], timestamp, quote_id, user["id"]),
         )
         if cursor.rowcount != 1:
-            exists = database.execute(
-                "SELECT 1 FROM quotes WHERE id=?", (quote_id,)
+            quote = database.execute(
+                """SELECT client_id,target_estimator_id,estimator_id,
+                request_status,workflow_status FROM quotes WHERE id=?""",
+                (quote_id,),
             ).fetchone()
-            if not exists:
+            if not quote:
                 abort(404)
-            abort(409, "La solicitud ya fue tomada por otro cotizador")
+            if quote["target_estimator_id"] != user["id"] and not (
+                quote["target_estimator_id"] is None and quote["client_id"] is None
+            ):
+                abort(403, "Esta solicitud está dirigida a otro cotizador")
+            abort(409, "La solicitud ya no está pendiente para tomar")
         database.execute(
             """INSERT INTO audit(quote_id,user_id,action,at,before,after)
             VALUES(?,?,?,?,?,?)""",
@@ -2193,33 +2200,40 @@ def reassign_request(quote_id):
             abort(409, "El vendedor todavía no ha enviado la solicitud")
         if quote["workflow_status"] == "rechazada":
             abort(403, "La cotización fue cerrada por rechazo")
-        if estimator_id == quote["estimator_id"]:
-            return redirect(url_for("quotes.detail", quote_id=quote_id))
         estimator = None
         if estimator_id is not None:
             estimator = database.execute(
                 """SELECT users.id,users.username FROM quote_estimators
                 JOIN users ON users.id=quote_estimators.user_id
-                WHERE users.id=?""",
+                WHERE users.id=? AND users.is_active=1""",
                 (estimator_id,),
             ).fetchone()
             if not estimator:
                 abort(400, "El usuario seleccionado no es cotizador")
+        primary = database.execute(
+            """SELECT ce.user_id FROM client_estimators ce
+            JOIN users ON users.id=ce.user_id
+            JOIN quote_estimators qe ON qe.user_id=ce.user_id
+            WHERE ce.client_id=? AND ce.is_primary=1 AND users.is_active=1""",
+            (quote["client_id"],),
+        ).fetchone()
+        new_target_id = (
+            estimator_id if estimator else (primary["user_id"] if primary else None)
+        )
+        if estimator_id == quote["estimator_id"] and (
+            new_target_id == quote["target_estimator_id"]
+        ):
+            return redirect(url_for("quotes.detail", quote_id=quote_id))
         new_status = "en_cotizacion" if estimator else "pendiente_asignacion"
         database.execute(
             """UPDATE quotes SET estimator_id=?,taken_at=?,request_status=?,
-            target_estimator_id=COALESCE(?,(
-                SELECT ce.user_id FROM client_estimators ce
-                JOIN users ON users.id=ce.user_id
-                JOIN quote_estimators qe ON qe.user_id=ce.user_id
-                WHERE ce.client_id=quotes.client_id AND ce.is_primary=1
-                    AND users.is_active=1))
+            target_estimator_id=?
             WHERE id=?""",
             (
                 estimator["id"] if estimator else None,
                 timestamp if estimator else None,
                 new_status,
-                estimator["id"] if estimator else None,
+                new_target_id,
                 quote_id,
             ),
         )
