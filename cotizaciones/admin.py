@@ -698,6 +698,7 @@ def _profile_form():
         abort(400, "Correo electrónico inválido")
     if not re.fullmatch(r"[+0-9() .-]{6,30}", phone):
         abort(400, "Número de teléfono inválido")
+    phone = whatsapp.mobile(phone) or phone
     return first_name, last_name, email, phone
 
 

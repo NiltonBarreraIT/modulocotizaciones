@@ -391,7 +391,7 @@ class PhaseOneTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(profile["first_name"], "María")
         self.assertEqual(profile["last_name"], "González")
-        self.assertEqual(profile["phone"], "+56 9 1234 5678")
+        self.assertEqual(profile["phone"], "+56912345678")
         self.assertEqual(profile["must_change_password"], 1)
 
         updated = admin.post(
@@ -401,7 +401,7 @@ class PhaseOneTests(unittest.TestCase):
                 "first_name": "María José",
                 "last_name": "González",
                 "email": "maria.gonzalez@i-tsolutions.cl",
-                "phone": "+56 9 8765 4321",
+                "phone": "09 8765 4321",
                 "role": "usuario",
             },
         )
@@ -411,7 +411,7 @@ class PhaseOneTests(unittest.TestCase):
                 "SELECT * FROM users WHERE id=?", (profile["id"],)
             ).fetchone()
         self.assertEqual(profile["first_name"], "María José")
-        self.assertEqual(profile["phone"], "+56 9 8765 4321")
+        self.assertEqual(profile["phone"], "+56987654321")
 
         user, user_token = self.login(
             "maria.gonzalez@i-tsolutions.cl", "ProfilePassword123!"

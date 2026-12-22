@@ -24,7 +24,7 @@ bp = Blueprint("whatsapp", __name__)
 
 def mobile(value):
     digits = re.sub(r"[\s().-]", "", value or "")
-    match = re.fullmatch(r"(?:(?:\+|00)?56)?(9[0-9]{8})", digits)
+    match = re.fullmatch(r"(?:(?:\+|00)?56|0)?(9[0-9]{8})", digits)
     return "+56" + match[1] if match else None
 
 
