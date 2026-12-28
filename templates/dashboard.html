@@ -4,6 +4,7 @@
   <div class="dashboard-today-heading">
     <div>
       <h1>Hola, {{me.display_name.split()[0]}}</h1>
+      <p class="platform-version-label">Versión de la plataforma: {{platform_version}}</p>
       {% if me.role == 'usuario' %}
       <p>Revisa tus solicitudes o crea una para pedir una cotización.</p>
       {% elif me.role == 'cotizador' %}

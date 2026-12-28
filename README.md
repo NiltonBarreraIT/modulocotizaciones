@@ -95,6 +95,7 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 - `QUOTE_NUMBER_START=5000`: primer correlativo mínimo para nuevas solicitudes `ITS-SOL-`. Si la secuencia existente ya es mayor, continúa desde el siguiente número sin renumerar registros anteriores.
 - `ASSIGNMENT_TARGET_HOURS=24`: plazo objetivo para que un cotizador tome una solicitud; al vencer se marca visualmente como atrasada.
 - `DISPLAY_TIMEZONE=America/Santiago`: zona horaria usada para fechas, horas y vencimientos visibles.
+- `PLATFORM_VERSION`: etiqueta opcional de la versión visible en el portal y la app Android. Si no se define, se usa el hash corto del commit Git activo al arrancar el servicio.
 - `UPLOAD_FOLDER=data/attachments`: almacenamiento privado de adjuntos.
 - `ATTACHMENT_MAX_BYTES=10485760`: tamaño máximo de cada adjunto.
 - `MAX_XLSX_UNCOMPRESSED=104857600`: tamaño descomprimido máximo del Excel, en bytes.

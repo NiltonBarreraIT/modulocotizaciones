@@ -32,6 +32,32 @@ def _env_id_set(name):
     return frozenset(parsed)
 
 
+def _platform_version(project_root):
+    configured = os.environ.get("PLATFORM_VERSION", "").strip()
+    if configured:
+        return configured
+    try:
+        git_dir = project_root / ".git"
+        if git_dir.is_file():
+            git_dir = (
+                project_root / git_dir.read_text().split("gitdir:", 1)[1].strip()
+            ).resolve()
+        head = (git_dir / "HEAD").read_text().strip()
+        if head.startswith("ref: "):
+            ref = head[5:]
+            ref_file = git_dir / ref
+            if ref_file.exists():
+                head = ref_file.read_text().strip()
+            else:
+                packed = (git_dir / "packed-refs").read_text().splitlines()
+                head = next(
+                    line.split(" ", 1)[0] for line in packed if line.endswith(" " + ref)
+                )
+        return head[:8] if len(head) >= 8 else "local"
+    except (OSError, StopIteration, IndexError):
+        return "local"
+
+
 def create_app(test_config=None):
     project_root = Path(__file__).resolve().parent.parent
     app = Flask(
@@ -39,6 +65,7 @@ def create_app(test_config=None):
         template_folder=str(project_root / "templates"),
     )
     app.config.from_mapping(
+        PLATFORM_VERSION=_platform_version(project_root),
         SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
         WHATSAPP_PILOT_ONLY=os.getenv("WHATSAPP_PILOT_ONLY", "1") == "1",
         WHATSAPP_ACCESS_TOKEN=os.getenv("WHATSAPP_ACCESS_TOKEN"),
@@ -138,6 +165,10 @@ def create_app(test_config=None):
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(integration.bp)
 
+    @app.get("/platform/version")
+    def platform_version():
+        return {"version": app.config["PLATFORM_VERSION"]}
+
     @app.get("/.well-known/assetlinks.json")
     def android_assetlinks():
         return send_from_directory(
@@ -201,6 +232,7 @@ def create_app(test_config=None):
             "csrf": session.get("csrf", ""),
             "pending_approval_count": pending_approval_count,
             "platform_revision": platform_revision,
+            "platform_version": app.config["PLATFORM_VERSION"],
             "deadline_alerts": deadline_alerts,
             "recommended_forms": recommended_forms,
         }

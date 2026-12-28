@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="{{url_for('static',filename='whatsapp.css')}}">
   {% endif %}
 </head>
-<body{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
+<body data-platform-version="{{platform_version}}" data-platform-version-url="{{url_for('platform_version')}}"{% if me %} data-platform-revision="{{platform_revision}}" data-platform-revision-url="{{url_for('quotes.live_revision')}}"{% endif %}>
   <a class="skip-link" href="#main-content">Saltar al contenido</a>
   <header class="app-header">
     <a class="brand-link" href="{{url_for('dashboard.dashboard') if me and not me.must_change_password else url_for('auth.login')}}">
@@ -119,6 +119,7 @@
           <summary>{{me.display_name}}</summary>
           <div class="profile-menu-panel">
             <span>{{me.role_name}}</span>
+            <span class="platform-version-label">Versión de la plataforma: {{platform_version}}</span>
             {% if not me.must_change_password %}<a class="profile-menu-action" href="{{url_for('dashboard.help_center')}}" data-context="{{request.endpoint}}"><span aria-hidden="true">?</span> Ayuda</a>{% endif %}
             <a href="{{url_for('whatsapp.account')}}">Mi WhatsApp</a>
             <form action="{{url_for('auth.logout')}}" method="post">
@@ -141,6 +142,7 @@
   </dialog>
   {% endif %}
   <script src="{{url_for('static',filename='app.js',v='20261210-request-contacts',ui=9)}}" defer></script>
+  <script src="{{url_for('static',filename='platform-version.js',v=platform_version)}}" defer></script>
   {% if request.endpoint == 'commercial.commercial_form' %}
   <script src="{{url_for('static',filename='commercial-guide.js',v='collaboration1')}}" defer></script>
   {% endif %}

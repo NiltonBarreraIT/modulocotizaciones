@@ -116,3 +116,10 @@ main .login-control {border-color:#748b98}
   .quote-filter-form :is(.date-filter-inputs,.filter-actions) {grid-template-columns:minmax(0,1fr)}
   .quote-filter-form input[type=date] {min-width:0;max-width:100%}
 }
+
+.platform-version-label {display:block;color:#526b7b;font-size:.78rem;line-height:1.4}
+.dashboard-today-heading .platform-version-label {margin:.2rem 0 .6rem}
+.login-panel .platform-version-label {margin:1rem 0 0;text-align:center}
+.profile-menu-panel .platform-version-label {padding:.25rem 0}
+.platform-update-notice {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.platform-update-notice button {min-height:44px}

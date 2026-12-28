@@ -21,3 +21,11 @@ La APK será para pruebas internas. Para publicar en Google Play se prepara el A
 ## Criterio para cerrar el prototipo
 
 Existe una APK firmada e instalada en un Android real y una captura sin barra de dirección. El usuario confirma edición y envío de borrador. Para cerrar el piloto falta comprobar navegación atrás, pérdida de conexión, sesión vencida y el recorrido con una cuenta de vendedor.
+
+## Versiones y actualización
+
+El portal muestra la versión del código desplegado en el acceso, el inicio y el menú de perfil. Por defecto se obtiene del commit Git activo al arrancar Flask; `PLATFORM_VERSION` puede definirla explícitamente en despliegues sin Git. `GET /platform/version` devuelve esa versión sin caché. La interfaz comprueba cambios al volver a primer plano y cada minuto: recarga si no hay campos modificados y ofrece un botón de actualización si hay cambios sin guardar.
+
+Como la TWA muestra el portal web, los cambios del servidor aparecen en la APK ya instalada sin generar otro paquete. Hay que desplegar el código y reiniciar el servicio para que la versión cambie. La primera instalación de este control requiere únicamente desplegar el portal; no exige reinstalar la APK actual.
+
+Los cambios **nativos** (icono, permisos, identificador, código Android o versión mínima del sistema) sí requieren otra compilación y una actualización del paquete. Esta APK de prueba se instaló fuera de Google Play; Android no permite reemplazarla silenciosamente desde el portal. La nueva APK debe tener el mismo identificador, una versión superior y la misma clave de firma para instalarse encima. Para actualizaciones automáticas del paquete, la vía prevista es distribuirla mediante Google Play y su mecanismo de actualizaciones.
