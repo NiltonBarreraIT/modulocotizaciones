@@ -8,6 +8,8 @@ Prueba posterior en la APK Android de prototipo: el usuario confirma que instal�
 
 Captura posterior dentro de la APK: se ve la barra de estado del teléfono, la interfaz del portal y la navegación inferior de Android, sin barra de dirección del navegador. La pantalla de detalle muestra una solicitud en estado borrador y el botón para editarla. Esto respalda que la app abre como TWA verificada y que el detalle del borrador se presenta correctamente; todavía no demuestra la edición ni el envío del borrador.
 
+El usuario confirma después que pudo editar y enviar el borrador desde la APK. No se recibió captura adicional del estado final, así que el resultado se registra como prueba informada por el usuario.
+
 ## Hallazgos confirmados
 
 | Recorrido | Estado | Evidencia y límite |
@@ -22,7 +24,7 @@ Captura posterior dentro de la APK: se ve la barra de estado del teléfono, la i
 | Descargar PDF desde la APK | Funciona según el usuario | No se ha probado compartirlo ni su legibilidad con zoom. |
 | Acceso con Microsoft en la APK | Funciona según el usuario | El inicio y retorno de autenticación se completaron. Falta comprobar cierre y sesión vencida. |
 | Apertura sin barra de dirección | Confirmada en captura de la APK | La app muestra la interfaz del portal entre la barra de estado y la navegación de Android, sin barra de navegador. |
-| Detalle de borrador en la APK | Visible en captura | Se ve estado, aviso y acción de edición; falta probar edición y envío. |
+| Editar y enviar borrador en la APK | Funciona según el usuario | El detalle previo se ve en captura y el usuario confirma que completó la edición y el envío. |
 
 ## Observaciones de interfaz
 
@@ -36,7 +38,7 @@ Captura posterior dentro de la APK: se ve la barra de estado del teléfono, la i
 ## Próximas comprobaciones, por prioridad
 
 1. Abrir una solicitud y revisar toda la pantalla hasta el final, incluidos botones y comentarios.
-2. Guardar un borrador, retomarlo y enviar la solicitud con la cuenta de vendedor.
+2. Repetir el recorrido completo de borrador y envío con una cuenta de vendedor, para verificar sus permisos; la prueba actual se hizo con acceso administrativo.
 3. Probar cierre de sesión y sesión vencida dentro de la APK.
 4. Comprobar si el PDF se puede leer con zoom y compartir desde el visor.
 5. Probar navegación hacia atrás y pérdida de conexión en la APK.
