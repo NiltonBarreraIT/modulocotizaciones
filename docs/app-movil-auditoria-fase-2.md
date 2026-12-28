@@ -6,6 +6,8 @@ Prueba del usuario en Android, navegador móvil, 28-12-2026. Tres capturas muest
 
 Prueba posterior en la APK Android de prototipo: el usuario confirma que instaló la app, ingresó con Microsoft, pudo adjuntar archivos y descargó un PDF. El servidor entrega `/.well-known/assetlinks.json` con HTTP 200, el paquete y la huella de la firma de prueba correctos. Esta respuesta del servidor no comprueba por sí sola que el dispositivo haya verificado la asociación TWA.
 
+Captura posterior dentro de la APK: se ve la barra de estado del teléfono, la interfaz del portal y la navegación inferior de Android, sin barra de dirección del navegador. La pantalla de detalle muestra una solicitud en estado borrador y el botón para editarla. Esto respalda que la app abre como TWA verificada y que el detalle del borrador se presenta correctamente; todavía no demuestra la edición ni el envío del borrador.
+
 ## Hallazgos confirmados
 
 | Recorrido | Estado | Evidencia y límite |
@@ -19,6 +21,8 @@ Prueba posterior en la APK Android de prototipo: el usuario confirma que instal�
 | Descargar y abrir PDF de oferta | Funciona en navegador móvil | El navegador ofrece descargar el PDF de nuevo y el visor de Android muestra el documento. |
 | Descargar PDF desde la APK | Funciona según el usuario | No se ha probado compartirlo ni su legibilidad con zoom. |
 | Acceso con Microsoft en la APK | Funciona según el usuario | El inicio y retorno de autenticación se completaron. Falta comprobar cierre y sesión vencida. |
+| Apertura sin barra de dirección | Confirmada en captura de la APK | La app muestra la interfaz del portal entre la barra de estado y la navegación de Android, sin barra de navegador. |
+| Detalle de borrador en la APK | Visible en captura | Se ve estado, aviso y acción de edición; falta probar edición y envío. |
 
 ## Observaciones de interfaz
 
@@ -35,6 +39,6 @@ Prueba posterior en la APK Android de prototipo: el usuario confirma que instal�
 2. Guardar un borrador, retomarlo y enviar la solicitud con la cuenta de vendedor.
 3. Probar cierre de sesión y sesión vencida dentro de la APK.
 4. Comprobar si el PDF se puede leer con zoom y compartir desde el visor.
-5. Confirmar si la APK abre sin barra de navegador, además de probar navegación hacia atrás y pérdida de conexión.
+5. Probar navegación hacia atrás y pérdida de conexión en la APK.
 
 Registrar cada fallo con pantalla, pasos para reproducirlo, resultado esperado y captura, evitando datos reales de clientes y credenciales.

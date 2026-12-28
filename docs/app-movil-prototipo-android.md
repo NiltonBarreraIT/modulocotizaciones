@@ -8,17 +8,16 @@ La base web incluye ahora `manifest.webmanifest`, su enlace en la plantilla prin
 
 ## Para generar la primera APK
 
-Estado actual: el manifiesto, los iconos y `/.well-known/assetlinks.json` están publicados y responden 200. Bubblewrap generó el proyecto de `android/`, la APK de prueba `android/app-release-signed.apk` y el AAB `android/app-release-bundle.aab`. El paquete es `cl.itsolutions.cotizaciones`, versión 2. La APK tiene firma v2/v3 válida. El usuario la instaló en Android y confirmó acceso con Microsoft, adjuntos y descarga de PDF. Falta comprobar la verificación TWA en el teléfono y los demás recorridos de la fase 1.
+Estado actual: el manifiesto, los iconos y `/.well-known/assetlinks.json` están publicados y responden 200. Bubblewrap generó el proyecto de `android/`, la APK de prueba `android/app-release-signed.apk` y el AAB `android/app-release-bundle.aab`. El paquete es `cl.itsolutions.cotizaciones`, versión 2. La APK tiene firma v2/v3 válida. El usuario la instaló en Android y confirmó acceso con Microsoft, adjuntos y descarga de PDF. Una captura de la APK muestra el portal sin barra de dirección, consistente con TWA verificada. Faltan los demás recorridos de la fase 1.
 
 La clave `android/android.keystore` es solo para el prototipo y está excluida de Git. Su alias es `itsprototype`. Para compilar en otro equipo hay que crear o recibir una clave apropiada y ajustar `signingKey` en `android/twa-manifest.json`. Las compilaciones de producción deben usar una clave de publicación resguardada y actualizar la huella publicada en `assetlinks.json`.
 
-1. Comprobar en el teléfono que la app abre sin barra de navegador, lo que indica que la asociación TWA se verificó; si aparece la barra, se abrió como Custom Tab.
-2. Revisar el aspecto del icono en la pantalla de inicio.
-3. Completar las pruebas de solicitud nueva, borrador, envío, navegación atrás y pérdida de conexión desde la APK.
-4. Para otra compilación local, ejecutar `npx --yes @bubblewrap/cli build` desde `android/` con JDK 17 y Android SDK configurados.
+1. Revisar el aspecto del icono en la pantalla de inicio.
+2. Completar las pruebas de solicitud nueva, edición de borrador, envío, navegación atrás y pérdida de conexión desde la APK.
+3. Para otra compilación local, ejecutar `npx --yes @bubblewrap/cli build` desde `android/` con JDK 17 y Android SDK configurados.
 
 La APK será para pruebas internas. Para publicar en Google Play se prepara el AAB y se revisa la firma usada por Play antes de actualizar `assetlinks.json`.
 
 ## Criterio para cerrar el prototipo
 
-Existe una APK firmada e instalada en un Android real. Para cerrar el piloto falta confirmar en el teléfono que la asociación TWA se verificó y completar todos los recorridos de la fase 1 desde la app.
+Existe una APK firmada e instalada en un Android real y una captura sin barra de dirección. Para cerrar el piloto falta completar los recorridos de edición y envío de borrador, navegación atrás, pérdida de conexión y sesión vencida desde la app.
