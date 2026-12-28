@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Portal Gestión de Cotización | ITS</title>
   <link rel="icon" href="{{url_for('static',filename='favicon.svg',v='20261202-performance')}}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261222-request-collaboration')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='theme.css',v='20261222-estimator-context')}}">
   {% if request.endpoint == 'quotes.detail' %}
   <link rel="stylesheet" href="{{url_for('static',filename='integration-attachments.css',v='20261213')}}">
   {% endif %}
@@ -91,7 +91,7 @@
                     {% if alert.take %}
                     <form method="post" action="{{url_for('quotes.take_request',quote_id=alert.id)}}">
                       <input type="hidden" name="csrf" value="{{csrf}}">
-                      <button type="submit" class="secondary">Tomar solicitud</button>
+                      <button type="submit" class="secondary">{{alert.take_label}}</button>
                     </form>
                     {% elif alert.action_label != 'Ver solicitud' %}
                     <a class="btn secondary" href="{{alert.url}}">{{alert.action_label}}</a>

@@ -86,7 +86,16 @@
       {% if me.role == 'cotizador' and q.request_status == 'pendiente_asignacion' and q.estimator_id is none and q.workflow_status != 'rechazada' %}
       <form method="post" action="{{ url_for('quotes.take_request', quote_id=q.id) }}" class="quote-list-take">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit" class="btn">Tomar solicitud</button>
+        {% if q.target_estimator_id == me.id and q.client_primary_estimator_id == me.id %}
+          <span class="assignment-context assignment-context-primary">Tu cartera</span>
+          <button type="submit" class="btn">Tomar de mi cartera</button>
+        {% elif q.target_estimator_id == me.id %}
+          <span class="assignment-context assignment-context-directed">Dirigida a ti</span>
+          <button type="submit" class="btn">Aceptar solicitud</button>
+        {% else %}
+          <span class="assignment-context assignment-context-open">Disponible para ambos</span>
+          <button type="submit" class="btn secondary">Tomar solicitud</button>
+        {% endif %}
       </form>
       {% else %}
       <button type="button" class="secondary quote-list-menu-trigger" popovertarget="quote-actions-{{ q.id }}" aria-label="Acciones para {{ q.number }}">Acciones <span aria-hidden="true">▾</span></button>

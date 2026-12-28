@@ -240,6 +240,11 @@ def dashboard():
             """SELECT quotes.id,quotes.number,quotes.owner_id,quotes.data,
             quotes.request_status,quotes.request_submitted_at,quotes.created_at,
             quotes.estimator_id,quotes.target_estimator_id,quotes.client_id,
+            (SELECT ce.user_id FROM client_estimators ce
+             JOIN users AS primary_user ON primary_user.id=ce.user_id
+             JOIN quote_estimators qe ON qe.user_id=ce.user_id
+             WHERE ce.client_id=quotes.client_id AND ce.is_primary=1
+               AND primary_user.is_active=1) AS client_primary_estimator_id,
             quotes.workflow_status,quotes.approved_version,
             quotes.version,quotes.due_date,quote_commercial.currency,
             quote_commercial.total,
@@ -265,15 +270,19 @@ def dashboard():
             and row["owner_id"] != user["id"]
         ):
             continue
-        if (
-            user["role"] == "cotizador"
-            and row["client_id"] is not None
-            and (
-                row["estimator_id"] != user["id"]
-                and row["target_estimator_id"] != user["id"]
+        if user["role"] == "cotizador" and row["client_id"] is not None:
+            own = (
+                row["estimator_id"] == user["id"]
+                or row["target_estimator_id"] == user["id"]
             )
-        ):
-            continue
+            open_request = (
+                row["request_status"] == "pendiente_asignacion"
+                and row["estimator_id"] is None
+                and row["target_estimator_id"] is None
+                and row["client_primary_estimator_id"] is None
+            )
+            if not own and not open_request:
+                continue
         quote = dict(row) | {"d": json.loads(row["data"])}
         quote["commercial_year"] = _quote_year(quote)
         global_enriched.append(quote)

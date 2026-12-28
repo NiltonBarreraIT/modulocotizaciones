@@ -61,6 +61,20 @@ from .status_webhooks import enqueue_quote_status_event
 
 bp = Blueprint("quotes", __name__)
 
+CLIENT_PRIMARY_ESTIMATOR_SQL = """(
+    SELECT ce.user_id FROM client_estimators ce
+    JOIN users ON users.id=ce.user_id
+    JOIN quote_estimators qe ON qe.user_id=ce.user_id
+    WHERE ce.client_id=quotes.client_id AND ce.is_primary=1
+      AND users.is_active=1
+)"""
+OPEN_ESTIMATOR_REQUEST_SQL = f"""(
+    quotes.request_status='pendiente_asignacion'
+    AND quotes.estimator_id IS NULL
+    AND quotes.target_estimator_id IS NULL
+    AND {CLIENT_PRIMARY_ESTIMATOR_SQL} IS NULL
+)"""
+
 
 @bp.app_context_processor
 def application_sheet_context():
@@ -274,7 +288,12 @@ def can_access_quote(quote, user):
             or quote["target_estimator_id"] == user["id"]
         ):
             return True
-        return quote["client_id"] is None
+        return quote["client_id"] is None or (
+            quote["request_status"] == "pendiente_asignacion"
+            and quote["estimator_id"] is None
+            and quote["target_estimator_id"] is None
+            and quote["client_primary_estimator_id"] is None
+        )
     return user["role"] == "usuario" and belongs_to_seller(quote, user)
 
 
@@ -358,6 +377,8 @@ def _alert_row(quote, timing):
             "action_label": "Ver solicitud",
             "url": url_for("quotes.detail", quote_id=quote["id"]),
             "take": False,
+            "take_label": "Tomar solicitud",
+            "review_label": "Revisar solicitud disponible",
             "notices": {},
             "notice_id": None,
             "followup": False,
@@ -443,10 +464,9 @@ def deadline_alerts(database, user):
             tasks = """request_status='entregada' AND workflow_status='enviada'
                 AND sent_at IS NOT NULL AND json_extract(data,'$.estado')='Activa'"""
     elif role == "cotizador":
-        scope = """(estimator_id=? OR
+        scope = f"""(estimator_id=? OR
             (estimator_id IS NULL AND request_status='pendiente_asignacion'
-             AND (target_estimator_id=? OR
-                 (target_estimator_id IS NULL AND client_id IS NULL))))"""
+             AND (target_estimator_id=? OR {OPEN_ESTIMATOR_REQUEST_SQL})))"""
         parameters = [user["id"], user["id"]]
         tasks = f"""request_status IN
             ('pendiente_asignacion','en_correccion','en_cotizacion') OR {approved}"""
@@ -464,7 +484,8 @@ def deadline_alerts(database, user):
             (reference - timedelta(days=7)).isoformat(timespec="seconds")
         ]
     rows = database.execute(
-        f"""SELECT quotes.*, {last_action} AS last_alert_action FROM quotes
+        f"""SELECT quotes.*, {last_action} AS last_alert_action,
+        {CLIENT_PRIMARY_ESTIMATOR_SQL} AS client_primary_estimator_id FROM quotes
         WHERE workflow_status!='rechazada' AND request_status!='borrador_solicitud'
             AND COALESCE(json_extract(data,'$.estado'),'')
                 NOT IN ('Anulada','Ganada','Perdida')
@@ -554,7 +575,28 @@ def deadline_alerts(database, user):
                 )
         elif role == "cotizador":
             if status == "pendiente_asignacion" and quote["estimator_id"] is None:
-                alert.update(reason="Solicitud disponible", take=True)
+                if quote["target_estimator_id"] == user["id"]:
+                    reason = (
+                        "Solicitud de tu cartera"
+                        if quote["client_primary_estimator_id"] == user["id"]
+                        else "Solicitud dirigida a ti"
+                    )
+                else:
+                    reason = "Solicitud disponible para cotizadores"
+                take_label = {
+                    "Solicitud de tu cartera": "Tomar de mi cartera",
+                    "Solicitud dirigida a ti": "Aceptar solicitud",
+                }.get(reason, "Tomar solicitud")
+                review_label = {
+                    "Solicitud de tu cartera": "Revisar solicitud de mi cartera",
+                    "Solicitud dirigida a ti": "Revisar solicitud dirigida a ti",
+                }.get(reason, "Revisar solicitud disponible")
+                alert.update(
+                    reason=reason,
+                    take=True,
+                    take_label=take_label,
+                    review_label=review_label,
+                )
             elif status == "en_correccion":
                 alert["reason"] = "Corrección pendiente"
             elif quote["last_alert_action"] == "devolucion" and editable(quote, user):
@@ -693,6 +735,7 @@ def get_quote(quote_id):
             COALESCE(NULLIF(trim(target.first_name || ' ' ||
                 target.last_name), ''), NULLIF(trim(target.email), ''),
                 target.username) AS target_estimator_name,
+            {CLIENT_PRIMARY_ESTIMATOR_SQL} AS client_primary_estimator_id,
             COALESCE(NULLIF(trim(owner.first_name || ' ' || owner.last_name), ''),
                 owner.username) AS owner_name,
             COALESCE(NULLIF(owner.email, ''), owner.username) AS owner_email,
@@ -1233,8 +1276,10 @@ def _list_scope(user):
         conditions.append(seller_condition)
         parameters.extend(seller_parameters)
     elif user["role"] == "cotizador":
-        conditions.append("""(estimator_id=? OR target_estimator_id=? OR
-            (target_estimator_id IS NULL AND client_id IS NULL))""")
+        conditions.append(
+            f"""(estimator_id=? OR target_estimator_id=? OR
+            client_id IS NULL OR {OPEN_ESTIMATOR_REQUEST_SQL})"""
+        )
         parameters.extend((user["id"], user["id"]))
     return conditions, parameters
 
@@ -1250,12 +1295,13 @@ def _attention_sql(user):
         )
         params = []
     elif user["role"] == "cotizador":
-        action = (
-            f"estimator_id=? AND ({send} OR (workflow_status='borrador' "
-            "AND request_status IN ('en_cotizacion','en_correccion') "
-            "AND (number NOT LIKE ? OR json_extract(data,'$.estado')='Activa')))"
-        )
-        params = [user["id"], LEGACY_NUMBER_PREFIX + "%"]
+        action = f"""(workflow_status='borrador' AND estimator_id IS NULL
+            AND request_status='pendiente_asignacion'
+            AND (target_estimator_id=? OR {OPEN_ESTIMATOR_REQUEST_SQL}))
+            OR (estimator_id=? AND ({send} OR (workflow_status='borrador'
+            AND request_status IN ('en_cotizacion','en_correccion')
+            AND (number NOT LIKE ? OR json_extract(data,'$.estado')='Activa'))))"""
+        params = [user["id"], user["id"], LEGACY_NUMBER_PREFIX + "%"]
     else:
         action = (
             "COALESCE(json_extract(data,'$.estado'),'') IN ('','Activa') AND "
@@ -1422,7 +1468,9 @@ def index():
                 ORDER BY change.id LIMIT 1
             ) END AS first_delivery_deadline_change,
             (SELECT username FROM users WHERE id=quotes.estimator_id)
-                AS estimator_name FROM quotes"""
+                AS estimator_name,
+            {CLIENT_PRIMARY_ESTIMATOR_SQL} AS client_primary_estimator_id
+            FROM quotes"""
             + where
             + " ORDER BY id DESC LIMIT ? OFFSET ?",
             [*attention_params, *parameters, page_size, (page - 1) * page_size],
@@ -1946,24 +1994,26 @@ def take_request(quote_id):
     with connection() as database:
         database.execute("BEGIN IMMEDIATE")
         cursor = database.execute(
-            """UPDATE quotes SET estimator_id=?,taken_at=?,
+            f"""UPDATE quotes SET estimator_id=?,taken_at=?,
             request_status='en_cotizacion'
             WHERE id=? AND request_status='pendiente_asignacion'
             AND estimator_id IS NULL AND workflow_status!='rechazada'
-            AND (target_estimator_id=? OR (target_estimator_id IS NULL
-                 AND client_id IS NULL))""",
+            AND (target_estimator_id=? OR {OPEN_ESTIMATOR_REQUEST_SQL})""",
             (user["id"], timestamp, quote_id, user["id"]),
         )
         if cursor.rowcount != 1:
             quote = database.execute(
-                """SELECT client_id,target_estimator_id,estimator_id,
-                request_status,workflow_status FROM quotes WHERE id=?""",
+                f"""SELECT client_id,target_estimator_id,estimator_id,
+                request_status,workflow_status,
+                {CLIENT_PRIMARY_ESTIMATOR_SQL} AS client_primary_estimator_id
+                FROM quotes WHERE id=?""",
                 (quote_id,),
             ).fetchone()
             if not quote:
                 abort(404)
             if quote["target_estimator_id"] != user["id"] and not (
-                quote["target_estimator_id"] is None and quote["client_id"] is None
+                quote["target_estimator_id"] is None
+                and quote["client_primary_estimator_id"] is None
             ):
                 abort(403, "Esta solicitud está dirigida a otro cotizador")
             abort(409, "La solicitud ya no está pendiente para tomar")

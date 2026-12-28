@@ -208,7 +208,18 @@ class PhaseFiveTests(unittest.TestCase):
             )
         jean, jean_token = self.login("jean")
         emilio, emilio_token = self.login("emilio")
-        self.assertIn(f"/quote/{quote_id}/take", jean.get("/").get_data(as_text=True))
+        jean_list = jean.get("/").get_data(as_text=True)
+        self.assertIn(f"/quote/{quote_id}/take", jean_list)
+        self.assertIn("Tu cartera", jean_list)
+        self.assertIn("Tomar de mi cartera", jean_list)
+        self.assertIn(
+            "Revisar solicitud de mi cartera",
+            jean.get("/notifications").get_data(as_text=True),
+        )
+        self.assertIn(
+            f"/quote/{quote_id}/take",
+            jean.get("/?vista=atencion").get_data(as_text=True),
+        )
         self.assertNotIn(
             f"/quote/{quote_id}/take", emilio.get("/").get_data(as_text=True)
         )
@@ -231,7 +242,7 @@ class PhaseFiveTests(unittest.TestCase):
         self.assertIn("Dirigida a: <b>emilio</b>", pending_html)
         self.assertIn("Derivado por <b>jean</b> a <b>emilio</b>", pending_html)
         notifications = emilio.get("/notifications").get_data(as_text=True)
-        self.assertIn("Solicitud disponible", notifications)
+        self.assertIn("Solicitud dirigida a ti", notifications)
         self.assertIn("Solicitud derivada para tomar", notifications)
         self.assertEqual(
             emilio.post(
@@ -261,6 +272,60 @@ class PhaseFiveTests(unittest.TestCase):
         self.assertIsNone(quote["estimator_id"])
         self.assertEqual(quote["target_estimator_id"], self.user_ids["jean"])
         self.assertEqual(quote["request_status"], "pendiente_asignacion")
+
+    def test_client_without_primary_is_available_to_both_estimators(self):
+        with self.app.app_context(), connection() as database:
+            client_id = database.execute(
+                """INSERT INTO clients(name,created_at,updated_at)
+                VALUES('Cuenta abierta','','')"""
+            ).lastrowid
+            database.execute(
+                "INSERT INTO client_sellers(client_id,user_id) VALUES(?,?)",
+                (client_id, self.user_ids["vendedor"]),
+            )
+        seller, seller_token = self.login("vendedor")
+        created = seller.post(
+            "/new",
+            data={
+                "csrf": seller_token,
+                "client_id": str(client_id),
+                "solicitud": "2026-11-17",
+                "descripcion": "Preparar una oferta para la cuenta abierta.",
+                "client_contact_name": "Contacto Cliente",
+                "client_contact_position": "Compras",
+                "client_email": "contacto@cliente.cl",
+                "business_shared": "no",
+            },
+        )
+        self.assertEqual(created.status_code, 302)
+        quote_id = int(created.headers["Location"].rsplit("/", 1)[-1])
+        jean, jean_token = self.login("jean")
+        emilio, emilio_token = self.login("emilio")
+        for estimator in (jean, emilio):
+            listing = estimator.get("/").get_data(as_text=True)
+            self.assertIn(f"/quote/{quote_id}/take", listing)
+            self.assertIn("Disponible para ambos", listing)
+            self.assertNotIn("Tomar de mi cartera", listing)
+            self.assertIn(
+                f"/quote/{quote_id}/take",
+                estimator.get("/?vista=atencion").get_data(as_text=True),
+            )
+            detail = estimator.get(f"/quote/{quote_id}").get_data(as_text=True)
+            self.assertIn("Disponible para ambos", detail)
+            notices = estimator.get("/notifications").get_data(as_text=True)
+            self.assertIn("Solicitud disponible para cotizadores", notices)
+            self.assertIn("Revisar solicitud disponible", notices)
+        self.assertEqual(
+            jean.post(f"/quote/{quote_id}/take", data={"csrf": jean_token}).status_code,
+            302,
+        )
+        self.assertEqual(emilio.get(f"/quote/{quote_id}").status_code, 403)
+        self.assertEqual(
+            emilio.post(
+                f"/quote/{quote_id}/take", data={"csrf": emilio_token}
+            ).status_code,
+            409,
+        )
 
     def test_admin_can_return_derived_pending_request_to_client_primary(self):
         quote_id = self.create_request()

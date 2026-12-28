@@ -1530,6 +1530,11 @@ header .deadline-alert-actions button.secondary:hover:not(:disabled) {border-col
 .request-collaboration {border:1px solid var(--color-border);border-radius:var(--radius-panel);padding:var(--space-4);margin:var(--space-4) 0 0;min-width:0}
 .request-collaboration legend {font-weight:700;padding:0 var(--space-2)}
 .request-collaboration .grid {margin-top:var(--space-2)}
+.assignment-context {display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border-radius:var(--radius-control);font-size:.78rem;font-weight:700;line-height:1.35}
+.assignment-context-primary {background:#e3f2f9;color:#075270}
+.assignment-context-open {background:#fff1cf;color:#704d00}
+.assignment-context-directed {background:#e6f3eb;color:#17603a}
+.quote-list-take,.request-take-form {display:grid;justify-items:start;gap:7px}
 .form-section-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,.7fr);gap:var(--space-4);align-items:start;margin-bottom:var(--space-5)}
 .form-section-heading>div {display:flex;gap:var(--space-3);align-items:baseline}
 .form-section-heading h2,.form-section-heading p {margin:0}

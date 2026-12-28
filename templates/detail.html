@@ -143,7 +143,15 @@
   {% if show_record_management %}<div id="gestion-expediente" class="record-admin-zone" data-action-group="secondary">
   <div class="record-admin-heading"><h2>Gestión del expediente</h2><p>Asignación, estado y acciones de la versión actual.</p></div>
   {% if me.role=='cotizador' and is_pending_request %}
-  <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>Tomar solicitud</button></form>
+  <form method="post" action="{{url_for('quotes.take_request',quote_id=q.id)}}" class="request-take-form"><input type="hidden" name="csrf" value="{{csrf}}">
+    {% if q.target_estimator_id == me.id and q.client_primary_estimator_id == me.id %}
+      <span class="assignment-context assignment-context-primary">Tu cartera</span><button>Tomar de mi cartera</button>
+    {% elif q.target_estimator_id == me.id %}
+      <span class="assignment-context assignment-context-directed">Dirigida a ti</span><button>Aceptar solicitud</button>
+    {% else %}
+      <span class="assignment-context assignment-context-open">Disponible para ambos</span><button class="secondary">Tomar solicitud</button>
+    {% endif %}
+  </form>
   {% endif %}
   {% if transfer_estimators %}
   <form method="post" action="{{url_for('quotes.transfer_request',quote_id=q.id)}}" class="assignment-form">

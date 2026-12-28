@@ -435,7 +435,7 @@ class PhaseSevenTests(unittest.TestCase):
         self.assertIn("Trabajo disponible", results(admin))
         self.assertNotIn("Trabajo asignado", results(admin))
         self.assertIn("Trabajo asignado", results(estimator))
-        self.assertNotIn("Trabajo disponible", results(estimator))
+        self.assertIn("Trabajo disponible", results(estimator))
         self.assertIn("Sin coincidencias", results(seller))
         detail = estimator.get(
             f"/quote/{active}?vista=atencion&q=Trabajo&page=2"
