@@ -8,7 +8,12 @@ from datetime import date
 
 from flask import abort, current_app
 
-from .commercial_service import snapshot_quote
+from .commercial_service import (
+    collaboration_options,
+    parse_request_collaboration,
+    save_request_collaboration,
+    snapshot_quote,
+)
 from .constants import FIELDS
 from .db import iso
 from .deadlines import local_today
@@ -22,6 +27,10 @@ QUESTIONS = {
     "description": "¿Qué necesitas cotizar?",
     "kind": "¿Qué tipo de cotización necesitas?",
     "due": "¿Para cuándo necesitas la propuesta?",
+    "business_shared": "¿Es un negocio compartido con otro vendedor?",
+    "shared_user_id": "¿Con qué vendedor compartes el negocio?",
+    "shared_percent": "¿Qué porcentaje corresponde al vendedor colaborador?",
+    "technical_support_user_id": "¿Quién brindó apoyo técnico PM?",
 }
 LABELS = dict(
     photo="Foto de referencia",
@@ -31,6 +40,10 @@ LABELS = dict(
     description="Requerimiento",
     kind="Tipo",
     due="Fecha límite",
+    business_shared="Negocio compartido",
+    shared_user_id="Vendedor colaborador",
+    shared_percent="Porcentaje compartido",
+    technical_support_user_id="Apoyo técnico PM",
 )
 
 
@@ -57,6 +70,21 @@ def portfolio(db, uid, cid=None):
 
 def options(db, uid, profile, field, answers):
     cid = answers.get("client", {}).get("key")
+    if field == "business_shared":
+        return {"no": "No", "yes": "Sí"}
+    if field == "shared_user_id":
+        if profile:
+            return {"81": "Vendedor de prueba"}
+        sellers, _ = collaboration_options(db, uid)
+        return {str(row["id"]): row["display_name"] for row in sellers}
+    if field == "technical_support_user_id":
+        if profile:
+            return {"0": "Sin apoyo técnico PM", "81": "Usuario de prueba"}
+        _, users = collaboration_options(db, uid)
+        return {
+            "0": "Sin apoyo técnico PM",
+            **{str(row["id"]): row["display_name"] for row in users},
+        }
     if profile:
         if field == "client":
             return {"1": "Banco Sur", "2": "Clínica Norte"}
@@ -112,11 +140,17 @@ CONTACT_FIELDS = {
 
 def steps(answers, chat):
     if not chat:
-        return list(QUESTIONS)
-    fields = ["client", "kind", "due", "opportunity", "contact"]
-    if answers.get("contact", {}).get("key") == "nuevo":
-        fields.extend(CONTACT_FIELDS)
-    return fields + ["description", "photo"]
+        fields = ["client", "opportunity", "contact", "description", "kind", "due"]
+    else:
+        fields = ["client", "kind", "due", "opportunity", "contact"]
+        if answers.get("contact", {}).get("key") == "nuevo":
+            fields.extend(CONTACT_FIELDS)
+        fields += ["description", "photo"]
+    fields.append("business_shared")
+    if answers.get("business_shared", {}).get("key") == "yes":
+        fields.extend(("shared_user_id", "shared_percent"))
+    fields.append("technical_support_user_id")
+    return fields
 
 
 def manual_value(db, profile, answers, field, value):
@@ -144,6 +178,28 @@ def manual_value(db, profile, answers, field, value):
 
 def answer(db, uid, profile, field, answers, value, chat=False):
     value = value.strip()
+    if field == "shared_percent":
+        from werkzeug.datastructures import MultiDict
+
+        if profile:
+            if (
+                not re.fullmatch(r"\d+(?:[.,]\d{1,2})?", value)
+                or not 0 < float(value.replace(",", ".")) <= 100
+            ):
+                raise ValueError("Escribe un porcentaje entre 0 y 100.")
+        else:
+            parse_request_collaboration(
+                MultiDict(
+                    {
+                        "business_shared": "yes",
+                        "shared_user_id": answers["shared_user_id"]["key"],
+                        "shared_percent": value,
+                    }
+                ),
+                db,
+                uid,
+            )
+        return {"key": value, "label": value + "%"}
     if chat and field in CONTACT_FIELDS:
         return manual_value(db, profile, answers, field, value)
     if chat and field == "contact" and value == "nuevo":
@@ -176,6 +232,10 @@ def answer(db, uid, profile, field, answers, value, chat=False):
 
 def invalidate(answers, field):
     answers.pop(field, None)
+    if field == "business_shared":
+        answers.pop("shared_user_id", None)
+        answers.pop("shared_percent", None)
+        answers.pop("technical_support_user_id", None)
     if field in ("client", "contact"):
         for k in CONTACT_FIELDS:
             answers.pop(k, None)
@@ -220,6 +280,24 @@ def register(db, user, token, answers):
     client = clients[0] if clients else None
     if not client or not contact:
         abort(409)
+    from werkzeug.datastructures import MultiDict
+
+    collaboration = parse_request_collaboration(
+        MultiDict(
+            {
+                "business_shared": answers["business_shared"]["key"],
+                "shared_user_id": answers.get("shared_user_id", {}).get("key", ""),
+                "shared_percent": answers.get("shared_percent", {}).get("key", ""),
+                "technical_support_user_id": (
+                    ""
+                    if answers["technical_support_user_id"]["key"] == "0"
+                    else answers["technical_support_user_id"]["key"]
+                ),
+            }
+        ),
+        db,
+        uid,
+    )
     data = {key: "" for key, _, _ in FIELDS}
     data.update(
         solicitud=local_today().isoformat(),
@@ -261,6 +339,16 @@ def register(db, user, token, answers):
             stamp,
         ),
     ).lastrowid
+    save_request_collaboration(db, qid, collaboration, stamp)
+    db.execute(
+        """UPDATE quotes SET target_estimator_id=(
+            SELECT ce.user_id FROM client_estimators ce
+            JOIN users u ON u.id=ce.user_id
+            JOIN quote_estimators qe ON qe.user_id=ce.user_id
+            WHERE ce.client_id=? AND ce.is_primary=1 AND u.is_active=1
+        ) WHERE id=?""",
+        (cid, qid),
+    )
     db.execute(
         "INSERT INTO whatsapp_requests(quote_id,opportunity_id) VALUES(?,?)", (qid, op)
     )

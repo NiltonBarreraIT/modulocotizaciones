@@ -723,6 +723,8 @@ class WhatsAppTests(unittest.TestCase):
             "10 equipos",
             "1" if demo else str(kind),
             "",
+            "no",
+            "0",
         ):
             page = self.turn("answer", value=value)
         self.assertIn('value="confirm"', page.text)
@@ -760,6 +762,38 @@ class WhatsAppTests(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT count(*) FROM quote_versions").fetchone()[0], 1
             )
+
+    def test_request_collaboration_and_client_primary_estimator(self):
+        self.start_request()
+        with connection() as db:
+            db.execute("UPDATE users SET access_role='cotizador' WHERE id=82")
+            db.execute("INSERT INTO quote_estimators(user_id) VALUES(82)")
+            db.execute(
+                """INSERT INTO client_estimators(client_id,user_id,is_primary)
+                VALUES(1,82,1)"""
+            )
+            db.execute("""INSERT INTO users(id,username,password_hash,role,access_role,
+                is_active) VALUES(83,'seller-83','hash','usuario','vendedor',1)""")
+        self.turn("edit", field="business_shared")
+        self.turn("answer", value="yes")
+        self.turn("answer", value="83")
+        percent_page = self.turn("answer", value="50,5")
+        self.assertIn("Apoyo técnico PM", percent_page.text)
+        self.turn("answer", value="82")
+        self.assertIn("ITS-SOL-", self.turn("confirm").text)
+        with connection() as db:
+            quote = db.execute(
+                "SELECT id,target_estimator_id FROM quotes WHERE owner_id=81"
+            ).fetchone()
+            commercial = db.execute(
+                "SELECT shared_user_id,shared_percent,technical_support_user_id "
+                "FROM quote_commercial WHERE quote_id=?",
+                (quote["id"],),
+            ).fetchone()
+        self.assertEqual(quote["target_estimator_id"], 82)
+        self.assertEqual(commercial["shared_user_id"], 83)
+        self.assertEqual(commercial["shared_percent"], "50.50")
+        self.assertEqual(commercial["technical_support_user_id"], 82)
 
     def test_lost_portfolio(self):
         self.start_request()

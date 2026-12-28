@@ -146,12 +146,59 @@ class ChatTests(unittest.TestCase):
             result = self.post(text)
         self.assertIn("SALTAR", result)
         self.assertIn("SALTAR", self.post("confirmar"))
-        self.assertIn("CONFIRMAR", self.post("saltar"))
+        self.assertIn("negocio compartido", self.post("saltar").lower())
+        self.assertIn("apoyo técnico", self.post("no").lower())
+        self.assertIn("CONFIRMAR", self.post("0"))
         self.assertIn("ITS-SOL-", self.post("confirmar", "final"))
         self.assertIsNone(self.post("confirmar", "final"))
         with connection() as db:
             self.assertEqual(
                 db.execute("SELECT count(*) FROM whatsapp_requests").fetchone()[0], 1
+            )
+
+    def test_seller_can_report_shared_business_in_chat(self):
+        self.sender = "56912345678"
+        self.enable(81)
+        self.app.config["WHATSAPP_PILOT_ONLY"] = False
+        self.verify(81)
+        with connection() as db:
+            db.execute("""INSERT INTO clients(
+                id,name,tax_id,active,created_at,updated_at)
+                VALUES(1,'Banco Sur','',1,'','')""")
+            db.execute("INSERT INTO client_sellers(client_id,user_id) VALUES(1,81)")
+            db.execute("""INSERT INTO client_contacts(id,client_id,full_name,
+                position,email,created_at,updated_at)
+                VALUES(1,1,'Ana Test','TI','ana@example.org','','')""")
+            db.execute("""INSERT INTO users(id,username,password_hash,role,access_role,
+                is_active) VALUES(83,'seller-83','hash','usuario','vendedor',1)""")
+            kind = db.execute(
+                """SELECT id FROM catalog_entries
+                WHERE kind='tipo_cotizacion' AND value='Comercial'"""
+            ).fetchone()[0]
+        for value in (
+            "1",
+            "1",
+            "sí",
+            str(kind),
+            "sin fecha",
+            "1",
+            "10 equipos",
+            "saltar",
+            "sí",
+            "83",
+        ):
+            result = self.post(value)
+        self.assertIn("porcentaje", result.lower())
+        self.assertIn("porcentaje", self.post("120").lower())
+        self.assertIn("apoyo técnico", self.post("50").lower())
+        self.assertIn("CONFIRMAR", self.post("0"))
+        self.assertIn("ITS-SOL-", self.post("confirmar"))
+        with connection() as db:
+            row = db.execute(
+                "SELECT shared_user_id,shared_percent FROM quote_commercial"
+            ).fetchone()
+            self.assertEqual(
+                (row["shared_user_id"], row["shared_percent"]), (83, "50.00")
             )
 
     def test_graph_error_logs_only_codes(self):
@@ -226,6 +273,8 @@ class ChatTests(unittest.TestCase):
             "1",
             "15 notebooks",
             "saltar",
+            "no",
+            "0",
             "confirmar",
         ]:
             result = self.post(answer)
@@ -270,7 +319,16 @@ class ChatTests(unittest.TestCase):
                 VALUES(1,31,'Ana Test','TI','ana@example.org','','')""")
             kind = db.execute("""SELECT id FROM catalog_entries
                 WHERE kind='tipo_cotizacion' AND value='Comercial'""").fetchone()[0]
-        for value in [str(kind), "sin fecha", "1", "10 equipos", "saltar", "confirmar"]:
+        for value in [
+            str(kind),
+            "sin fecha",
+            "1",
+            "10 equipos",
+            "saltar",
+            "no",
+            "0",
+            "confirmar",
+        ]:
             result = self.post(value)
         self.assertIn("registrada", result)
         with connection() as db:
@@ -313,6 +371,9 @@ class ChatTests(unittest.TestCase):
         self.assertIn("Requerimiento", self.post("omitir"))
         self.assertIn("SALTAR", self.post("5 equipos"))
         result = self.post("saltar")
+        self.assertIn("negocio compartido", result.lower())
+        self.post("no")
+        result = self.post("0")
         self.assertIn("María López", result)
         self.assertIn("Fecha de solicitud", result)
         self.assertIn("Vendedor", result)
@@ -380,8 +441,7 @@ class ChatTests(unittest.TestCase):
             side_effect=[json.dumps(info).encode(), data.getvalue()],
         ) as fetch:
             answer = self.post({"id": "123456"}, "photo")
-            self.assertIn("Foto adjunta", answer)
-            self.assertIn("CONFIRMAR", answer)
+            self.assertIn("negocio compartido", answer.lower())
             self.assertIsNone(self.post({"id": "123456"}, "photo"))
             self.assertEqual(fetch.call_count, 2)
         return data.getvalue()
@@ -391,6 +451,8 @@ class ChatTests(unittest.TestCase):
         with patch("cotizaciones.whatsapp_photo.fetch", side_effect=TimeoutError):
             self.assertIn("SALTAR", self.post({"id": "456"}))
         data = self.send_photo()
+        self.post("no")
+        self.post("0")
         with connection() as db:
             self.assertFalse(db.execute("SELECT 1 FROM quote_attachments").fetchone())
         result = self.post("confirmar", "save")
@@ -414,7 +476,9 @@ class ChatTests(unittest.TestCase):
 
     def test_skip_photo(self):
         self.photo_step()
-        self.assertIn("Sin foto", self.post("SALTAR"))
+        self.assertIn("negocio compartido", self.post("SALTAR").lower())
+        self.post("no")
+        self.post("0")
         self.assertIn("registrada", self.post("confirmar"))
         with connection() as db:
             self.assertFalse(db.execute("SELECT 1 FROM quote_attachments").fetchone())

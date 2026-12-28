@@ -47,6 +47,8 @@
         <div id="wa-suggestion" aria-live="polite"></div>
         <script src="{{url_for('static',filename='whatsapp-ai.js')}}" defer></script>
         {% endif %}
+        {% elif field=='shared_percent' %}
+        <input id="wa-value" name="value" inputmode="decimal" placeholder="Ej. 50,00" value="{{previous}}" required>
         {% elif field=='due' %}
         <input type="date" id="wa-value" name="value" min="{{today}}" value="{{previous}}">
         <p>Puedes dejar la fecha en blanco.</p>
@@ -59,7 +61,7 @@
         {% else %}
         <p>No hay opciones disponibles. {{'Registra un contacto activo con nombre, apellido y cargo o cambia de cliente.' if field=='contact' else 'Solicita al administrador que revise la cartera y los catálogos.'}}</p>
         {% endif %}
-        {% if choices or field in ['description','due'] %}<button>{{'Revisar solicitud' if field=='due' else 'Continuar'}}</button>{% endif %}
+        {% if choices or field in ['description','due','shared_percent'] %}<button>Continuar</button>{% endif %}
         {% endif %}
       </form>
       {% endif %}

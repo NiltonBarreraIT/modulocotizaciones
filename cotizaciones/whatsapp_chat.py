@@ -185,6 +185,9 @@ def show_step(state, result, user):
             lines.append(
                 "Indica productos, cantidades y características (máx. 1500 caracteres)."
             )
+        elif field == "shared_percent":
+            lines.append("Escribe el porcentaje, por ejemplo 50 o 50,5.")
+            return "\n".join(lines)
         elif field == "due":
             lines.append(
                 "Fecha límite opcional. Escribe DD-MM-AAAA, hoy, mañana o Sin fecha."
@@ -203,7 +206,7 @@ def show_step(state, result, user):
             lines.append(
                 "Responde con el número o escribe Nuevo."
                 if field == "contact"
-                else "Responde con el número de la opción."
+                else "Responde con la clave de la opción."
             )
             if offset + 7 < len(items):
                 lines.append("Siguiente para ver más.")
@@ -278,7 +281,10 @@ def draft_turn(db, user, state, text, photo=None):
             if key != "confirmar":
                 return "Escribe CONFIRMAR, EDITAR seguido del número o CANCELAR."
             form["action"] = "confirm"
-        elif field not in ("description", "due") and key in ("siguiente", "anterior"):
+        elif field not in ("description", "due", "shared_percent") and key in (
+            "siguiente",
+            "anterior",
+        ):
             state["offset"] = max(
                 0, state.get("offset", 0) + (7 if key == "siguiente" else -7)
             )
@@ -304,9 +310,19 @@ def draft_turn(db, user, state, text, photo=None):
                         return "Fecha inválida. Escribe DD-MM-AAAA o Sin fecha."
             if field == "description" and len(text) > 1500:
                 return "Reduce el requerimiento a 1500 caracteres."
-            if field not in ("description", "due") and text not in state.get(
-                "options", {}
+            if field == "business_shared" and key in ("si", "sí", "no"):
+                text = "yes" if key in ("si", "sí") else "no"
+            if field == "technical_support_user_id" and key in (
+                "ninguno",
+                "no",
+                "omitir",
             ):
+                text = "0"
+            if field not in (
+                "description",
+                "due",
+                "shared_percent",
+            ) and text not in state.get("options", {}):
                 return "Elige un número de la lista o escribe Cancelar."
             form.update(
                 action="answer",
