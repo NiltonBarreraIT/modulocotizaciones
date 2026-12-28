@@ -24,6 +24,7 @@ class PhaseTwoTests(unittest.TestCase):
                 "ADMIN_PASSWORD": "AdminPassword123!",
                 "SECRET_KEY": "phase-two-test-secret",
                 "QUOTE_PAGE_SIZE": 2,
+                "QUOTE_NUMBER_START": 1,
             }
         )
 

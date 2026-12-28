@@ -1,6 +1,6 @@
 # ITS — Portal Gestión de Cotización
 
-Aplicación web Flask compatible con PostgreSQL y SQLite, basada en los campos comerciales A–S del libro de Excel entregado. Permite crear, versionar, aprobar y emitir cotizaciones con líneas de productos y servicios, PDF, adjuntos, comentarios, importación histórica, exportación, tablero y auditoría. Los números nuevos son correlativos `ITS-COT-000001`, etc. PostgreSQL es el motor recomendado para producción; SQLite se conserva para desarrollo local y migración de instalaciones existentes.
+Aplicación web Flask compatible con PostgreSQL y SQLite, basada en los campos comerciales A–S del libro de Excel entregado. Permite crear, versionar, aprobar y emitir cotizaciones con líneas de productos y servicios, PDF, adjuntos, comentarios, importación histórica, exportación, tablero y auditoría. Las solicitudes nuevas usan folios correlativos `ITS-SOL-005000`, `ITS-SOL-005001`, etc., siempre que la secuencia existente no sea mayor. PostgreSQL es el motor recomendado para producción; SQLite se conserva para desarrollo local y migración de instalaciones existentes.
 
 ## Instalación
 
@@ -92,6 +92,7 @@ Los siguientes valores se pueden ajustar mediante variables de entorno:
 - `IMPORT_PREVIEW_ROWS=100`: filas mostradas en la previsualización.
 - `IMPORT_BATCH_HOURS=24`: vigencia de una importación pendiente de confirmar.
 - `QUOTE_PAGE_SIZE=25`: cotizaciones mostradas por página.
+- `QUOTE_NUMBER_START=5000`: primer correlativo mínimo para nuevas solicitudes `ITS-SOL-`. Si la secuencia existente ya es mayor, continúa desde el siguiente número sin renumerar registros anteriores.
 - `ASSIGNMENT_TARGET_HOURS=24`: plazo objetivo para que un cotizador tome una solicitud; al vencer se marca visualmente como atrasada.
 - `DISPLAY_TIMEZONE=America/Santiago`: zona horaria usada para fechas, horas y vencimientos visibles.
 - `UPLOAD_FOLDER=data/attachments`: almacenamiento privado de adjuntos.

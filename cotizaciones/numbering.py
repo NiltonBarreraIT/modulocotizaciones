@@ -1,3 +1,6 @@
+from flask import current_app
+
+
 def quote_number(prefix, correlative):
     return f"ITS-{prefix}-{correlative:06d}"
 
@@ -13,10 +16,15 @@ def bump_correlative(database, value):
 
 
 def next_correlative(database):
+    first_number = current_app.config["QUOTE_NUMBER_START"]
+    if first_number < 1:
+        raise ValueError("QUOTE_NUMBER_START debe ser mayor que cero")
     return database.execute(
         """UPDATE quote_number_sequence
-        SET current_value=current_value+1 WHERE id=1
-        RETURNING current_value"""
+        SET current_value=CASE
+            WHEN current_value < ? THEN ? ELSE current_value+1 END
+        WHERE id=1 RETURNING current_value""",
+        (first_number, first_number),
     ).fetchone()[0]
 
 
