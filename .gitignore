@@ -14,6 +14,16 @@ __pycache__/
 !.env.example
 *.log
 
+# Artefactos Android locales y material de firma
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/*.apk
+android/*.aab
+android/*.idsig
+android/*keystore*
+
 # Skills y artefactos locales de agentes
 .agents/
 skills-lock.json

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cl.itsolutions.cotizaciones",
+      "sha256_cert_fingerprints": [
+        "AA:FA:7C:AE:D8:49:0A:CA:B2:73:A5:33:5C:CD:49:0C:8A:90:C4:97:53:51:77:B6:8C:43:94:6D:10:57:30:0E"
+      ]
+    }
+  }
+]

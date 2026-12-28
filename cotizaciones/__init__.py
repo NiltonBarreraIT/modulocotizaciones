@@ -2,7 +2,7 @@ import os
 import secrets
 from pathlib import Path
 
-from flask import Flask, request, session
+from flask import Flask, request, send_from_directory, session
 
 from . import admin, auth, commercial, dashboard, integration, library, quotes
 from .commercial_service import format_amount
@@ -137,6 +137,12 @@ def create_app(test_config=None):
     app.register_blueprint(commercial.bp)
     app.register_blueprint(dashboard.bp)
     app.register_blueprint(integration.bp)
+
+    @app.get("/.well-known/assetlinks.json")
+    def android_assetlinks():
+        return send_from_directory(
+            app.static_folder, "assetlinks.json", mimetype="application/json"
+        )
 
     @app.cli.command("deliver-status-webhooks")
     def deliver_status_webhooks_command():
