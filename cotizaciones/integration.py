@@ -220,6 +220,18 @@ def _quote_request_response(row, replayed):
     }
 
 
+@bp.get("/v1/quote-requests/by-key")
+def quote_request_by_key():
+    key = request.args.get("key", "").strip()
+    if not key or len(key) > 200:
+        return _problem(400, "invalid_idempotency_key", "La clave de envío no es válida.")
+    with connection() as database:
+        row = _received_quote_request(database, "opportunities-portal", key)
+    if row is None:
+        return _problem(404, "quote_request_not_found", "No existe una solicitud para este envío.")
+    return jsonify(_quote_request_response(row, True))
+
+
 @bp.get("/v1/quote-requests/<int:quote_id>/status")
 def quote_request_status(quote_id):
     with connection() as database:

@@ -103,6 +103,19 @@ class PhaseTenStatusContractTests(unittest.TestCase):
                 ),
             )
 
+        lookup = self.app.test_client().get(
+            "/api/integration/v1/quote-requests/by-key?key=opportunity-44-v1",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(lookup.status_code, 200)
+        self.assertEqual(lookup.get_json()["internalId"], quote_id)
+        missing = self.app.test_client().get(
+            "/api/integration/v1/quote-requests/by-key?key=opportunity-5-v1",
+            headers={"Authorization": "Bearer integration-secret"},
+        )
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.get_json()["code"], "quote_request_not_found")
+
         response = self.app.test_client().get(
             f"/api/integration/v1/quote-requests/{quote_id}/status",
             headers={"Authorization": "Bearer integration-secret"},
