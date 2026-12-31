@@ -701,9 +701,15 @@ def create_quote_request_v1():
             if contact is None:
                 contact = database.execute(
                     """SELECT * FROM client_contacts
-                    WHERE client_id=? AND lower(email)=? AND active=1""",
+                    WHERE client_id=? AND lower(email)=?""",
                     (client["id"], contact_payload["email"]),
                 ).fetchone()
+            if contact is not None and not contact["active"]:
+                return _problem(
+                    422,
+                    "contact_inactive",
+                    "El contacto está inactivo en Cotizaciones. Reactívalo en la ficha del cliente o corrige el correo antes de reenviar.",
+                )
             timestamp = iso()
             if contact is None:
                 contact_id = database.execute(
@@ -808,15 +814,23 @@ def create_quote_request_v1():
             enqueue_quote_status_event(database, quote_id)
             row = _received_quote_request(database, source, idempotency_key)
             return jsonify(_quote_request_response(row, False)), 201
-    except INTEGRITY_ERRORS:
+    except INTEGRITY_ERRORS as error:
         with connection() as database:
             previous = _received_quote_request(database, source, idempotency_key)
-        if previous and previous["request_hash"] == request_hash:
-            return jsonify(_quote_request_response(previous, True)), 200
+        if previous:
+            if previous["request_hash"] == request_hash:
+                return jsonify(_quote_request_response(previous, True)), 200
+            return _problem(409, "idempotency_conflict", "La clave ya tiene una solicitud registrada con otros datos.")
+        constraint = getattr(getattr(error, "diag", None), "constraint_name", None)
+        current_app.logger.error(
+            "No se pudo registrar la solicitud de la oportunidad %s. Restricción: %s",
+            payload["opportunityId"],
+            constraint or getattr(error, "sqlite_errorname", None) or "desconocida",
+        )
         return _problem(
             409,
-            "idempotency_conflict",
-            "La solicitud entró en conflicto con otra operación concurrente.",
+            "quote_storage_conflict",
+            "Cotizaciones no pudo registrar la solicitud. Solicita al administrador revisar el registro de integración.",
         )
 
 
